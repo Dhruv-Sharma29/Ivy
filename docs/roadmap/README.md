@@ -2,6 +2,73 @@
 
 Current source audit and prioritized backlog: [remaining work](../../tasks/remaining.md). Historical phase checklists may predate the desktop UI and later integration fixes.
 
+## Status on 2026-12-19
+
+Checked against source on `main`. "Built" means the code exists and has offline tests. It does not
+mean checked on hardware; see the [verification index](../verification/README.md). "Planned" and "not planned"
+record the owner's planned work as of 2026-12-19. A phase file marked "not planned" is kept as a record.
+
+| Phase | Status | Evidence | Plan |
+|---|---|---|---|
+| 1–7 v1.0 core | Built | Tag `v1.0.0` (2026-09-29); `Tests/IvyTests/Phase2*`–`Phase7*` | Done |
+| 8 [Hardening](phase-08-production-hardening.md) | Partly built | Reconnect, quota, storage recovery and diagnostics done; Instruments leak runs not done; memory after a Live session ~175 MB against a 100 MB budget | Instruments audit planned |
+| 9 [Conversations](phase-09-smarter-conversations.md) | Built | All nine slices in the phase status table; `Phase9ConversationTests.swift`. Manual checklist only partly run | Done |
+| 10 [Voice](phase-10-advanced-voice.md) | Partly built | Level meter, sleep/wake and voice commands done; turn-taking, barge-in and wake tuning partial; device picker not started. PTT activity markers were added later (build 22). No Phase 10 acceptance item was run on a real microphone | Hardware checks planned; other gaps not planned |
+| 11 [macOS tools](phase-11-macos-tools.md) | Built | 14 tools in `ToolRegistry.standardRegistry()`; `Phase11ToolsTests.swift`. Most tools never run on a real Mac | Done |
+| 12 [Proactive](phase-12-proactive-ivy.md) | Built except Focus | All slices done except macOS Focus filtering | Focus not planned |
+| 13 [Personalization](phase-13-personalization.md) | Partly built | Profile, personality, learned preferences done; spoken shortcuts, shortcut hotkeys and per-chat personality not built | Memory work continues as 21.7; other gaps not planned |
+| 14 [Vision](phase-14-vision-screen-intelligence.md) | Partly built | Capture, OCR masking, attachments, PDFs done; region selector uses the system tool and a temp file; spoken "look at this" not built | Gaps not planned |
+| 15 [Agentic](phase-15-agentic-workflows.md) | Partly built | Planner, executor, per-step approval, Stop, history done; scoped allow-rules (15.9) and voice-spawned tasks (15.10) not built | 15.9 to be replaced by planned per-category trust levels; 15.10 not planned |
+| 16 [Developer mode](phase-16-developer-mode.md) | Built with gaps | Seven developer tools in `IvyCore/Developer/`; no output streaming, editor inference or non-git search | Gaps not planned |
+| 17 [UI/UX 2.0](phase-17-ui-ux-2.md) | Built with gaps | Main window, companion, command bar, Settings, onboarding in `Sources/Ivy`; 17a.1 snapshot tests, 17c.3 error-copy review and 17c.5 VoiceOver walkthrough partly done; 17a.6 slim popover not done on purpose, and `IvyPopoverView.swift` is now unreferenced | To be replaced by a planned UI rebuild |
+| 18 [Release](phase-18-final-integration.md) | Partly built | `dist/release-v1.1.0/Ivy-1.1.0.dmg` (2026-12-19) is 1.1.0 (24), Apple Development-signed; the older `dist/Ivy-1.1.0.dmg` (2026-10-08) is the ad-hoc build; no v1.1.0 GitHub release; upgrade, rollback, security and performance sign-off open | Release publish deferred; not notarized by decision on 2026-12-19 (releases stay on the personal Apple Development certificate; see the [hardware checklist](../verification/hardware-checklist.md)) |
+| 19 [Computer control](phase-19-computer-control.md) | Partly built | Coordinator wired into `IvyAppEnvironment` (2026-12-19); offline tests only; real-app acceptance not run; voice entry (`control_app`) not registered | Planned (21.5) |
+| 20 [Assistant workspace](phase-20-assistant-workspace.md) | Not built | No routine, connector, general task-panel or file-gallery code in source (the computer-control floating panel exists, see Phase 19); see items below | Four items planned (20.1 and 20.2 as 21.4 and 21.6, 20.3, and one read-only email connector from 20.8); rest not planned or dropped |
+| 21 [Model readiness](phase-21-model-readiness.md) | Partly built | 21.1a, 21.2a, 21.3a done (`Phase21ModelProviderTests.swift`, `Phase21TaskEvaluationTests.swift`); 21.5 wired, offline only | Planned; see items below |
+| New: per-category trust levels | Not built | No trust-level code in source | Planned |
+| New: UI rebuild that consolidates the workspace, command bar and settings | Not built | Branch `ui-v2` has no commits beyond `main` | Planned |
+
+### Phase 20 items
+
+| Item | Status | Plan |
+|---|---|---|
+| 20.1 Floating task panel | Not built (only the computer-control floating panel exists) | Planned as 21.4 |
+| 20.2 Generated-file gallery | Not built | Planned as 21.6 |
+| 20.3 Recurring tasks (routines) | Not built | Planned |
+| 20.4 Screen-aware dictation | Not built | Not planned |
+| 20.5 Specialist assistants | Not built | Not planned |
+| 20.6 Notch/menu-bar overview | Not built | Not planned |
+| 20.7 Walkthroughs | Not built | Not planned |
+| 20.8 Connectors and accounts | Not built | One read-only email connector planned; multiple accounts not planned |
+| 20.9 Goal interview | Not built | Not planned |
+| 20.10 Daily suggestions | Not built | Not planned |
+| 20.11 Concurrent work | Not built | Not planned |
+| 20.12 Hover/circle selection | Dropped 2026-10-05 | Removed from source and scope |
+| 20.13 Screen drawing | Not built (rectangle highlight and arrow exist via `point_at`) | Not planned |
+| 20.14 Companion-anchored arrows | Not built | Not planned |
+| 20.15 Native polish | Ongoing rule, not a deliverable | Accessibility parity is a rule of the UI rebuild |
+
+### Phase 21 items
+
+| Item | Status | Plan |
+|---|---|---|
+| 21.1a Companion top edge | Built (build 24) | Done; real dragging still a manual check |
+| 21.1b Voice and device acceptance | Not run | Planned ([hardware checklist](../verification/hardware-checklist.md)) |
+| 21.2a Model boundary | Built | Done |
+| 21.2b Own-model adapter | Not built | Waits for the model's API |
+| 21.3a Offline evaluations | Built | Done |
+| 21.3b Live and real-app evaluations | Not built | Planned |
+| 21.4 Floating task panel | Not built (only the computer-control floating panel exists) | Planned |
+| 21.5 Computer control | Wired in source, offline tests only | Real-app acceptance planned |
+| 21.6 Generated files | Not built | Planned |
+| 21.7 Memory controls | Not built (learned preferences from 13.6 exist) | Planned |
+| 21.8 Usage dashboard | Not built | Planned |
+| 21.9 Reviewed examples | Not built | Planned |
+
+## Original v1.1 plan (2026-10, kept as a record)
+
+Everything below this heading is historical. Where it disagrees with the status table above, the table is current.
+
 New delivery priority: [Phase 21 — Reliability and model readiness](phase-21-model-readiness.md)
 orders voice acceptance, replaceable model support, evaluations, the floating task panel, production
 computer control, generated files, memory controls, usage diagnostics and reviewed training examples.
@@ -16,9 +83,10 @@ complete capability matrix, fourteen active workstreams (20.12 cancelled) and co
 not shipped; the first milestone is reviewed Calculator/TextEdit control with a shared floating panel.
 
 v1.0 (Phases 1–7) shipped the core: menu-bar chat on Gemini REST, five SafetyGate-guarded macOS tools,
-ElevenLabs TTS, Gemini Live voice (Tavi) with "Hey Ivy" barge-in and idle wake, ⌘⇧Space push-to-talk,
-Keychain credentials, persisted settings/history and hardened-runtime packaging. The current friend-testing
-package is ad-hoc signed; notarization is deferred.
+ElevenLabs TTS, Gemini Live voice (Kore in v1.0; Tavi since v1.1 build 21) with "Hey Ivy" barge-in and idle wake, ⌘⇧Space push-to-talk,
+Keychain credentials, persisted settings/history and hardened-runtime packaging. Since 2026-12-19 the
+friend-testing package `dist/release-v1.1.0/Ivy-1.1.0.dmg` is signed with an Apple Development identity;
+`dist/Ivy-1.1.0.dmg` and earlier builds were ad hoc. Neither is notarized.
 
 v1.1 turns Ivy from a capable menu-bar utility into a real Mac companion app: reliable, context-aware,
 screen-aware, agentic, and with a proper app window of its own.
@@ -41,14 +109,14 @@ screen-aware, agentic, and with a proper app window of its own.
 
 | Phase | Plan | Goal | Status |
 | --- | --- | --- | --- |
-| 19 | [Computer Control](phase-19-computer-control.md) | Scoped Mac clicking/typing, adaptive execution, verification and cancellation. | Source/tests exist; production integration and hardware acceptance pending |
-| 20 | [Assistant Workspace](phase-20-assistant-workspace.md) | Fourteen active workstreams covering personal assistants, concurrent work, screen guidance and connected task UI; 20.12 cancelled. | Planned; existing UI foundations retained |
+| 19 | [Computer Control](phase-19-computer-control.md) | Scoped Mac clicking/typing, adaptive execution, verification and cancellation. | Wired into the app in source (2026-12-19); offline tests only; real-app acceptance pending |
+| 20 | [Assistant Workspace](phase-20-assistant-workspace.md) | Fourteen active workstreams covering personal assistants, concurrent work, screen guidance and connected task UI; 20.12 cancelled. | Historical (2026-10). Current scope: see the Phase 20 items table above |
 
-Phase 19 source components and fixture tests exist, but production wiring is incomplete: the app
-constructs its task engine without a desktop coordinator. Offline evaluations do not establish working
+Phase 19 source components and fixture tests exist. Since 2026-12-19 the app environment builds a
+desktop coordinator and injects it into the task engine. Offline evaluations do not establish working
 control of real apps. Phase 20's floating Pointer and hover/circle selection were removed on 2026-10-05;
 push-to-talk is voice-only. Explicit screen attachments, annotation arrows and the companion remain.
-The broader workspace additions remain planned, including the notch overview. Phase numbering does not assign a release version. New surfaces follow [Ivy's own interface requirement](phase-20-assistant-workspace.md#ivys-own-interface--design-requirement).
+As of 2026-12-19 most workspace additions, including the notch overview, are not planned (see the table above). Phase numbering does not assign a release version. New surfaces follow [Ivy's own interface requirement](phase-20-assistant-workspace.md#ivys-own-interface--design-requirement).
 
 ## Recommended order
 

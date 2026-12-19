@@ -43,8 +43,8 @@ not proof that every proposed feature has shipped. See [CHANGELOG](../CHANGELOG.
   and approval guards. See [drafting verification](new-task-drafting.md).
 
 - Build 12 adds explicit background workspace controls and companion approval handoff while resident
-  work continues. See [background verification](background-companion.md). Full login/notch/recurring agent
-  execution remain separate planned work.
+  work continues. See [background verification](background-companion.md). Recurring execution is planned as
+  20.3; login-time agents and the notch overview are not planned as of 2026-12-19.
 
 - Build 11 adds shortcut interruption and release-to-submit for a replacement question;
   see [PTT interruption verification](ptt-interrupt-reply.md). Physical cross-app audio checks remain pending.
@@ -108,8 +108,9 @@ not proof that every proposed feature has shipped. See [CHANGELOG](../CHANGELOG.
 - Reconcile all module-roadmap acceptance criteria against implemented behavior. In particular, the
   interactive region selector still uses a protected temporary capture file that is deleted after reading;
   a fully in-process selector remains future work.
-- Optional public-release path: Developer ID signing, notarization/stapling and clean-download Gatekeeper
-  checks. Deferred for the user's free GitHub/friend-testing distribution.
+- Developer ID signing, notarization/stapling and clean-download Gatekeeper checks: not done, by decision
+  on 2026-12-19. Releases stay on the personal Apple Development certificate; see the
+  [hardware checklist](../docs/verification/hardware-checklist.md).
 - Publish a GitHub release only when requested; local artifacts/tags do not publish it automatically.
 
 ## Planned computer-control feature
@@ -130,14 +131,19 @@ not proof that every proposed feature has shipped. See [CHANGELOG](../CHANGELOG.
 
 ## Planned assistant-workspace features
 
-Expanded 2026-10-04 to cover both requested feature lists. Fourteen active workstreams remain open and 20.12 is cancelled; existing
+Scope on 2026-12-19: the owner's planned work keeps four items: 20.1 and 20.2 (continuing as
+Phase 21.4 and 21.6), 20.3 and one read-only email connector from 20.8. The other open items below
+are not planned. See the
+[roadmap status table](../docs/roadmap/README.md#status-on-2026-12-19).
+
+Expanded 2026-10-04 to cover both requested feature lists (fourteen workstreams then, 20.12 later cancelled); existing
 voice, memory, screen annotations and companion confirmations provide foundations only. See
 [Phase 20 — Assistant Workspace](../docs/roadmap/phase-20-assistant-workspace.md) for the full coverage
 matrix, dependencies, acceptance criteria and combined Phase 19/20 milestones.
 The floating Pointer feature and 20.12 hover/circle selection were removed on 2026-10-05 at the
 user's request. Push-to-talk is voice-only; its global shortcut routing and immediate settings updates
 are covered by regression tests. See [the removal report](pointer-removal.md) for hardware checks.
-Other workspace additions remain pending and follow Ivy's identity/design requirement.
+Planned workspace additions follow Ivy's identity/design requirement.
 
 - [ ] 20.1 Floating task panel — shared with the computer-control panel.
 - [ ] 20.2 Generated-file gallery and adjacent preview — real file outputs, Open/Reveal/drag-out.

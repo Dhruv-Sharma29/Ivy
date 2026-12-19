@@ -1,16 +1,21 @@
 # Phase 20 — Assistant Workspace
 
+> **Scope, 2026-12-19:** none of the workstreams below is built. The owner's planned work as of
+> this date keeps four items: 20.1 and 20.2 (continuing as 21.4 and 21.6), 20.3 (routines) and one
+> read-only email connector from 20.8. The rest are not planned and kept here as a record.
+> See the [status table](README.md#status-on-2026-12-19).
+
 > **2026-10-08, build 12:** Existing voice/chat/approved Tasks can continue with the workspace hidden
 > or closed; Work in Background keeps the companion available and pending approval remains explicit.
 > See [verification](../../tasks/background-companion.md). This does not implement the new floating task
 > panel, notch overview, concurrent agents or recurring work after Quit.
 
 
-Status: **fourteen active workstreams remain open; 20.12 is cancelled**.
-Existing UI foundations are implemented; the full workspace additions below are planned.
+Status (2026-10-05, historical): fourteen workstreams were open and 20.12 was cancelled.
+Current status (2026-12-19) is in the scope note above: four items planned, the rest not planned.
 Expanded 2026-10-04; revised 2026-10-05 at the user's request. The floating Pointer feature and
 20.12 hover/circle selection have been removed from source and scope. Push-to-talk remains voice-only.
-The remaining workspace additions below are planned. See [the removal report](../../tasks/pointer-removal.md).
+See [the removal report](../../tasks/pointer-removal.md).
 This extends [Phase 19 — Computer Control](phase-19-computer-control.md) with the full personal-assistant
 workspace plan. Existing voice, memory, screen annotations and companion approvals are foundations;
 they do not mean these expanded capabilities are complete.

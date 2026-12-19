@@ -95,7 +95,7 @@ using a conflicting shortcut, choose the alternative, or toggle Push to talk off
 This addresses a reproduced registration conflict; physical PTT operation in another app remains
 a manual acceptance check. See [shortcut recovery verification](tasks/ptt-shortcut-recovery.md).
 
-**This is a development build, not a notarized public release.** The current DMG contains an **Apple silicon (`arm64`)** app. Its executable targets macOS 14 or newer; an Intel binary is not included. The v1.1 artifact has passed packaging and signature checks, but a reported launch failure on another Apple silicon Mac remains under investigation. Do not treat the minimum deployment target as proof that every supported OS version has been tested.
+**This is a development build, not a notarized public release.** The current DMG contains an **Apple silicon (`arm64`)** app. Its executable targets macOS 14 or newer; an Intel binary is not included. The 2026-12-19 build declares macOS 14.0 as its minimum and is signed with an Apple Development identity; it launched on a second Apple silicon Mac where an earlier ad-hoc build had failed (the original cause was not captured). Do not treat the minimum deployment target as proof that every supported OS version has been tested.
 
 See [remaining work](tasks/remaining.md) for hardware testing and release requirements, and [CHANGELOG.md](CHANGELOG.md) for the v1.1 additions.
 
@@ -218,7 +218,7 @@ The Swift package has no third-party package dependencies. Physical-device and c
 
 ### “Apple could not verify…”
 
-The current DMG contains an ad-hoc signed testing app and has not been notarized. Signature verification checks integrity; it does not establish that Gatekeeper will accept the download.
+The current DMG contains an app signed with an Apple Development identity. It has not been notarized, so Gatekeeper still blocks it on first open. Signature verification checks integrity; it does not establish that Gatekeeper will accept the download.
 
 If you trust this build and its source, dismiss the warning with **Done**, open **System Settings → Privacy & Security**, and choose **Open Anyway** for the blocked item. Authenticate and confirm **Open**. The app may require its own approval after the DMG opens. Follow [Apple’s opening instructions](https://support.apple.com/en-us/102445).
 

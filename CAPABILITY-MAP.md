@@ -1,19 +1,48 @@
-# Capability Map: Ivy (macOS Assistant)
+# Capability map: Ivy (macOS assistant)
 
-The table below is the original v1 module map, not a complete current feature inventory. For current
-shipping status use [README](README.md) and [remaining work](tasks/remaining.md).
-As of 2026-10-05, the Pointer visual/settings and hover/circle selection modules are removed.
-Voice-only push-to-talk, explicit capture attachments, Screen Help annotations and the companion remain.
-Computer-control source components are separate and still need production integration.
+Reviewed 2026-12-19 against `main`. This lists what exists in source, where it lives, and how it has
+been checked. It is not a plan. Planned and unbuilt work is in the [roadmap status](docs/roadmap/README.md);
+test evidence per build is in the [verification index](docs/verification/README.md).
 
-| Module id | Responsibility | Depends on |
-|---|---|---|
-| `core-chat` | Menu bar popover UI, Ivy system prompt, Gemini 2.0 Flash REST client & streaming/turn management | — |
-| `tool-engine` | Gemini function calling schema declarations, tool dispatch (AppleScript, shell, app launcher, calendar, file ops), functionResponse loop | `core-chat` |
-| `safety-gate` | Action risk classification (safe vs destructive) & Ivy in-character modal confirmation gate | `tool-engine` |
-| `voice-pipeline` | Push-to-talk hotkey, speech-to-text (`SFSpeechRecognizer`), text-to-speech (`AVSpeechSynthesizer` / ElevenLabs REST) | `core-chat` |
-| `persistence-settings` | macOS Keychain API key management, local conversation history JSON store, settings UI | `core-chat` |
-| `system-permissions` | Hardened runtime entitlements, Info.plist privacy descriptions, runtime permission auditing & graceful recovery | `safety-gate`, `voice-pipeline` |
-| `portfolio-polish` | Dynamic menu bar status icons (idle/listening/thinking/speaking), codesign & notarytool build scripts, README & demo | `core-chat`, `tool-engine`, `safety-gate`, `voice-pipeline`, `persistence-settings`, `system-permissions` |
+"Offline tests" means `swift test` with fakes for the network, microphone, Keychain, permissions and
+other apps. It is not hardware acceptance. No item below is marked verified on hardware unless a
+note says so.
 
-**Build order:** `core-chat` → `tool-engine` → `safety-gate` → `persistence-settings` → `voice-pipeline` → `system-permissions` → `portfolio-polish`
+Paths in the Where column are relative to `Sources/`, except paths starting with `Tests/` or `scripts/`, which are relative to the repository root.
+
+| Area | What exists | Where | Checked by |
+|---|---|---|---|
+| Chat | Gemini REST client (`gemini-3.8-flash`), turn loop with function calling, retries and quota handling | `IvyCore/Services/GeminiClient.swift`, `IvyCore/Brain/IvyBrain.swift` | Offline tests |
+| Model boundary | `ModelProvider` protocol with a Gemini adapter; chat, task planning and desktop decisions use it | `IvyCore/Services/ModelProvider.swift` | Offline tests; no second real provider exists |
+| Tools | v1.0 tools `open_app`, `run_applescript`, `calendar_event`, `file_op`, `run_shell`; 14 macOS tools (`notify`, `clipboard`, `system_settings`, `volume_brightness`, `network_bluetooth`, `window`, `screenshot`, `finder`, `file_search`, `media`, `reminders`, `notes`, `contacts`, `mail`); `point_at`, `schedule_followup`, `remember_preference`, `enable_tools` | `IvyCore/Tools/`; `point_at` is `PointAtTool` in `IvyCore/Companion/Companion.swift` | Offline tests; most macOS tools not run on a real Mac (Phase 11 status) |
+| Safety gate | Argument validation, per-call risk classification (risky unless declared safe), explicit approval for risky calls | `IvyCore/Tools/SafetyGate.swift`, `ToolDispatcher.swift`, `ToolSupport.swift` | Offline tests |
+| Approvals UI | Detailed sheet in the workspace; compact Cancel / Do it card on the companion | `Ivy/Views/ConfirmationSheetView.swift`, `Ivy/Companion/CompanionApproval.swift` | Offline and native render tests; physical click checks pending |
+| Live voice | Gemini Live (`models/gemini-3.8-live`, voice `en-us-tavi`), push-to-talk (⌘⇧Space or ⌃⌥⌘Space) with explicit activity markers, reply interruption, bounded reply deadlines | `IvyCore/Live/` | Offline tests and one synthetic-audio provider run; microphone, AirPods and cross-app keyboard checks pending |
+| Wake word | "Hey Ivy" idle listener using `SFSpeechRecognizer`; off unless enabled | `IvyCore/Live/WakeWordListener.swift`, `WakeWordDetectorProtocol.swift` (the `SFSpeechRecognizer` detector), `WakeWordController.swift` | Offline tests; real microphone pending |
+| Read aloud | Optional ElevenLabs text-to-speech, separate from Live voice | `IvyCore/Speech/` | Offline tests |
+| Conversations | Schema-versioned store, library, search, titles, context compaction, Markdown/JSON export | `IvyCore/Persistence/ConversationStore.swift`, `ConversationLibrary.swift`, `IvyCore/Brain/ConversationContext.swift` | Offline tests |
+| Personalization | Profile (personality, answer length, about me, custom instructions), typed `/` shortcuts, learned preferences with view and delete | `IvyCore/Personalization/`, `Ivy/Views/PersonalizationPanel.swift` | Offline tests |
+| Proactive | Reminders, follow-ups, calendar heads-up, daily briefing, quiet hours, login item. Notifications only; triggers never run tools | `IvyCore/Proactive/` | Offline tests with a virtual clock |
+| Screen and files | Explicit window/region/display capture, excluded apps, on-device OCR with secret masking, image/PDF attachments, EXIF stripping | `IvyCore/Vision/` | Offline tests; real capture permission checks pending |
+| Tasks | Planner, plan validator, sequential executor with per-step approval, Stop, budgets, saved history, follow-ups | `IvyCore/Agent/`, `Ivy/MainWindow/TasksWorkspaceView.swift` | Offline tests |
+| Developer tools | Workspaces; `git_read`, `git_write`, `git_remote`, `code_search`, `project_run`, `log_analyze`, `github` | `IvyCore/Developer/` | Offline tests |
+| Computer control | `ui_*` input primitives (never declared to chat or voice), session scopes, accessibility observation, decision provider, coordinator wired into the app environment, floating control panel (`ComputerControlFloatingPanel`), takeover monitor. Started with `/desktop <bundle id> <goal>` in chat or the command bar | `IvyCore/ComputerControl/`, `IvyCore/Tools/ComputerControlTools.swift`, `Ivy/ComputerControl/`, `IvyCore/Persistence/IvyAppEnvironment.swift` | Offline tests only. Real-app acceptance pending ([hardware checklist](docs/verification/hardware-checklist.md)) |
+| Companion | Draggable on-screen character, state display, captions, idle animations, compact approvals; default launch surface | `Ivy/Companion/`, `IvyCore/Companion/` | Offline and native render tests; real dragging pending |
+| Workspace UI | Main window (Home, Chat, Library, Tasks), Settings window (9 panes), command bar (⌃⌥⌘K), onboarding, screen annotation overlay | `Ivy/MainWindow/`, `Ivy/Views/`, `Ivy/Companion/CommandBar.swift`, `Ivy/Companion/AnnotationOverlay.swift` | Native render tests |
+| Credentials and data | Keychain credentials, permission status with Settings links, quarantine of corrupt files, diagnostics export, pre-upgrade data backup | `IvyCore/Security/`, `IvyCore/Persistence/` | Offline tests |
+| Evaluations | Eight versioned offline chat/tool fixtures and a JSON report | `Tests/IvyTests/Phase21TaskEvaluationTests.swift`, `scripts/run-task-evaluations.sh` | Offline only; no live-model comparison |
+| Packaging | Release build, signing (Developer ID, Apple Development or ad hoc), DMG with checksum | `scripts/package-release.sh`, `scripts/run-ivy-app.sh` | Local DMG builds; not notarized. `dist/release-v1.1.0/Ivy-1.1.0.dmg` (2026-12-19) is Apple Development-signed; `dist/Ivy-1.1.0.dmg` (2026-10-08) is the older ad-hoc build |
+
+## Known gaps in source
+
+- `Ivy/Views/IvyPopoverView.swift` is not referenced by any other file. It is dead code.
+- `control_app` (a model-callable way to start computer control) exists in
+  `IvyCore/Tools/ComputerControlTools.swift` but is only constructed in tests. It is not registered in the app,
+  so voice cannot start computer control.
+
+## Not in source
+
+Routines that run tools, per-category trust levels, external connectors such as email accounts,
+a general floating task panel (only the computer-control floating panel, `ComputerControlFloatingPanel`
+in `Ivy/ComputerControl/ComputerControlPanel.swift`, exists), the generated-file gallery, the usage dashboard and an own-model adapter.
+See the [roadmap status](docs/roadmap/README.md).

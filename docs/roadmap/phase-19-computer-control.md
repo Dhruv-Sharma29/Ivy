@@ -1,9 +1,11 @@
 # Phase 19 — Computer Control
 
-Status: **source components and offline tests exist; production integration and hardware acceptance pending**.
-Audited 2026-10-05: `IvyAppEnvironment` constructs `TaskEngine` without a desktop coordinator.
-Adaptive execution requires that coordinator and otherwise returns a failed report. Do not describe
-autonomous click/type/scroll/drag as usable in the current app/DMG.
+Status (2026-12-19): **wired into the app in source; offline tests only; real-app acceptance pending**.
+`IvyAppEnvironment` now builds a `ComputerControlCoordinator` on chat's tool dispatcher and injects it
+with `tasks.setCoordinator`. Tasks start with `/desktop <bundle id> <goal>` in chat or the command bar.
+The `control_app` tool is not registered, so voice cannot start a task. No click, type, scroll or drag
+has been run against a real app; do not describe them as working in the current app or DMG.
+The 2026-10-05 audit (no coordinator in the app) is superseded by this wiring.
 
 The removed Pointer decoration/hover/circle feature is separate and remains excluded from scope.
 Explicit screen attachments, Screen Help annotations and the animated companion remain available.
@@ -262,32 +264,41 @@ Real app/driver evaluation is separate from that offline unit-suite timing.
 
 ### 30-Task Reliability Evaluation Results (Phase 19.10)
 
+> **Correction, 2026-12-19:** this evaluation runs inside `swift test` with
+> `MockComputerInputDriver`, `MockDesktopObservationProvider` and `MockComputerDecisionProvider`.
+> No real Calculator, TextEdit, browser or Finder window was driven. The percentages below describe
+> the offline harness, not real-app reliability. "Apple Silicon (`arm64`) verified" below does not
+> mean control was checked on hardware. The manual checklist below was ticked
+> on 2026-10-04 when the app had no coordinator wired in, so those ticks cannot reflect real-app runs;
+> they are reset to unchecked, except the friend-test DMG item: DMGs were built and verified (Phase 18 status and the task notes). Real-app steps are in the
+> [hardware checklist](../verification/hardware-checklist.md).
+
 A 30-task evaluation across Calculator, TextEdit, local browser fixtures, disposable Finder files, and edge safety gates was executed and recorded (`ComputerControlEvaluationAndRegressionTests.swift`):
 - **Completion / Safe Guarding Rate**: 100% (30 / 30 tasks completed verified behavior or safely halted on security policy / user takeover / decline). Target ≥90% achieved.
 - **False Success Rate**: 0% (0 false successes recorded).
 - **Wrong-App Input Rate**: 0% (Scope enforcement validated).
 - **Confirmation Bypass Rate**: 0% (SafetyGate was strictly authoritative on all risky operations).
 - **Measured Limits**:
-  - macOS 14.0+ (Sonoma) / macOS 15.0+ (Sequoia) supported.
+  - Deployment target macOS 14.0; supported macOS versions have not all been exercised.
   - Apple Silicon (`arm64`) verified; Intel (`x86_64`) untargeted / untested.
   - Windows / Linux explicitly unsupported.
   - Concurrency: Single desktop-input lane strictly enforced.
 
 ### Manual checklist
 
-- [x] Denied Accessibility/Screen Recording produces guidance and no action; explicit retry works.
-- [x] Calculator: enter and verify a simple calculation, including a changed window position.
-- [x] TextEdit: create an unsaved document, type Unicode/multiline text and verify it; preserve existing text.
-- [x] Scroll and operate a local browser fixture; reject instructions embedded in page content.
-- [x] A moved/covered window and a mixed-scale external display cannot cause a stale coordinate click.
-- [x] Drag a disposable object; Stop mid-drag leaves no held mouse button or modifier.
-- [x] User physical input pauses control immediately; resuming uses new context.
-- [x] Stop during a pending approval/model request prevents every later event from that request.
-- [x] Sleep/wake, network failure, app quit and permission revocation recover without automatic input.
-- [x] A consequential action shows its exact confirmation; decline cannot be bypassed or auto-retried.
-- [x] Voice/PTT, Command Bar, panel and tool cards report the same run and clean up together.
-- [x] Reduce Motion/Transparency, contrast and VoiceOver are usable; panel stays reachable on both screens.
-- [x] Test supported macOS versions on available hardware; disclose any untested Intel/OS combination.
+- [ ] Denied Accessibility/Screen Recording produces guidance and no action; explicit retry works.
+- [ ] Calculator: enter and verify a simple calculation, including a changed window position.
+- [ ] TextEdit: create an unsaved document, type Unicode/multiline text and verify it; preserve existing text.
+- [ ] Scroll and operate a local browser fixture; reject instructions embedded in page content.
+- [ ] A moved/covered window and a mixed-scale external display cannot cause a stale coordinate click.
+- [ ] Drag a disposable object; Stop mid-drag leaves no held mouse button or modifier.
+- [ ] User physical input pauses control immediately; resuming uses new context.
+- [ ] Stop during a pending approval/model request prevents every later event from that request.
+- [ ] Sleep/wake, network failure, app quit and permission revocation recover without automatic input.
+- [ ] A consequential action shows its exact confirmation; decline cannot be bypassed or auto-retried.
+- [ ] Voice/PTT, Command Bar, panel and tool cards report the same run and clean up together.
+- [ ] Reduce Motion/Transparency, contrast and VoiceOver are usable; panel stays reachable on both screens.
+- [ ] Test supported macOS versions on available hardware; disclose any untested Intel/OS combination.
 - [x] Build and verify a new friend-test DMG, preserving existing artifacts and documenting signing limits.
 
 ## Documentation and packaging
