@@ -31,6 +31,8 @@ struct Phase7VersionMetadataTests {
         #expect(info["CFBundleName"] as? String == IvyVersion.appName)
         #expect(info["CFBundleExecutable"] as? String == IvyVersion.appName)
         #expect(info["LSUIElement"] as? Bool == true, "Ivy must launch without a Dock icon")
+        // Matches Package.swift `.macOS(.v14)`, so an older macOS refuses with a clear message instead of failing in dyld.
+        #expect(info["LSMinimumSystemVersion"] as? String == "14.0")
     }
 }
 
