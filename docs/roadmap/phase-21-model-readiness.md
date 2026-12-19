@@ -59,7 +59,8 @@ Provider selection must not transfer private history to a different endpoint wit
 - [x] 21.3a Versioned offline chat/tool fixtures and reproducible JSON report.
 - [ ] 21.3b Live-provider comparisons, full task-engine evaluations and real-app acceptance.
 - [ ] 21.4 Floating task panel.
-- [ ] 21.5 Production computer control and hardware acceptance.
+- [ ] 21.5 Production computer control and hardware acceptance. Wired in source with offline scope,
+  permission, stale-target, takeover, Stop and prompt-injection tests; real-app acceptance pending.
 - [ ] 21.6 Generated-file gallery.
 - [ ] 21.7 Memory controls audit and additions.
 - [ ] 21.8 Usage/performance dashboard audit and additions.

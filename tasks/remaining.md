@@ -115,13 +115,17 @@ not proof that every proposed feature has shipped. See [CHANGELOG](../CHANGELOG.
 
 ## Planned computer-control feature
 
-- [Phase 19 — Computer Control](../docs/roadmap/phase-19-computer-control.md) has source components and
-  offline tests, but is not wired into production: `IvyAppEnvironment` creates `TaskEngine` without a
-  `ComputerControlCoordinator`; adaptive execution fails when it is absent. Source/fixture checks
-  are not proof of working Mac control in the packaged app.
-- Next: integrate the coordinator, scoped authorization, input tools and Stop/takeover controls into
-  the actual app, then verify reviewed Calculator/TextEdit tasks and all affected entry points.
-  Re-audit slice acceptance and perform real permission/input testing before marking it shipped.
+- [Phase 19 — Computer Control](../docs/roadmap/phase-19-computer-control.md) is wired into the app
+  source as of 2026-12-19 (21.5): `IvyAppEnvironment` builds one coordinator on `brain.toolDispatcher`
+  (chat's SafetyGate) and the `ModelProvider` boundary and injects it with `tasks.setCoordinator`. The
+  `ui_*` primitives are never declared to chat/voice and are forbidden in static plans. Only the plan
+  card's "Allow control of <app>" authorizes a scope; denied/revoked Accessibility pauses with Open
+  Settings/Retry; targets are re-checked before dispatch; takeover pauses (moving the pointer does not);
+  panel Stop ends the task; a prompt-injection fixture covers scope and approval.
+- All of that is **offline fixture evidence only**. It is not proof of working Mac control in the
+  packaged app. Pending, by hand: grant Accessibility, run the reviewed Calculator and TextEdit tasks
+  from fresh observations, and check Stop, physical takeover and permission revocation in real apps.
+  The steps are in [the hardware checklist](../docs/verification/hardware-checklist.md).
 - Current Screen Help annotations only point; they cannot click, type, scroll or drag. Removing the
   Pointer decoration/selection feature does not cancel the separately planned computer-control work.
 

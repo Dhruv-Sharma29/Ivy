@@ -34,6 +34,10 @@ and check Settings → General shows the push-to-talk shortcut as registered.
   Alternative: someone else launches the DMG on their Apple silicon Mac.
 - **Signing certificate.** Keep the current Apple Development identity, or install the college one.
 - **Release v1.1.0.** Approve the draft notes in `dist/release-v1.1.0/` (not committed).
-- **Computer control, once built:** grant Accessibility to Ivy, then run the reviewed Calculator and
-  TextEdit tasks and the Stop / physical-takeover checks in the real apps.
+- **Computer control (wired in source; real-app acceptance).** Rebuild with `scripts/run-ivy-app.sh`.
+  In chat type `/desktop com.apple.calculator add 2 and 2`, read the card, press "Allow control of
+  Calculator", grant Accessibility when macOS asks, then Retry. Approve each click; confirm the result.
+  Repeat with `/desktop com.apple.TextEdit type a shopping list` on a new unsaved document. Then check:
+  panel Stop mid-task (open approval card closes), clicking in another app mid-task (pauses; Retry
+  continues), and turning Accessibility off mid-task (pauses with Open Settings).
 - **Demo video** (week 6).
