@@ -99,7 +99,7 @@ struct ComputerControlPermissionCardTests {
         let session = ComputerControlSession()
         _ = session.start(goal: "Add", scope: ComputerControlScope(bundleIdentifier: "com.apple.calculator", isAuthorized: true))
         let takeover = MockPhysicalTakeoverMonitor()
-        let controller = ComputerControlPanelController(session: session, takeoverMonitor: takeover)
+        let controller = ComputerControlPanelController(session: session, takeoverMonitor: takeover, stopHotkey: MockGlobalHotkeyManager())
         #expect(!takeover.isMonitoring)
 
         controller.updateStatus("Observing com.apple.calculator...")
@@ -116,7 +116,7 @@ struct ComputerControlPermissionCardTests {
     func panelRouting() {
         let session = ComputerControlSession()
         _ = session.start(goal: "Add", scope: ComputerControlScope(bundleIdentifier: "com.apple.calculator", isAuthorized: true))
-        let controller = ComputerControlPanelController(session: session, takeoverMonitor: MockPhysicalTakeoverMonitor())
+        let controller = ComputerControlPanelController(session: session, takeoverMonitor: MockPhysicalTakeoverMonitor(), stopHotkey: MockGlobalHotkeyManager())
         var routed: [String] = []
         controller.onStop = { routed.append("stop") }
         controller.onResume = { routed.append("resume") }

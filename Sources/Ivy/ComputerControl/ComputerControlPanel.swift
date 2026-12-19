@@ -166,7 +166,8 @@ public struct ComputerControlPanelView: View {
             .controlSize(.small)
             .keyboardShortcut(.escape, modifiers: [])
             .accessibilityLabel("Stop Computer Control")
-            .accessibilityHint("Cancels autonomous control immediately")
+            .accessibilityHint("Cancels autonomous control immediately. From any app: press Escape twice, or Control Option Command Period.")
+            .help("Stop (from any app: Esc twice, or ⌃⌥⌘.)")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -196,6 +197,11 @@ public final class ComputerControlPanelController: ObservableObject {
     @Published public private(set) var feedbackState: ComputerControlFeedbackState
     private let session: ComputerControlSession
     private let takeoverMonitor: PhysicalTakeoverMonitoring
+    private let stopHotkey: GlobalHotkeyManaging
+    private var escapeMonitors: [Any] = []
+    private var lastEscape: Date?
+    /// Two of the user's Escape presses this close together stop control from any app.
+    static let doubleEscapeWindow: TimeInterval = 0.6
     private var panelWindow: ComputerControlFloatingPanel?
     private var highlightWindow: TargetHighlightOverlayPanel?
     /// Set by the app so the panel's Stop ends the whole task (denying any open approval card) and its Resume
@@ -208,10 +214,12 @@ public final class ComputerControlPanelController: ObservableObject {
 
     public init(
         session: ComputerControlSession,
-        takeoverMonitor: PhysicalTakeoverMonitoring = SystemPhysicalTakeoverMonitor()
+        takeoverMonitor: PhysicalTakeoverMonitoring = SystemPhysicalTakeoverMonitor(),
+        stopHotkey: GlobalHotkeyManaging = SystemGlobalHotkeyManager()
     ) {
         self.session = session
         self.takeoverMonitor = takeoverMonitor
+        self.stopHotkey = stopHotkey
         // Ivy's own clicks and keystrokes reach the global monitor too; without this they read as a takeover.
         session.setSyntheticInputHandler { takeoverMonitor.notifySyntheticEvent() }
         self.feedbackState = ComputerControlFeedbackState(
@@ -254,6 +262,50 @@ public final class ComputerControlPanelController: ObservableObject {
             Task { @MainActor [weak self] in
                 self?.handleTakeover(reason: reason)
             }
+        }
+        armStopKeys()
+    }
+
+    /// The ways to stop from any app, armed only while the panel is up: ⌃⌥⌘. and Escape twice.
+    private func armStopKeys() {
+        if !stopHotkey.isRegistered {
+            do {
+                try stopHotkey.register(shortcut: .desktopStop, onKeyDown: { [weak self] in
+                    Task { @MainActor [weak self] in self?.requestStop() }
+                }, onKeyUp: {})
+            } catch {
+                // Escape twice and the panel's Stop still work; the combination may belong to another app.
+                print("[DESKTOP] stop shortcut unavailable: \(error)")
+            }
+        }
+        guard escapeMonitors.isEmpty else { return }
+        let onEscape: @MainActor (NSEvent) -> Void = { [weak self] event in
+            guard event.keyCode == 53 else { return } // kVK_Escape
+            let tag = event.cgEvent?.getIntegerValueField(.eventSourceUserData)
+            self?.handleEscape(at: Date(), synthetic: tag == SystemComputerInputDriver.syntheticEventTag)
+        }
+        // Global: Escape in any other app (needs Accessibility, which desktop control already has). Local: in Ivy's own windows.
+        escapeMonitors = [
+            NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { event in MainActor.assumeIsolated { onEscape(event) } },
+            NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in onEscape(event); return event },
+        ].compactMap { $0 }
+    }
+
+    private func disarmStopKeys() {
+        stopHotkey.unregister()
+        escapeMonitors.forEach(NSEvent.removeMonitor)
+        escapeMonitors = []
+        lastEscape = nil
+    }
+
+    /// The user's second Escape within the window stops the task; Ivy's own Escape presses never count.
+    func handleEscape(at now: Date, synthetic: Bool) {
+        guard !synthetic else { return }
+        if let last = lastEscape, now.timeIntervalSince(last) <= Self.doubleEscapeWindow {
+            lastEscape = nil
+            requestStop()
+        } else {
+            lastEscape = now
         }
     }
 
@@ -298,6 +350,7 @@ public final class ComputerControlPanelController: ObservableObject {
     /// Hides all windows.
     public func hide() {
         takeoverMonitor.stopMonitoring()
+        disarmStopKeys()
         hideHighlight()
         panelWindow?.orderOut(nil)
         panelWindow = nil

@@ -74,7 +74,7 @@ struct ComputerControlPanelTests {
     func panelControllerLifecycle() async throws {
         let session = makeSession()
         let takeover = MockPhysicalTakeoverMonitor()
-        let controller = ComputerControlPanelController(session: session, takeoverMonitor: takeover)
+        let controller = ComputerControlPanelController(session: session, takeoverMonitor: takeover, stopHotkey: MockGlobalHotkeyManager())
 
         #expect(session.state.isActive)
         #expect(!takeover.isMonitoring)
@@ -129,7 +129,7 @@ struct ComputerControlPanelTests {
     func syntheticInputReachesMonitor() {
         let session = makeSession()
         let takeover = MockPhysicalTakeoverMonitor()
-        let controller = ComputerControlPanelController(session: session, takeoverMonitor: takeover)
+        let controller = ComputerControlPanelController(session: session, takeoverMonitor: takeover, stopHotkey: MockGlobalHotkeyManager())
         session.noteSyntheticInput()
         session.noteSyntheticInput()
         #expect(takeover.syntheticEventsCount == 2)
@@ -149,7 +149,7 @@ struct ComputerControlPanelTests {
     func highlightHiddenBeforePointerInput() async throws {
         try #require(NSScreen.main != nil, "needs a display for the overlay window")
         let session = makeSession()
-        let controller = ComputerControlPanelController(session: session, takeoverMonitor: MockPhysicalTakeoverMonitor())
+        let controller = ComputerControlPanelController(session: session, takeoverMonitor: MockPhysicalTakeoverMonitor(), stopHotkey: MockGlobalHotkeyManager())
         controller.update(status: "Clicking 4", targetPoint: CGPoint(x: 70, y: 70))
         #expect(controller.isHighlightVisible)
         #expect(session.clickThroughWindowNumbers.count == 1)
@@ -167,7 +167,7 @@ struct ComputerControlPanelTests {
     func takeoverOnlyDuringInput() async throws {
         let session = makeSession()
         let takeover = MockPhysicalTakeoverMonitor()
-        let controller = ComputerControlPanelController(session: session, takeoverMonitor: takeover)
+        let controller = ComputerControlPanelController(session: session, takeoverMonitor: takeover, stopHotkey: MockGlobalHotkeyManager())
         let routed = OSAllocatedUnfairLock<[ComputerControlPauseReason]>(initialState: [])
         controller.onPause = { reason in routed.withLock { $0.append(reason) } }
         controller.show(initialStatus: "Waiting for approval")
@@ -183,6 +183,44 @@ struct ComputerControlPanelTests {
         for _ in 0..<50 where routed.withLock({ $0 }).isEmpty { try await Task.sleep(for: .milliseconds(10)) }
         #expect(routed.withLock { $0 } == [.userTakeover]) // to the task, so a waiting card is denied and Resume works
         controller.hide()
+    }
+
+    @Test("⌃⌥⌘. is held only while the panel is up, and pressing it stops the task")
+    func stopShortcutStopsTask() async throws {
+        let hotkey = MockGlobalHotkeyManager()
+        let controller = ComputerControlPanelController(session: makeSession(), takeoverMonitor: MockPhysicalTakeoverMonitor(),
+                                                        stopHotkey: hotkey)
+        let stops = OSAllocatedUnfairLock(initialState: 0)
+        controller.onStop = { stops.withLock { $0 += 1 } }
+        #expect(!hotkey.isRegistered)
+
+        controller.show(initialStatus: "Working")
+        #expect(hotkey.registeredShortcut == .desktopStop)
+        hotkey.simulateKeyDown()
+        for _ in 0..<50 where stops.withLock({ $0 }) == 0 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(stops.withLock { $0 } == 1)
+
+        controller.hide()
+        #expect(!hotkey.isRegistered) // the combination goes back to other apps
+    }
+
+    @Test("Two of the user's Escape presses close together stop the task; one, slow ones, or Ivy's own don't")
+    func doubleEscapeStops() {
+        let controller = ComputerControlPanelController(session: makeSession(), takeoverMonitor: MockPhysicalTakeoverMonitor(),
+                                                        stopHotkey: MockGlobalHotkeyManager())
+        var stops = 0
+        controller.onStop = { stops += 1 }
+        let t0 = Date(timeIntervalSince1970: 1_000)
+
+        controller.handleEscape(at: t0, synthetic: false)
+        controller.handleEscape(at: t0.addingTimeInterval(1.0), synthetic: false) // too slow: starts a new pair
+        #expect(stops == 0)
+        controller.handleEscape(at: t0.addingTimeInterval(1.1), synthetic: true) // Ivy's own ui_key escape
+        #expect(stops == 0)
+        controller.handleEscape(at: t0.addingTimeInterval(1.4), synthetic: false)
+        #expect(stops == 1)
+        controller.handleEscape(at: t0.addingTimeInterval(1.5), synthetic: false) // a third press starts over
+        #expect(stops == 1)
     }
 
     @Test("SwiftUI panel view renders active and paused states")

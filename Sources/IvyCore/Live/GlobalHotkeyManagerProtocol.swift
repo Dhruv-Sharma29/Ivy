@@ -50,6 +50,13 @@ public struct HotkeyShortcut: Sendable, Equatable, Hashable {
         modifiers: [.control, .option, .command]
     )
 
+    /// Stops desktop control from any app: Control + Option + Command + Period. Registered only while a desktop
+    /// session's panel is up, so the rest of the time the combination stays with other apps.
+    public static let desktopStop = HotkeyShortcut(
+        keyCode: 47, // kVK_ANSI_Period
+        modifiers: [.control, .option, .command]
+    )
+
     /// Modifier-only Push-to-Talk chord: Option + Control (requires Accessibility permission)
     public static let optionControlChord = HotkeyShortcut(
         keyCode: nil,
