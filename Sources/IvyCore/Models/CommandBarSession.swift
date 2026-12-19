@@ -54,7 +54,7 @@ public final class CommandBarSession: ObservableObject {
             } else {
                 targetApp = "com.apple.finder"
             }
-            let scope = ComputerControlScope(bundleIdentifier: targetApp, isAuthorized: true)
+            let scope = ComputerControlScope(bundleIdentifier: targetApp)
             await tasks.startAdaptiveDesktop(goal: goal, scope: scope)
         } else {
             let attachments = tray.take()

@@ -743,7 +743,7 @@ public final class ControlAppTool: IvyTool, Sendable {
               let goal = arguments["goal"]?.stringValue else {
             return .failure("Missing bundle_id or goal argument.")
         }
-        let scope = ComputerControlScope(bundleIdentifier: bundleID, isAuthorized: true)
+        let scope = ComputerControlScope(bundleIdentifier: bundleID)
         guard scope.isPermittedApp else {
             return .failure("Control of '\(bundleID)' is prohibited for security.")
         }

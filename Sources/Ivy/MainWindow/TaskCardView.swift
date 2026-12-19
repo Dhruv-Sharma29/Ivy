@@ -52,6 +52,14 @@ struct TaskCardView: View {
                 }
                 }
 
+                if let review = desktopReview(run) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(review.lines, id: \.self) { Text($0) }
+                    }
+                    .font(expanded ? .callout : .system(size: 10))
+                    .foregroundStyle(.secondary)
+                }
+
                 controls(run)
             }
             .padding(expanded ? 20 : 12)
@@ -66,12 +74,14 @@ struct TaskCardView: View {
         HStack {
             switch run.phase {
             case .awaitingApproval:
-                if !expanded {
+                let review = desktopReview(run)
+                if !expanded, review == nil {
                     Text("Risky steps will still ask you one by one.").font(.system(size: 10)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button("Cancel", role: .cancel) { engine.cancel() }
-                Button("Run this plan") { engine.approvePlan() }
+                // The only control that authorizes a desktop scope (TaskEngine.approvePlan).
+                Button(review.map { "Allow control of \($0.appName)" } ?? "Run this plan") { engine.approvePlan() }
                     .ivyGlassButtonStyle(prominent: true)
                     .tint(IvyTheme.leaf)
             case .paused(.stepFailed):
@@ -106,6 +116,14 @@ struct TaskCardView: View {
         }
         .controlSize(.small)
         .ivyGlassButtonStyle()
+    }
+
+    /// The scope review for a desktop task awaiting approval; nil for ordinary plans.
+    private func desktopReview(_ run: TaskRun) -> DesktopScopeReview? {
+        guard run.phase == .awaitingApproval, run.plan.mode == .adaptiveDesktop, let scope = run.plan.scope else { return nil }
+        let name = NSWorkspace.shared.urlForApplication(withBundleIdentifier: scope.bundleIdentifier)
+            .map { $0.deletingPathExtension().lastPathComponent }
+        return DesktopScopeReview(scope: scope, budget: run.plan.budget, appName: name)
     }
 
     private func phaseText(_ phase: TaskPhase) -> String {

@@ -28,30 +28,10 @@ struct ComputerControlPermissionCardTests {
         return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
     }
 
-    @Test("A run paused on denied Accessibility offers Open Settings, Stop and Retry")
-    func permissionCard() async throws {
-        let session = ComputerControlSession()
-        let observation = MockDesktopObservationProvider()
-        let permissions = MockPermissionManager()
-        permissions.setRequestResponse(.denied, for: .accessibility)
-        let dispatcher = ToolDispatcher(registry: ToolRegistry(tools: ComputerControlTools.all(session: session, driver: MockComputerInputDriver(),
-                                                                                              observationProvider: observation)),
-                                        safetyGate: DeclineRiskyGate(), permissions: permissions)
-        let coordinator = ComputerControlCoordinator(session: session, decisionProvider: MockComputerDecisionProvider(),
-                                                     dispatcher: dispatcher, observationProvider: observation)
-        let engine = TaskEngine(planner: ModelTaskPlanner(provider: GeminiModelProvider(client: URLSessionGeminiClient(),
-                                                                                         credentials: FixedCredentialProvider([:]))),
-                                dispatcher: dispatcher, denyPendingConfirmation: {})
-        engine.setCoordinator(coordinator)
-        await engine.startAdaptiveDesktop(goal: "Add 2 and 2", scope: ComputerControlScope(bundleIdentifier: "com.apple.calculator"))
-        engine.approvePlan()
-        for _ in 0..<200 where engine.run?.phase != .paused(.permission(.accessibility)) {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(engine.run?.phase == .paused(.permission(.accessibility)))
-
-        let host = NSHostingView(rootView: TaskCardView(engine: engine).frame(width: 640).background(IvyTheme.canvas))
-        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 640, height: 200), styleMask: [.titled],
+    /// Renders a card in an offscreen window and returns the text a person would read on it.
+    private func renderedText(_ card: TaskCardView) async throws -> String {
+        let host = NSHostingView(rootView: card.frame(width: 640).background(IvyTheme.canvas))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 640, height: 260), styleMask: [.titled],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: .aqua)
@@ -63,7 +43,50 @@ struct ComputerControlPermissionCardTests {
         host.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
         CATransaction.flush()
-        let shown = try visibleText(host)
+        return try visibleText(host)
+    }
+
+    private func desktopEngine(permissions: MockPermissionManager = MockPermissionManager()) -> TaskEngine {
+        let session = ComputerControlSession()
+        let observation = MockDesktopObservationProvider()
+        let dispatcher = ToolDispatcher(registry: ToolRegistry(tools: ComputerControlTools.all(session: session, driver: MockComputerInputDriver(),
+                                                                                              observationProvider: observation)),
+                                        safetyGate: DeclineRiskyGate(), permissions: permissions)
+        let coordinator = ComputerControlCoordinator(session: session, decisionProvider: MockComputerDecisionProvider(),
+                                                     dispatcher: dispatcher, observationProvider: observation)
+        let engine = TaskEngine(planner: ModelTaskPlanner(provider: GeminiModelProvider(client: URLSessionGeminiClient(),
+                                                                                         credentials: FixedCredentialProvider([:]))),
+                                dispatcher: dispatcher, denyPendingConfirmation: {})
+        engine.setCoordinator(coordinator)
+        return engine
+    }
+
+    @Test("A desktop plan card names the app, its limits and how to stop before approval")
+    func scopeReviewCard() async throws {
+        let engine = desktopEngine()
+        await engine.startAdaptiveDesktop(goal: "Add 2 and 2", scope: ComputerControlScope(bundleIdentifier: "com.apple.calculator"))
+        let shown = try await renderedText(TaskCardView(engine: engine))
+        #expect(shown.contains("Allow control of Calculator"), "\(shown)")
+        #expect(shown.contains("Ivy will control Calculator only"), "\(shown)")
+        #expect(shown.contains("never approve"), "\(shown)")
+        #expect(shown.contains("provider for this task"), "\(shown)") // fast OCR may read "AI" as "Al"
+        #expect(!shown.contains("Run this plan"), "\(shown)")
+        engine.cancel()
+    }
+
+    @Test("A run paused on denied Accessibility offers Open Settings, Stop and Retry")
+    func permissionCard() async throws {
+        let permissions = MockPermissionManager()
+        permissions.setRequestResponse(.denied, for: .accessibility)
+        let engine = desktopEngine(permissions: permissions)
+        await engine.startAdaptiveDesktop(goal: "Add 2 and 2", scope: ComputerControlScope(bundleIdentifier: "com.apple.calculator"))
+        engine.approvePlan()
+        for _ in 0..<200 where engine.run?.phase != .paused(.permission(.accessibility)) {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(engine.run?.phase == .paused(.permission(.accessibility)))
+
+        let shown = try await renderedText(TaskCardView(engine: engine))
         #expect(shown.contains("Open Settings"), "\(shown)")
         #expect(shown.contains("Retry"), "\(shown)")
         #expect(shown.contains("Stop"), "\(shown)")

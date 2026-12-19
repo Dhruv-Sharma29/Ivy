@@ -254,4 +254,47 @@ struct ComputerControlWiringTests {
         #expect(step.tool == "ui_click")
         #expect(step.status == .failed("Accessibility access is off for Ivy. Nothing was clicked or typed."))
     }
+
+    @Test("The scope review names the app, its limits, how to stop and where window content goes")
+    func scopeReview() {
+        let review = DesktopScopeReview(scope: Self.calculator, budget: TaskBudget(maxSteps: 20, maxToolCalls: 40), appName: "Calculator")
+        let text = review.lines.joined(separator: "\n")
+        #expect(review.appName == "Calculator")
+        #expect(text.contains("Ivy will control Calculator only"))
+        #expect(text.contains("asks you first"))
+        #expect(text.contains("20 actions, 40 tool calls, 15 minutes"))
+        #expect(text.contains("Voice can stop it but never approve"))
+        #expect(text.contains("sent to your AI provider"))
+        #expect(DesktopScopeReview(scope: Self.calculator, budget: TaskBudget()).appName == "com.apple.calculator")
+    }
+
+    @Test("A tool can only propose a desktop task; its scope stays unapproved and nothing starts")
+    func toolOnlyProposes() async throws {
+        let session = ComputerControlSession()
+        let (engine, _) = desktopEngine(Phase21Provider([Self.finish]), session: session)
+        let tool = ControlAppTool(onStartTask: { goal, scope in await engine.startAdaptiveDesktop(goal: goal, scope: scope) })
+        let result = try await tool.execute(arguments: ["bundle_id": AnyCodable("com.apple.calculator"), "goal": AnyCodable("Add 2 and 2")])
+        #expect(!result.isError)
+        #expect(engine.run?.phase == .awaitingApproval)
+        #expect(engine.run?.plan.scope?.isAuthorized == false)
+        #expect(session.state.isActive == false)
+    }
+
+    @Test("Voice can stop a proposed desktop task but has no way to approve it")
+    func voiceStopsButCannotApprove() async throws {
+        let env = environment(Phase21Provider([]))
+        await env.tasks.startAdaptiveDesktop(goal: "Add 2 and 2", scope: Self.calculator)
+        let stop = try #require(env.liveCoordinator.onStopRequested)
+        stop()
+        #expect(env.tasks.run?.phase == .finished(.cancelled))
+        #expect(env.computerControl.session.state.isActive == false)
+    }
+
+    @Test("Links cannot reach tasks: only conversation links parse")
+    func linksCannotApprove() throws {
+        for link in ["ivy://task/approve", "ivy://desktop/approve", "ivy://tasks", "ivy://approve"] {
+            #expect(AppRouter.parse(try #require(URL(string: link))) == nil, "\(link)")
+        }
+        #expect(AppRouter.parse(try #require(URL(string: "ivy://new"))) != nil)
+    }
 }

@@ -422,7 +422,7 @@ struct ChatPaneView: View {
                 } else {
                     targetApp = "com.apple.finder"
                 }
-                let scope = ComputerControlScope(bundleIdentifier: targetApp, isAuthorized: true)
+                let scope = ComputerControlScope(bundleIdentifier: targetApp)
                 let result = await tasks.startAdaptiveDesktop(goal: goal, scope: scope)
                 if result.isStarted, let id = tasks.run?.id {
                     taskSession.select(id)

@@ -2,6 +2,25 @@ import Foundation
 import CoreGraphics
 
 /// Scope restricting computer control actions to an explicit target application and window.
+/// What a desktop task's plan card states before the user approves its app scope. Approving that card is the
+/// only consent: voice, a plan, a tool or a link can propose a desktop task but cannot approve one.
+public struct DesktopScopeReview: Equatable, Sendable {
+    public let appName: String
+    public let lines: [String]
+
+    public init(scope: ComputerControlScope, budget: TaskBudget, appName: String? = nil) {
+        let name = appName ?? scope.bundleIdentifier
+        self.appName = name
+        lines = [
+            "Ivy will control \(name) only. Any other app needs a new approval.",
+            "Each click, keystroke or scroll still asks you first.",
+            "Limits: \(budget.maxSteps) actions, \(budget.maxToolCalls) tool calls, \(Int(budget.maxDuration / 60)) minutes.",
+            "Stop anytime with Stop, ⌘. or the control panel. Voice can stop it but never approve.",
+            "What Ivy reads in \(name)'s window is sent to your AI provider for this task.",
+        ]
+    }
+}
+
 public struct ComputerControlScope: Equatable, Sendable, Codable {
     public let bundleIdentifier: String
     public let processIdentifier: Int32?
