@@ -27,6 +27,11 @@ public final class IvyAppEnvironment {
     public let attachments: AttachmentTray
     /// Multi-step tasks (Phase 15): plan → approval → one step at a time through the brain's SafetyGate.
     public let tasks: TaskEngine
+    /// Desktop control (Phase 19/21.5): one session shared by the `ui_*` tools and the coordinator. Nothing
+    /// observes or sends input until the user approves a desktop task's app scope on its plan card.
+    public let computerControl: ComputerControlCoordinator
+    /// The visible control panel; the coordinator holds it weakly, so the environment keeps it alive.
+    private var computerControlFeedback: (any ComputerControlFeedbackManaging)?
     /// Project folders and the active one (Phase 16).
     public let workspaces: WorkspaceModel
     /// The first-run introduction (Phase 17c).
@@ -83,6 +88,8 @@ public final class IvyAppEnvironment {
         gitRunner: CommandRunning = SystemCommandRunner(),
         screenGeometry: ScreenGeometryRelay = ScreenGeometryRelay(),
         annotationPresenter: AnnotationPresenting = NoAnnotationPresenter(),
+        computerInputDriver: any ComputerInputDriving = SystemComputerInputDriver(),
+        desktopObservation: (any DesktopObservationProviding)? = nil,
         commandBarHotkey: GlobalHotkeyManaging? = nil,
         loginItem: LoginItemManaging? = nil,
         now: @escaping () -> Date = { Date() },
@@ -100,9 +107,15 @@ public final class IvyAppEnvironment {
         self.screenGeometry = screenGeometry
         self.commandBarHotkey = commandBarHotkey
         let provider = modelProvider ?? GeminiModelProvider(client: geminiClient, credentials: credentials)
-        let brain = IvyBrain(client: geminiClient, modelProvider: provider,
-                             toolRegistry: Self.toolRegistry(relay: proactiveRelay, memory: personalizationRelay, workspace: workspaceScope, git: gitRunner,
-                                                             geometry: screenGeometry, presenter: annotationPresenter),
+        let desktopSession = ComputerControlSession()
+        let observation = desktopObservation ?? DesktopObservationProvider(traverser: SystemAccessibilityTreeTraverser())
+        // Desktop primitives join chat's registry so they reach the same SafetyGate and approval cards, but the
+        // registry never declares them to a model; only the coordinator dispatches them.
+        let registry = Self.toolRegistry(relay: proactiveRelay, memory: personalizationRelay, workspace: workspaceScope, git: gitRunner,
+                                         geometry: screenGeometry, presenter: annotationPresenter)
+            .registering(contentsOf: ComputerControlTools.all(session: desktopSession, driver: computerInputDriver,
+                                                              observationProvider: observation))
+        let brain = IvyBrain(client: geminiClient, modelProvider: provider, toolRegistry: registry,
                              credentials: credentials, conversationStore: conversationStore)
         let personalization = PersonalizationModel(store: personalizationStore, now: now)
         personalizationRelay.model = personalization
@@ -137,6 +150,14 @@ public final class IvyAppEnvironment {
             store: taskStore,
             now: now)
         self.tasks = tasks
+        let computerControl = ComputerControlCoordinator(
+            session: desktopSession,
+            decisionProvider: GeminiComputerDecisionProvider(provider: provider),
+            dispatcher: brain.toolDispatcher,
+            observationProvider: observation,
+            driver: computerInputDriver)
+        tasks.setCoordinator(computerControl)
+        self.computerControl = computerControl
 
         // Proactive Ivy: built idle. It can notify and suggest; it holds no reference to any tool dispatcher.
         let proactive = ProactiveEngine(store: proactiveStore, deliverer: proactiveDeliverer, signals: proactiveSignals,
@@ -254,6 +275,12 @@ public final class IvyAppEnvironment {
             brain?.savesVoiceTranscripts = new.saveVoiceTranscripts
             wakeWord?.setEnabled(new.wakeWordEnabled)
         }
+    }
+
+    /// The app target supplies the on-screen control panel (Pause, Stop, current action).
+    public func attachComputerControlFeedback(_ feedback: any ComputerControlFeedbackManaging) {
+        computerControlFeedback = feedback
+        computerControl.feedbackController = feedback
     }
 
     private func updatePushToTalkShortcut(enabled: Bool, shortcut: PushToTalkShortcut) {

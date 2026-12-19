@@ -22,6 +22,7 @@ struct IvyApp: App {
     /// The same app shell can be verified with isolated credentials and storage.
     init(environment: IvyAppEnvironment) {
         NSApplication.shared.setActivationPolicy(.accessory)
+        environment.attachComputerControlFeedback(ComputerControlPanelController(session: environment.computerControl.session))
         if let icon = IvyLogoImage.appIcon { NSApplication.shared.applicationIconImage = icon }
         self._brain = ObservedObject(wrappedValue: environment.brain)
         self._liveVoiceCoordinator = ObservedObject(wrappedValue: environment.liveCoordinator)

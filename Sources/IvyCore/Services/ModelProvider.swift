@@ -1,7 +1,7 @@
 import Foundation
 
 public enum ModelRequestPurpose: String, Sendable, Codable {
-    case chat, taskPlan, briefing, conversationTitle, summary
+    case chat, taskPlan, briefing, conversationTitle, summary, computerControl
 }
 
 /// Provider-neutral inputs. Adapters resolve credentials privately, never from conversation text.

@@ -38,6 +38,15 @@ public final class ToolRegistry: Sendable {
         Array(toolsByName.values)
     }
 
+    /// Desktop input primitives. They are dispatched only by an approved desktop control session and are never
+    /// declared to chat or voice models, listed by `enable_tools`, or accepted in static task plans.
+    public static let desktopPrimitives = ComputerDecisionValidator.allowedTools
+
+    /// Tools a conversation model may be offered.
+    private var declarable: [IvyTool] {
+        toolsByName.values.filter { !Self.desktopPrimitives.contains($0.name) }
+    }
+
     /// True when some tools are outside `core`, i.e. when declaring by group saves anything.
     public var hasOptionalGroups: Bool {
         toolsByName.values.contains { $0.group != .core }
@@ -47,18 +56,18 @@ public final class ToolRegistry: Sendable {
     /// A registry of core tools alone is declared exactly as before.
     public func toolDeclarations(for groups: Set<ToolGroup>) -> [ToolDeclarationWrapper] {
         guard hasOptionalGroups else { return toolDeclarations }
-        let decls = toolsByName.values.filter { groups.contains($0.group) }.map(\.declaration).sorted { $0.name < $1.name }
+        let decls = declarable.filter { groups.contains($0.group) }.map(\.declaration).sorted { $0.name < $1.name }
         return [ToolDeclarationWrapper(functionDeclarations: decls + [EnableToolsTool.declaration])]
     }
 
     /// Names of the tools in a group, for telling the model what `enable_tools` just unlocked.
     public func toolNames(in group: ToolGroup) -> [String] {
-        toolsByName.values.filter { $0.group == group }.map(\.name).sorted()
+        declarable.filter { $0.group == group }.map(\.name).sorted()
     }
 
     /// Gemini tool declarations wrapping all registered tools.
     public var toolDeclarations: [ToolDeclarationWrapper] {
-        let decls = toolsByName.values.map(\.declaration).sorted { $0.name < $1.name }
+        let decls = declarable.map(\.declaration).sorted { $0.name < $1.name }
         guard !decls.isEmpty else { return [] }
         return [ToolDeclarationWrapper(functionDeclarations: decls)]
     }

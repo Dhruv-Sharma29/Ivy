@@ -45,6 +45,15 @@ public final class ComputerControlCoordinator: ObservableObject {
         self.driver = driver
     }
 
+    /// Starts a session for a scope the user has just approved, clearing the previous run's state.
+    /// Fails without activating anything if the scope is prohibited or not authorized.
+    public func begin(goal: String, scope: ComputerControlScope) -> Result<ObservationToken, ComputerControlSessionError> {
+        isCancelled = false
+        history = []
+        lastObservation = nil
+        return session.start(goal: goal, scope: scope)
+    }
+
     /// Stops the active loop and invalidates session tokens.
     public func cancel() {
         isCancelled = true

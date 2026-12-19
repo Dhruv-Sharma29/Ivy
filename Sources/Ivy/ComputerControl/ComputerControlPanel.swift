@@ -344,8 +344,13 @@ public final class ComputerControlPanelController: ObservableObject {
 }
 
 extension ComputerControlPanelController: ComputerControlFeedbackManaging {
+    /// The first status of a session shows the panel, so Stop is visible before any action runs.
     public func updateStatus(_ status: String) {
-        update(status: status)
+        if panelWindow == nil {
+            show(initialStatus: status)
+        } else {
+            update(status: status)
+        }
     }
 
     public func updateTarget(element: UIElementSnapshot?, point: CGPoint?) {

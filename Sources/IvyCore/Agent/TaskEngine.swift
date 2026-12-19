@@ -209,6 +209,9 @@ public final class TaskEngine: ObservableObject {
         guard scope.isPermittedApp else {
             return .rejected(reason: "Control of '\(scope.bundleIdentifier)' is prohibited for security.")
         }
+        // Whatever the caller (chat, Command Bar, a tool or a link) passed, the scope starts unapproved.
+        var scope = scope
+        scope.isAuthorized = false
         if let coordinator {
             self.coordinator = coordinator
         }
@@ -231,13 +234,25 @@ public final class TaskEngine: ObservableObject {
         return .started(id)
     }
 
+    /// Called only from the plan card's button. For a desktop task this is the single place its app scope is
+    /// authorized: voice, a plan, a tool or a link can propose a desktop task but never start one.
     public func approvePlan() {
-        guard run?.phase == .awaitingApproval else { return }
-        if run?.plan.mode == .adaptiveDesktop {
-            startAdaptiveLoop()
-        } else {
+        guard let current = run, current.phase == .awaitingApproval else { return }
+        guard current.plan.mode == .adaptiveDesktop else {
             startLoop()
+            return
         }
+        guard var scope = current.plan.scope, let coordinator else {
+            finish(.failed, report: "Desktop control isn't available in this build. Nothing was done.")
+            return
+        }
+        scope.isAuthorized = true
+        if case .failure(let error) = coordinator.begin(goal: current.goal, scope: scope) {
+            finish(.failed, report: "Desktop control couldn't start: \(error.localizedDescription) Nothing was done.")
+            return
+        }
+        run?.plan.scope = scope
+        startAdaptiveLoop()
     }
 
     /// Stops everything: the running tool is cancelled (a shell command and its children are killed), a card
@@ -277,6 +292,11 @@ public final class TaskEngine: ObservableObject {
 
     private func resumeLoop() {
         if run?.plan.mode == .adaptiveDesktop {
+            // Resuming is the user's explicit choice on the paused card; a stopped session cannot resume.
+            guard coordinator?.resume() == true else {
+                finish(.failed, report: "The desktop session ended and can't resume. Start the task again to continue.")
+                return
+            }
             startAdaptiveLoop()
         } else {
             startLoop()
@@ -319,6 +339,8 @@ public final class TaskEngine: ObservableObject {
     }
 
     private func runAdaptiveSteps(id: UUID?) async {
+        // Stopped before the loop got to run: the cancelled task stays cancelled.
+        guard !Task.isCancelled else { return }
         guard let current = run, current.id == id, let scope = current.plan.scope, let coordinator = coordinator else {
             finish(.failed, report: "Adaptive desktop coordinator or scope not configured.")
             return
@@ -357,6 +379,9 @@ public final class TaskEngine: ObservableObject {
         )
 
         guard run?.id == id, !Task.isCancelled else { return }
+
+        // Any ending other than a pause closes the session: tokens invalidated, panel hidden, held input released.
+        if case .paused = result {} else { coordinator.cancel() }
 
         switch result {
         case .succeeded(let summary):

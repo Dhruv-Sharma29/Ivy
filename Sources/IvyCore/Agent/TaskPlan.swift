@@ -280,7 +280,9 @@ public enum PlanValidationError: Error, LocalizedError, Equatable, Sendable {
 
 public enum PlanValidator {
     /// Tools a task may not call: they change what Ivy itself does or remembers, which only the user decides.
-    public static let forbiddenTools: Set<String> = ["enable_tools", "remember_preference", "schedule_followup"]
+    /// Desktop primitives run only inside an approved desktop session, never as prepared plan steps.
+    public static let forbiddenTools: Set<String> = Set(["enable_tools", "remember_preference", "schedule_followup"])
+        .union(ToolRegistry.desktopPrimitives)
 
     /// Checks every step against the real tools (name exists, arguments pass the tool's own validation), ids
     /// unique, dependencies known and acyclic, and the step budget. Returns the steps in a runnable order

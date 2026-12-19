@@ -185,6 +185,12 @@ public final class IvyBrain: ObservableObject {
                         if call.name == EnableToolsTool.name, !toolDispatcher.registry.hasTool(named: call.name) {
                             // Not a real tool: it only widens what is declared on the next request.
                             toolResponse = enableTools(call)
+                        } else if ToolRegistry.desktopPrimitives.contains(call.name) {
+                            // Never declared to chat; only an approved desktop session may dispatch these.
+                            toolResponse = FunctionResponse(
+                                name: call.name,
+                                response: ["error": "Desktop actions run only inside a desktop task you approve. Nothing was done.", "success": false],
+                                id: call.id)
                         } else {
                             // Execute tool via dispatcher
                             toolResponse = await toolDispatcher.dispatch(call, requestMessageID: userMessage.id)

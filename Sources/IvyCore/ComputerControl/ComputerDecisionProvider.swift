@@ -38,7 +38,6 @@ public struct ComputerActionHistoryItem: Equatable, Sendable, Codable {
 
 /// Errors raised when parsing, validating, or requesting next-action decisions.
 public enum ComputerDecisionError: Error, LocalizedError, Equatable, Sendable {
-    case missingAPIKey
     case emptyResponse
     case invalidJSON(String)
     case multipleActionsDisallowed(count: Int)
@@ -52,8 +51,6 @@ public enum ComputerDecisionError: Error, LocalizedError, Equatable, Sendable {
 
     public var errorDescription: String? {
         switch self {
-        case .missingAPIKey:
-            return "No Gemini API key provided for computer control."
         case .emptyResponse:
             return "The model returned an empty decision response."
         case .invalidJSON(let details):
@@ -205,15 +202,14 @@ public protocol ComputerDecisionProviding: Sendable {
     ) async throws -> ComputerDecision
 }
 
-/// Gemini-backed decision provider parsing structured function calls and JSON outputs.
+/// Decision provider parsing structured function calls and JSON outputs. It reaches the model only through the
+/// shared `ModelProvider` boundary (Gemini by default), so another provider can be injected without changes here.
 public final class GeminiComputerDecisionProvider: ComputerDecisionProviding, Sendable {
-    private let client: GeminiClientProtocol
-    private let credentials: CredentialProvider
+    private let provider: any ModelProvider
     public static let maxDecisions = 20
 
-    public init(client: GeminiClientProtocol, credentials: CredentialProvider) {
-        self.client = client
-        self.credentials = credentials
+    public init(provider: any ModelProvider) {
+        self.provider = provider
     }
 
     public func decideNextAction(
@@ -226,10 +222,6 @@ public final class GeminiComputerDecisionProvider: ComputerDecisionProviding, Se
         guard history.count < Self.maxDecisions else {
             throw ComputerDecisionError.decisionLimitExceeded(max: Self.maxDecisions)
         }
-        guard let key = credentials.credential(for: .geminiAPIKey) else {
-            throw ComputerDecisionError.missingAPIKey
-        }
-
         let systemPrompt = Self.systemPrompt
         let userPrompt = Self.buildPrompt(
             goal: goal,
@@ -240,12 +232,12 @@ public final class GeminiComputerDecisionProvider: ComputerDecisionProviding, Se
         )
 
         let toolWrappers = availableTools.isEmpty ? nil : [ToolDeclarationWrapper(functionDeclarations: availableTools)]
-        let response = try await client.generateContent(
+        let response = try await provider.response(to: ModelRequest(
             history: [ChatMessage(role: .user, text: userPrompt)],
             systemPrompt: systemPrompt,
             tools: toolWrappers,
-            apiKey: key
-        )
+            purpose: .computerControl
+        ))
 
         return try Self.parseResponse(response, observation: observation, availableTools: availableTools)
     }
