@@ -317,6 +317,9 @@ public protocol GeminiClientProtocol: Sendable {
   Each plan/report shows a connected vertical execution flow: numbered nodes, tool, textual live status,
   dependency labels and expandable redacted arguments/output. Arrows show sequential execution order,
   not parallel work or invented dependency edges. Existing empty/planning/failed tasks show their actual state.
+  Scrolling task content is clipped to its viewport. Its glass group is contained inside the scroll
+  content, separate from the header and composer, so expanded details and long results cannot paint
+  over the follow-up editor. The composer retains its reserved space when the report grows.
   Saved runs can be reopened and followed up in Tasks; a follow-up creates a new reviewable plan using bounded,
   redacted previous-goal/result context. Optional parent/origin metadata restores the thread without breaking
   old task JSON. Missing/cyclic parent links terminate safely. Per-run/new-task drafts remain separate from Chat.

@@ -22,6 +22,7 @@ struct TasksWorkspaceView: View {
                     .accessibilityIdentifier("ivy.tasks.new")
             }
             .padding(24).frame(maxWidth: 900).frame(maxWidth: .infinity)
+            .ivyGlassGroup()
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 24) {
@@ -50,6 +51,7 @@ struct TasksWorkspaceView: View {
                     }
                     .padding(.horizontal, 24).padding(.bottom, 20)
                     .frame(maxWidth: 900).frame(maxWidth: .infinity)
+                    .ivyGlassGroup()
                 }
                 .onChange(of: session.selectedTaskID) {
                     if let id = session.thread.last?.id {
@@ -62,6 +64,8 @@ struct TasksWorkspaceView: View {
                     }
                 }
             }
+            // Keep native glass and expanded report text inside the scrolling viewport.
+            .clipped()
             VStack(spacing: 0) {
                 if let error = session.error {
                     HStack(alignment: .top) {
@@ -78,8 +82,8 @@ struct TasksWorkspaceView: View {
                     .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 24).padding(.bottom, 12)
             }
             .frame(maxWidth: 900).frame(maxWidth: .infinity)
+            .ivyGlassGroup()
         }
-        .ivyGlassGroup()
         .onAppear { if let selectedTaskID { session.select(selectedTaskID) } }
         .onChange(of: selectedTaskID) { if let selectedTaskID { session.select(selectedTaskID) } }
         .onChange(of: session.selectedTaskID) { if let id = session.selectedTaskID { onSelect?(id) } }
