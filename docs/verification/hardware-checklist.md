@@ -37,6 +37,8 @@ and check Settings → General shows the push-to-talk shortcut as registered.
   In chat type `/desktop com.apple.calculator add 2 and 2`, read the card, press "Allow control of
   Calculator", grant Accessibility when macOS asks, then Retry. Approve each click; confirm the result.
   Repeat with `/desktop com.apple.TextEdit type a shopping list` on a new unsaved document. Then check:
-  panel Stop mid-task (open approval card closes), clicking in another app mid-task (pauses; Retry
-  continues), and turning Accessibility off mid-task (pauses with Open Settings).
-- **Demo video** (week 6).
+  panel Stop mid-task (open approval card closes); Escape twice in another app stops the task, and so
+  does ⌃⌥⌘.; clicking in another app while an approval card waits does not pause; grabbing the mouse
+  or typing while Ivy types a long text pauses it and stops the typing (Retry continues); turning
+  Accessibility off mid-task pauses with Open Settings.
+- **Demo video** (week 9).
