@@ -190,15 +190,21 @@ public enum UntrustedPageSecurity {
         )
     }
 
+    /// Screen text on one line with plain quotes swapped, so it cannot end its quoted field or fake another
+    /// element line (with its own id) in the prompt.
+    static func singleLine(_ text: String) -> String {
+        text.components(separatedBy: .newlines).joined(separator: " ").replacingOccurrences(of: "\"", with: "'")
+    }
+
     /// Sanitizes an element's visible text for LLM prompt context to clearly tag untrusted page text.
     public static func formatElementForPrompt(_ element: UIElementSnapshot) -> String {
         var desc = "- [\(element.id)] \(element.role)"
-        if let t = element.title, !t.isEmpty {
+        if let t = element.title.map(singleLine), !t.isEmpty {
             let assessment = analyzeText(t)
             let safeTitle = assessment.containsSuspiciousContent ? "[UNTRUSTED_CONTENT: \(t)]" : t
             desc += " title=\"\(safeTitle)\""
         }
-        if let v = element.value, !v.isEmpty {
+        if let v = element.value.map(singleLine), !v.isEmpty {
             let assessment = analyzeText(v)
             let safeValue = assessment.containsSuspiciousContent ? "[UNTRUSTED_CONTENT: \(v)]" : v
             desc += " value=\"\(safeValue.prefix(50))\""
