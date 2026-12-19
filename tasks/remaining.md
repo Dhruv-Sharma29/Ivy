@@ -80,10 +80,10 @@ not proof that every proposed feature has shipped. See [CHANGELOG](../CHANGELOG.
 
 ## Before broader distribution
 
-- Build 24 is installed and verified, but the latest relaunch waits in an existing Keychain read
-  before companion creation. macOS SecurityAgent is running; handle the access prompt locally,
-  then verify visible launch and real dragging. Automated placement tests pass. No credential or
-  Keychain permission was modified by this task.
+- Build 24's relaunch Keychain wait came from ad-hoc signing: each rebuild had a new code identity, so
+  Keychain asked again. Since 2026-12-19 local builds use the Apple Development identity that the scripts
+  already prefer. After "Always Allow" on each prompt (companion visible, voice replied), a re-signed
+  relaunch raised no Keychain prompt. Real dragging and mic/speech grants after a rebuild remain unchecked.
 
 - [Phase 21 — Reliability and model readiness](../docs/roadmap/phase-21-model-readiness.md) is the
   current phased delivery plan. Companion upper drag-limit repair, the shared model boundary and initial
@@ -96,6 +96,11 @@ not proof that every proposed feature has shipped. See [CHANGELOG](../CHANGELOG.
   The companion card implements tool approval access; the full Phase 20 floating task panel remains pending.
 - Reproduce and resolve the reported launch failure on the second Apple silicon Mac; obtain its macOS version
   and failure details. The arm64 build targets macOS 14+, but those systems have not all been exercised.
+  Status 2026-12-19, cause still unknown. Ruled out: device registration (Ivy has no provisioning profile
+  and no restricted entitlements). Fixed candidate: the bundle lacked `LSMinimumSystemVersion`, so macOS 13
+  would fail inside dyld instead of reporting the requirement; it is now 14.0. Untested candidates: the
+  ad-hoc signature after transfer (the next DMG is Apple Development-signed) and an OS-specific crash.
+  Next: run the new DMG there and record `sw_vers`, `codesign --verify` and the Terminal launch output.
 - Test a real v1.0 → v1.1 upgrade and rollback in a separate user account, including Keychain access.
 - Run every phase's manual checklist: real mic/speakers/AirPods, key release while replying/approving,
   screen-capture permissions/excluded apps, multiple displays, task approvals and notification navigation.
