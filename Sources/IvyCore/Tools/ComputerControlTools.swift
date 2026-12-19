@@ -87,6 +87,7 @@ public struct InputPreflight: Sendable {
            case .failure(let why) = ComputerActionVerifier.verifyTargetFreshness(elementID: elementID, original: basis, fresh: fresh) {
             throw refusal(.staleTarget, "The approved target changed: \(why.localizedDescription) Nothing was sent.", code: "target-changed")
         }
+        if keyboard { try await ensureNoSecureInput(name) }
         if keyboard, fresh.focused?.role == SystemAccessibilityTreeTraverser.secureFieldRole {
             throw refusal(nil, "The focused field in \(name) is a password field. Ivy never types into one. Nothing was sent.", code: "secure-field")
         }
@@ -124,6 +125,14 @@ public struct InputPreflight: Sendable {
         }
         guard await apps.frontmostProcessIdentifier() == target.pid else {
             throw refusal(.focusLost, "\(target.appName) isn't in front, so input could land in another app.", code: "not-front")
+        }
+    }
+
+    /// Keystrokes are never sent while any app has Secure Input on: a password prompt may have taken focus.
+    func ensureNoSecureInput(_ appName: String) async throws {
+        if await apps.isSecureInputEnabled() {
+            throw refusal(nil, "A password field or secure keyboard entry is active on this Mac, so Ivy won't type into \(appName). "
+                + "Close it, then choose Retry. Nothing more was typed.", code: "secure-input")
         }
     }
 
@@ -389,6 +398,7 @@ public final class UITypeTool: IvyTool, Sendable {
                 }
                 for chunk in Self.chunks(text) {
                     try await preflight.ensureFront(cleared)
+                    try await preflight.ensureNoSecureInput(cleared.appName)
                     try await driver.type(text: chunk, to: cleared.pid)
                     typed += chunk.count
                 }

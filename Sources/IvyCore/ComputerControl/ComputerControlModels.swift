@@ -57,6 +57,15 @@ public struct ComputerControlScope: Equatable, Sendable, Codable {
             "com.apple.systempreferences",
             "com.apple.systemsettings",
             "com.apple.loginwindow",
+            // Shells and automation: one approved keystroke there can run anything.
+            "com.apple.terminal", "com.googlecode.iterm2", "dev.warp.warp-stable", "net.kovidgoyal.kitty",
+            "com.mitchellh.ghostty", "com.github.wez.wezterm", "org.alacritty",
+            "com.apple.scripteditor2", "com.apple.shortcuts", "com.apple.automator",
+            // Password managers.
+            "com.1password.1password", "com.agilebits.onepassword7", "com.bitwarden.desktop",
+            "org.keepassxc.keepassxc", "com.lastpass.lastpass",
+            // Other agents that run code: controlling them would launder Ivy's approvals through theirs.
+            "com.openai.codex", "com.openai.sky.dive", "com.anthropic.claudefordesktop",
             IvyVersion.bundleIdentifier.lowercased() // Ivy itself: its own approval cards must never be clicked by Ivy
         ]
         return !prohibited.contains(bundleIdentifier.lowercased())

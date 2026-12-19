@@ -4,6 +4,7 @@ import os
 #if os(macOS)
 import AppKit
 import ApplicationServices
+import Carbon
 #endif
 
 /// A running app a desktop scope resolved to.
@@ -90,6 +91,9 @@ public protocol RunningApplicationsProviding: Sendable {
     func processIdentifier(at point: CGPoint, ignoringWindows: Set<Int>) async -> Int32?
     /// Asks the app to come forward; true once it is frontmost.
     func activate(_ processIdentifier: Int32) async -> Bool
+    /// Whether some app has turned on Secure Input (a password field or a terminal's secure keyboard entry has
+    /// focus). Keystrokes are refused while it is on, whichever app turned it on.
+    func isSecureInputEnabled() async -> Bool
 }
 
 #if os(macOS)
@@ -160,6 +164,8 @@ public struct SystemRunningApplications: RunningApplicationsProviding {
         }
         return false
     }
+
+    public func isSecureInputEnabled() async -> Bool { IsSecureEventInputEnabled() }
 }
 #endif
 
@@ -172,6 +178,7 @@ public final class MockRunningApplications: RunningApplicationsProviding, Sendab
         var hitTest: Int32?
         var activationBringsForward = true
         var activations = 0
+        var secureInput = false
         /// Frontmost pids for the next reads, so a test can switch apps between checks.
         var scriptedReads: [Int32?] = []
     }
@@ -196,6 +203,11 @@ public final class MockRunningApplications: RunningApplicationsProviding, Sendab
 
     /// The frontmost pid reported by the next reads, in order, before falling back to the current one.
     public func scriptFrontmostReads(_ reads: [Int32?]) { state.withLock { $0.scriptedReads = reads } }
+
+    /// Secure Input as the next reads report it, e.g. a password prompt that took focus.
+    public func setSecureInput(_ on: Bool) { state.withLock { $0.secureInput = on } }
+
+    public func isSecureInputEnabled() async -> Bool { state.withLock { $0.secureInput } }
 
     /// The process every point reports, e.g. another app's window covering the target.
     public func setHitTest(_ pid: Int32?) { state.withLock { $0.hitTest = pid } }

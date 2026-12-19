@@ -69,6 +69,7 @@ struct ComputerControlRealAppTests {
         func frontmostProcessIdentifier() async -> Int32? { 7 }
         func processIdentifier(at point: CGPoint, ignoringWindows: Set<Int>) async -> Int32? { 7 }
         func activate(_ processIdentifier: Int32) async -> Bool { true }
+        func isSecureInputEnabled() async -> Bool { false }
     }
 
     private static let window = UIElementSnapshot(id: "el_1", role: "AXWindow", title: "Calculator",
@@ -326,6 +327,47 @@ struct ComputerControlRealAppTests {
         #expect(result.isError)
         #expect(result.output.contains("Typed 20 of 45 characters, then stopped: Paused"), "\(result.output)")
         #expect(rig.driver.recordedEvents.filter { if case .type = $0 { true } else { false } }.count == 1)
+    }
+
+    @Test("Shells, automation apps, password managers and other code-running agents can never be a desktop scope", arguments: [
+        "com.apple.Terminal", "com.googlecode.iterm2", "dev.warp.Warp-Stable", "com.apple.ScriptEditor2", "com.apple.shortcuts",
+        "com.apple.Automator", "com.1password.1password", "com.bitwarden.desktop", "com.openai.codex", "com.anthropic.claudefordesktop",
+    ])
+    func forbiddenApps(bundleID: String) {
+        #expect(!ComputerControlScope(bundleIdentifier: bundleID).isPermittedApp)
+    }
+
+    @Test("Ordinary apps stay controllable")
+    func ordinaryAppPermitted() {
+        #expect(Self.calculator.isPermittedApp)
+        #expect(ComputerControlScope(bundleIdentifier: "com.apple.TextEdit").isPermittedApp)
+    }
+
+    @Test("While any app has Secure Input on, keystrokes are refused but a click still goes through")
+    func secureInputBlocksKeyboardOnly() async throws {
+        let rig = Rig()
+        rig.apps.setSecureInput(true)
+        for call in [FunctionCall(name: "ui_key", args: ["key": AnyCodable("return")]),
+                     FunctionCall(name: "ui_type", args: ["text": AnyCodable("4")])] {
+            let result = try await rig.run(try await rig.approved(call))
+            #expect(result.isError, "\(call.name)")
+            #expect(result.output.contains("secure keyboard entry is active"), "\(call.name): \(result.output)")
+            _ = rig.session.resume()
+        }
+        #expect(rig.driver.recordedEvents.isEmpty)
+
+        let click = try await rig.run(try await rig.approved(FunctionCall(name: "ui_click", args: ["element_id": AnyCodable("el_2")])))
+        #expect(!click.isError, "\(click.output)")
+    }
+
+    @Test("A password prompt that takes focus mid-typing stops the rest of the text")
+    func secureInputMidTypingStops() async throws {
+        let rig = Rig()
+        let apps = rig.apps
+        rig.driver.setAfterType { apps.setSecureInput(true) }
+        let type = try await rig.approved(FunctionCall(name: "ui_type", args: ["text": AnyCodable(String(repeating: "7", count: 45))]))
+        let result = try await rig.run(type)
+        #expect(result.output.contains("Typed 20 of 45 characters, then stopped: A password field"), "\(result.output)")
     }
 
     @Test("A password field is recognised by its subrole, which is where AppKit reports it", arguments: [
