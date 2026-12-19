@@ -203,7 +203,7 @@ public enum UntrustedPageSecurity {
 
     /// Sanitizes an element's visible text for LLM prompt context to clearly tag untrusted page text.
     public static func formatElementForPrompt(_ element: UIElementSnapshot) -> String {
-        var desc = "- [\(element.id)] \(element.role)"
+        var desc = "- [\(element.id)] \(singleLine(element.role))"
         if let t = element.title.map(singleLine), !t.isEmpty {
             let assessment = analyzeText(t)
             let safeTitle = assessment.containsSuspiciousContent ? untrusted(t) : t

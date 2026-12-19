@@ -122,9 +122,16 @@ not proof that every proposed feature has shipped. See [CHANGELOG](../CHANGELOG.
   card's "Allow control of <app>" authorizes a scope; denied/revoked Accessibility pauses with Open
   Settings/Retry; targets are re-checked before dispatch; takeover pauses (moving the pointer does not);
   panel Stop ends the task; a prompt-injection fixture covers scope and approval.
+- Hardening on 2026-12-19, still offline evidence: a takeover counts only while Ivy is posting approved
+  input (clicks while a card waits don't pause), and a pause denies the waiting card so Retry continues;
+  password fields are found by their `AXSecureTextField` subrole and never typed into; keystrokes stop
+  while any app has Secure Input on; terminals, Script Editor/Shortcuts/Automator, common password
+  managers and other agent apps are forbidden scopes; Escape twice or Control-Option-Command-Period stops
+  the task from any app. Threats and residual gaps: [threat model](../docs/THREAT-MODEL.md).
 - All of that is **offline fixture evidence only**. It is not proof of working Mac control in the
   packaged app. Pending, by hand: grant Accessibility, run the reviewed Calculator and TextEdit tasks
-  from fresh observations, and check Stop, physical takeover and permission revocation in real apps.
+  from fresh observations, and check Stop (panel, Escape twice, the shortcut), physical takeover and
+  permission revocation in real apps.
   The steps are in [the hardware checklist](../docs/verification/hardware-checklist.md).
 - Current Screen Help annotations only point; they cannot click, type, scroll or drag. Removing the
   Pointer decoration/selection feature does not cancel the separately planned computer-control work.

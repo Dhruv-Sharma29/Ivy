@@ -55,6 +55,7 @@ These are plans and backlogs, not verification notes:
 - [todo.md](../../tasks/todo.md): phase task list with completion ticks.
 - [remaining.md](../../tasks/remaining.md): open work and release blockers (also indexed above for its 2026-12-19 results).
 
-Computer control has no dedicated verification note. Its offline evidence is the `ComputerControl*`
+Computer control has no dedicated verification note. Its threats, mitigations and open gaps, each with code and test
+citations, are in the [threat model](../THREAT-MODEL.md). Its offline evidence is the `ComputerControl*`
 test files in `Tests/IvyTests` and `Tests/IvyUITests`. The 30-task evaluation in
 [Phase 19](../roadmap/phase-19-computer-control.md) runs against mocks.

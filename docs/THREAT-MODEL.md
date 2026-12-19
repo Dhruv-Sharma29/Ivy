@@ -1,0 +1,210 @@
+# Ivy threat model: approval gate and computer control
+
+This document covers how Ivy decides whether an action a model proposes actually runs. It focuses on desktop control (clicks, typing, keys) and on prompt injection. Every claim cites code or a test as of the commit that adds this file. Where the code does less than its name suggests, this document says so. The checks below run just before input is sent; none of them is atomic with the input itself (see T4).
+
+In scope: the chat tool loop, voice, static task plans and adaptive desktop sessions. Out of scope: the model provider's own security, macOS itself, and malware already running as the user.
+
+## Assets
+
+- **User files and data.** Anything the account can reach through `file_op`, `run_shell`, `run_applescript` and the app tools.
+- **Signed-in accounts.** Any app Ivy can click or type into.
+- **Ivy's own credentials.** API keys are kept in the Keychain (`KeychainStore.swift:87-93`), with the process environment as a fallback (`CredentialProvider.swift:38-39`).
+- **Screen contents.** Accessibility text from the scoped window, and any screenshots the user attaches.
+- **Input control.** Synthetic events Ivy posts. Pointer events go to the HID tap. Keystrokes go to the scoped process (`ComputerInputDriver.swift:127-131`).
+
+## Trust boundaries
+
+| Boundary | Trusted | Untrusted |
+|---|---|---|
+| User ↔ app | Clicks on Ivy's plan card and approval cards | Everything a model says or proposes |
+| App ↔ model provider | Ivy's validation, SafetyGate, scope and preflight | Tool calls, JSON decisions and summaries |
+| Screen/page/email text ↔ model | Nothing | AX titles and values, window titles, tool results |
+| Other apps ↔ Ivy | None | Any process that can post events, draw windows or open `ivy://` URLs |
+
+Approval comes only from a button in Ivy's UI. Model output never counts as consent.
+
+## Enforcement path
+
+`ToolDispatcher.execute` handles every call from chat, voice, a plan or the desktop loop, in this order:
+
+1. Unknown tool names are refused (`ToolDispatcher.swift:29-39`).
+2. Arguments are validated (`:41-54`).
+3. SafetyGate (`:56-76`). In production this is `InteractiveSafetyGate` (`IvyBrain.swift:79-83`, `GeminiLiveVoiceCoordinator.swift:287-289`). Risky calls wait for a card (`SafetyGate.swift:157-171`). With no UI attached, the answer is no (`SafetyGate.swift:72-75`). The default gate rejects every risky call (`ToolTypes.swift:73-88`).
+4. macOS permissions are checked only after approval (`ToolDispatcher.swift:78-95`).
+5. The tool executes.
+
+Classification defaults to risky (`SafetyGate.swift:93-141`). Every desktop primitive except `ui_observe` is risky (`ComputerControlTools.swift:179`, `:301`, `:430`, `:527`, `:632`, `:718`; observe is at `:819`).
+
+Desktop sessions add five more checks:
+
+- **Pinned scope.** A proposed app name or bundle ID is resolved to exactly one bundle ID before the card is shown. Unknown, ambiguous and background apps are refused (`ComputerControlCoordinator.swift:59-79`, `RunningApplications.swift:62-77`). The blocklist runs on the resolved ID. It is a list of known bundle IDs: credential and settings surfaces; Terminal and common third-party terminals; Script Editor, Shortcuts and Automator; common password managers; other agent apps that run code; and Ivy itself (`ComputerControlModels.swift:50-71`). The card shows the bundle ID (`ComputerControlModels.swift:16`).
+- **Single authorization point.** The scope starts unapproved (`TaskEngine.swift:240`). It is authorized only in `approvePlan`, and only for a run that was pinned (`TaskEngine.swift:263-293`). The only caller is the plan card's button (`TaskCardView.swift:84`).
+- **A card for each action**, through chat's SafetyGate (`ComputerControlCoordinator.swift:389-390`, `IvyAppEnvironment.swift:114-119`, `:147-161`).
+- **One validated action per decision** (`ComputerDecisionProvider.swift:80-191`, `:327`).
+- **Preflight after approval** (`ComputerControlTools.swift:40-170`). Each card is keyed to a one-time approval ID that Ivy generates, never the model (`ComputerControlCoordinator.swift:380-391`, `ComputerControlSession.swift:79-94`). After approval, the tool does the following before any input:
+  1. Takes that approval's observation.
+  2. Brings the app forward.
+  3. Observes again and refuses if the app, process, window, element or focused control changed (`ComputerControlTools.swift:61-100`).
+  4. Confines pointer input to the window, and to points where the scoped app's window is on top (`:103-119`).
+  5. Confirms the app is still frontmost, and that the session hasn't been paused (`:122-129`).
+  6. For keystrokes, refuses while any app has Secure Input on, or while the focused control is a password field (`:90-93`, `:132-137`).
+
+## Threats
+
+### T1. The model proposes a destructive action
+
+- **Mitigation.** Risky tools need a card. Shell, AppleScript and file delete cards show the full payload. File write cards show the first 300 characters and the total length (`SafetyGate.swift:173-252`, `:207-209`). A declined step is never retried on its own (`TaskEngine.swift:483-487`, `ComputerControlCoordinator.swift:417-423`). Typed text is capped at 2,000 characters and has its control characters checked (`ComputerActionValidator.swift:58-73`). Click and type cards now name the control as the app labels it (`ComputerControlTools.swift:151-162`, `:226`, `:337`). Tests: "5. Risky tools cannot execute without approval"; "The approval card names the control, flattened and shortened, as the app labels it".
+- **Residual.** Safe-classified tools run with no card. The type card still previews only 40 of up to 2,000 characters (`ComputerControlTools.swift:333`). Typed text may contain newlines, tabs and carriage returns (`ComputerActionValidator.swift:19`), so a type action can submit a form or send a message, and the preview doesn't show where a newline falls. The key card shows the combination, not its effect in that app.
+
+### T2. The model or injected text tries to approve its own action
+
+| Channel | Control | Evidence |
+|---|---|---|
+| Chat text | Approval is a button matched to the request ID | `IvyBrain.swift:106-114`; "11. Normal-language messages cannot approve pending actions", "12. Gemini-generated text cannot approve pending actions" |
+| Chat tool call | Primitives are never declared to chat, and are refused if called | `ToolRegistry.swift:41-48`, `IvyBrain.swift:188-193`; "Chat cannot run a desktop primitive even when the model asks for one" |
+| Voice | While a card is open, mic audio is not streamed; only the on-device wake phrase is listened for. Voice commands can stop or cancel, never approve | `GeminiLiveVoiceCoordinator.swift:651-655`, `:698-700`, `:1235-1267`; "16. Microphone speech ('yes', 'do it', 'sure') during tool confirmation CANNOT approve tool", "Voice can stop a proposed desktop task but has no way to approve it" |
+| Plan | Primitives and Ivy-config tools are forbidden in plans | `TaskPlan.swift:284-285`, `:299`, `TaskEngine.swift:147`; "A prepared plan cannot contain a desktop primitive" |
+| Link | Only `ivy://conversation/<uuid>` and `ivy://new` parse, and links only navigate | `AppRouter.swift:43-67`; "Links cannot reach tasks: only conversation links parse" |
+| Model-supplied approval ID | Ivy overwrites the `approval_id` argument, and each approval is taken once | `ComputerControlCoordinator.swift:381-383`; "A call with no approval, another call's approval, or an approval already used sends nothing" |
+| Stale card | Cards are matched by ID; a new card denies the old one | `IvyBrain.swift:544-553`; "10. Stale approval cannot authorize a new tool call" |
+
+- **Residual.** `ComputerControlScope.isAuthorized` is a plain Boolean (`ComputerControlModels.swift:31`). It is a convention, not a capability. In-process code that calls `ComputerControlCoordinator.begin` with `true` would start a session. Today only `approvePlan` does.
+
+### T3. Prompt injection through screen content
+
+- **Mitigation.**
+  - The system prompt calls screen text data, never approval (`ComputerDecisionProvider.swift:249-253`).
+  - Element roles, titles and values are flattened to one line and quotes are swapped (`ScreenshotCoordinateTransform.swift:195-197`, `:206-215`).
+  - Text that matches a keyword list is wrapped in a tag; `]` is escaped and the closing tag survives truncation (`:200-218`).
+  - A scope's window title is tagged when the scope has one (`ComputerDecisionProvider.swift:277-280`). Production scopes are built from a bundle ID alone, so in practice the window's title reaches the model as the root element's title, flattened and keyword-checked like any other element.
+  - Every action still faces the validator, the pinned scope, a card and the preflight.
+  - Tests: "Instructions in screen text cannot widen the scope or skip approval, even when the model obeys them"; "A long flagged value keeps its closing tag; a ']' inside can't close it; the window title is tagged on one line" (which also covers a role carrying a forged element line).
+- **Residual.** See Known limits. An injected action that looks plausible on its card (for example "click Send") depends on the user noticing.
+
+### T4. The model targets another app or a credential surface
+
+- **Mitigation.**
+  - The blocklist runs at proposal, at pin, at session start, on every action and on every observation. Observation also refuses Ivy's own process (`TaskEngine.swift:217`, `ComputerControlSession.swift:148-154`, `:192-194`, `DesktopObservationProvider.swift:181-193`).
+  - Input is sent only after checks that the scoped app is in front and owns the target point. Ivy activates it with `yieldActivation` (`RunningApplications.swift:154-166`) and confirms it is frontmost (`ComputerControlTools.swift:122-129`).
+  - Pointer points must be inside the window, and the frontmost on-screen window at each point must belong to the app (`ComputerControlTools.swift:103-119`, `RunningApplications.swift:33-37`, `:140-152`).
+  - Keystrokes are posted to the app's process (`ComputerInputDriver.swift:129-130`), and typing re-checks the front app every 20 characters (`ComputerControlTools.swift:388-404`).
+  - Password fields are identified by their `AXSecureTextField` subrole; AppKit reports their role as `AXTextField` (`DesktopObservationProvider.swift:305-311`). They are left out of observations, so they can't be read or targeted by ID (`:337-343`). The focused-field read reports them too, and keystrokes are refused while one has focus (`:298`, `ComputerControlTools.swift:91-93`).
+  - Keystrokes are refused while any app has Secure Input on, before input and between typed pieces, so a password prompt that takes focus mid-typing stops the rest (`ComputerControlTools.swift:132-137`, `:401`, `RunningApplications.swift:168`).
+  - Tests: "Switching apps between the check and the input sends nothing"; "A drag over another app's window covering the scoped one is refused"; "Keystrokes are addressed to the scoped process"; "Typing stops between pieces when the app leaves the front, and says how much was typed"; "Ivy's own bundle is prohibited and its own process is refused after approval"; "Shells, automation apps, password managers and other code-running agents can never be a desktop scope"; "Keystrokes are refused while a password field has focus, even when focus didn't change"; "While any app has Secure Input on, keystrokes are refused but a click still goes through"; "A password prompt that takes focus mid-typing stops the rest of the text".
+- **Residual.**
+  - The blocklist only knows the bundle IDs on it. Unlisted terminals and password managers, editors with a built-in terminal, and a browser showing a bank page can still be controlled. Some third-party IDs on the list come from the vendors' published bundles, not from a machine with those apps installed.
+  - Time of check versus time of use: the last hit-test and frontmost check happen just before the event is posted. A window that appears in between can still receive it.
+  - Some apps leave Secure Input switched on after use. Ivy then refuses all keystrokes until it clears. This fails closed.
+  - A drag is hit-tested only at its start and end (`ComputerControlTools.swift:793`).
+  - An invisible overlay from another app over the target makes clicks refuse. That fails closed, but it blocks valid work.
+  - The cross-app check inside the coordinator still keys on a `bundle_id` argument that no action declares (`ComputerControlCoordinator.swift:338-356`). The preflight is what actually enforces scope.
+
+### T5. Stale target after a wait
+
+- **Mitigation.** The tool compares a fresh observation, taken after approval, with the observation the card was based on.
+  - Same bundle ID and process (`ComputerControlVerification.swift:72-80`).
+  - Same window: the root role and title match, and the frame has not moved materially (`:111-120`).
+  - For elements, the same role, title and frame (`:124-158`).
+  - For keystrokes with no element, the same focused control as `AXFocusedUIElement` reports it (`:93-103`, `DesktopObservationProvider.swift:284-311`).
+  - An unknown window fails closed.
+  - Tests: "Every input primitive acts after a 30-second approval, validated with a fresh token"; "An element id that points at a different control after approval is not clicked; the panel shows why"; "A coordinate approved before the window moved is not clicked"; "Keystrokes are refused when the app's focused field changed or can't be read, even with the window focused"; "A relaunched app (same bundle, new process) invalidates the target and the outcome".
+- **Residual.**
+  - The window comparison uses the root title. Browsers retitle windows as pages load, so valid actions may be refused (`ComputerControlVerification.swift:115-118`).
+  - Apps that never report a focused control get only the window check for keystrokes, because two unknowns compare equal (`:95-96`).
+  - Ivy brings the app forward before the comparison runs, so a refused action can still leave the app in front (`ComputerControlTools.swift:74-76`).
+
+### T6. Physical takeover and stopping
+
+- **Mitigation.**
+  - A global monitor watches left and right mouse-down, left-drag and key-down in other apps (`PhysicalTakeoverMonitor.swift:45-72`).
+  - These count as a takeover only while Ivy is posting an approved action's input, plus 0.25 s (`ComputerControlSession.swift:123-140`, `ComputerControlPanel.swift:261`). Clicks and keys while a card waits, or while Ivy observes and decides, are the user's own and pause nothing.
+  - Ivy's own events are excluded. They carry a random per-launch tag (`ComputerInputDriver.swift:112-125`, `PhysicalTakeoverMonitor.swift:20-27`), and the tools bracket each input with a notice to the monitor (`ComputerControlTools.swift:141-149`, `ComputerControlPanel.swift:224`).
+  - A takeover, or the panel's Pause, pauses the whole task. A waiting card is denied and Retry continues (`TaskEngine.swift:289-293`, `ComputerControlCoordinator.swift:408-415`). A pause clears the token (`ComputerControlSession.swift:227-236`), and typing checks for one between 20-character pieces (`ComputerControlTools.swift:122-125`). Resume is the user's choice.
+  - Stop: the panel's Stop button, Escape pressed twice within 0.6 s in any app, or Control-Option-Command-Period. The shortcut is held only while the panel is up, and Ivy's own Escape presses don't count (`ComputerControlPanel.swift:270-311`). Stop releases held input (`ComputerControlCoordinator.swift:90-100`).
+  - Tests: "Ivy's tagged events never count as a takeover; untagged ones do outside a 0.1 s grace"; "Events Ivy posts carry this launch's random tag"; "A physical takeover pauses the task instead of cancelling it; Retry continues"; "Clicks and keys while no approved input is being posted never pause; during it they pause the task"; "A pause while Ivy is typing stops the rest of the text and says how much went in"; "⌃⌥⌘. is held only while the panel is up, and pressing it stops the task"; "Two of the user's Escape presses close together stop the task; one, slow ones, or Ivy's own don't".
+- **Residual.**
+  - Pointer movement alone is not a takeover, by design. Right- and middle-button drags, scrolling and modifier-only presses are not watched (`PhysicalTakeoverMonitor.swift:47`).
+  - A user event within 0.1 s of Ivy's own input is ignored.
+  - A driver call already in progress (one click, one 20-character piece) finishes.
+  - The first Escape of a double press still reaches the app in front. If another app owns Control-Option-Command-Period, only Escape twice and the Stop button remain.
+
+### T7. Permission revocation mid-task
+
+- **Mitigation.** Accessibility is checked after approval, by the dispatcher and again by the driver, and a denial pauses visibly (`ToolDispatcher.swift:78-95`, `ComputerControlCoordinator.swift:120-124`, `:209-211`, `:402-406`). Tests: "Accessibility revoked between steps pauses at the next observation"; "Accessibility revoked before an approved click sends no input".
+- **Residual.** No test covers revocation during an action that sends many events, such as a long type or a drag.
+
+### T8. Secrets leaking into prompts, logs or history
+
+- **Mitigation.** `SecretRedactor` runs on AX text (`DesktopObservationProvider.swift:350`, `:357`), on the desktop goal and history (`ComputerDecisionProvider.swift:275`, `:303`), on planner input (`TaskPlanner.swift:36-37`), on tool activity (`ToolActivity.swift:21-67`) and on stored messages (`ConversationStore.swift:168`). Saved history drops tool turns. Desktop log lines (`[DESKTOP]`) carry only a reason code and the bundle ID, never screen or typed text (`ComputerControlTools.swift:165-167`, `ComputerControlSession.swift:235`). Attached screenshots have secret-looking text masked (`VisionPipeline.swift:63-71`). Test: "only user/model text is kept: tool turns, tool results and signatures are dropped; secrets redacted".
+- **Residual.** The redactor has five patterns (`ConversationStore.swift:359-365`). It misses GitHub, AWS, Slack and PEM keys. Chat tool results reach the model unredacted. The Keychain item uses `kSecAttrAccessibleWhenUnlocked`, not the `ThisDeviceOnly` variant (`KeychainStore.swift:90`).
+
+### T9. No App Sandbox
+
+`Ivy.entitlements` has no `com.apple.security.app-sandbox` key. The project chose not to sandbox: `docs/PERMISSIONS_AND_SANDBOX.md` §1 says the sandbox would block `run_shell`, project-wide `file_op` and Accessibility use. This document does not re-verify those claims. Confinement is app logic only. A bug, or a bad action the user approves, runs with the user's full rights.
+
+### T10. The model provider sees window contents
+
+The scope card says so (`ComputerControlModels.swift:20`; test "The scope review names the app, its limits, how to stop and where window content goes"). Observation is limited to one window, 100 nodes and depth 8 (`DesktopObservationProvider.swift:155-167`). The prompt carries at most 80 elements (`ComputerDecisionProvider.swift:294`). Everything else visible in that window goes to the provider after regex redaction only. Retention is the provider's policy.
+
+## Status of the 17 findings from the first pass
+
+| # | Finding | Status |
+|---|---|---|
+| 1 | Window-stability check compared a frame with itself | **Fixed** (`a18ae42`). The check was removed; `verifyWindowUnchanged` now runs after approval. "A coordinate approved before the window moved is not clicked" |
+| 2 | "App changed" check compared a scope with itself | **Fixed** (`a18ae42`). Observations carry the resolved bundle ID and process (`DesktopObservationProvider.swift:188-193`). "A relaunched app (same bundle, new process) invalidates the target and the outcome" |
+| 3 | Element re-resolved by positional ID after approval | **Fixed** (`a18ae42`). Role, title and frame are compared. "An element id that points at a different control after approval is not clicked; the panel shows why" |
+| 4 | Tools ignored the token; 5 s TTL expired during cards | **Fixed** (`a18ae42`). Actions are validated with the fresh observation's token and keyed by a one-time approval ID. "Every input primitive acts after a 30-second approval, validated with a fresh token" |
+| 5 | `ui_type` clicked and pressed Cmd-A before validation | **Fixed** (`a18ae42`). "Typing refused by the action budget sends no focus click or Cmd-A"; "Invalid text is refused before the focus click or Cmd-A" |
+| 6 | No frontmost or in-window check | **Fixed in code** (`a18ae42`, `5314d35`). Hardware is unverified, and the middle of a drag is not hit-tested. "The window a click reaches is the frontmost one containing it, looking past only Ivy's click-through highlight" |
+| 7 | Cross-app check keyed on an undeclared `bundle_id` | **Partly fixed**. The check is unchanged, but the preflight now does this job |
+| 8 | Production scopes had no PID | **Fixed** (`a18ae42`, `5314d35`). "A production scope without a pid observes the running app for its bundle id"; "Unknown, ambiguous and prohibited-by-resolution names are rejected before any card" |
+| 9 | `notifySyntheticEvent` never called | **Fixed** (`a18ae42`, `5314d35`). "The panel tells its takeover monitor about Ivy's own input, so a click Ivy sends is not a takeover" |
+| 10 | `windows[0]` used; `scope.windowID` ignored | **Open** (`DesktopObservationProvider.swift:268`) |
+| 11 | `as! AXValue` force cast | **Fixed** (`a18ae42`, `DesktopObservationProvider.swift:315-320`). "Geometry is read only from AXValues of the right type" |
+| 12 | Untrusted tag cut by truncation; window title untagged | **Fixed** (`a18ae42`). "A long flagged value keeps its closing tag; …" |
+| 13 | `SecretRedactor` has narrow patterns | **Open** |
+| 14 | Keychain item not `ThisDeviceOnly` | **Open** |
+| 15 | `isAuthorized` is a Boolean; `transitionScope` is dead; `control_app` is unregistered | **Partly fixed**. Approval now also requires a pinned run (`TaskEngine.swift:274-277`). `transitionScope` is still unused (`ComputerControlSession.swift:256`). `ControlAppTool` is still not registered, so voice and chat cannot start desktop control. It starts only from the main window's `/desktop` command or the command bar (`MainWindowView.swift:425-426`, `CommandBarSession.swift:57-58`) |
+| 16 | Cards show opaque IDs and truncated text | **Partly fixed**. Click and type cards name the control. The type preview is still 40 characters |
+| 17 | Invalid decision labelled `.userRequested`; `Date()` not injected | **Open** (`ComputerControlCoordinator.swift:243`, `:184`) |
+
+## Second review: 12 findings
+
+| # | Finding | Status |
+|---|---|---|
+| 1 | Password fields checked by role; AppKit reports them in the subrole | **Fixed** (`5c36328`), see T4 |
+| 2 | "Window titles always tagged" overstated | **Corrected** in T3 |
+| 3 | Mitigations worded as guarantees; check-to-post gap | **Corrected**; gap listed in T4 |
+| 4 | File write card truncates at 300 characters | **Corrected** in T1 |
+| 5 | A pause didn't stop typing already under way | **Fixed** (`5c36328`), see T6 |
+| 6 | Takeover mask misses right/middle drags, scroll, modifiers | **Open**, listed in T6 |
+| 7 | Newlines allowed in typed text; 40-character preview | **Open**, listed in T1 |
+| 8 | Element role reached the prompt unflattened | **Fixed** in the commit that adds this file, see T3 |
+| 9 | Mic gating overstated; wrong citation | **Corrected** in T2 |
+| 10 | Sandbox citation didn't support the claim | **Corrected** in T9 |
+| 11 | Blocklist missed terminals, automation apps, password managers | **Fixed** (`023c350`); remaining gaps in T4 |
+| 12 | "Only /desktop can" start control | **Corrected**: `/desktop` or the command bar |
+
+## Known limits
+
+- **Prompt injection is unsolved in general.** `UntrustedPageSecurity` is a keyword heuristic over 14 English phrases (`ScreenshotCoordinateTransform.swift:150-165`). It labels text; it does not stop a model from obeying it.
+- **Protection rests on three things:** the pinned scope, the SafetyGate with its preflight, and a human approving each action. The gate is only as good as the user's reading of each card.
+- **The checks have false refusals.** Root-title comparison may refuse valid actions in browsers. An invisible overlay from another app makes clicks refuse.
+- **Focus checks are partial.** Apps that never report a focused control get only the window check for keystrokes.
+- **`scope.windowID` is not honoured.** The first window is traversed.
+- **There is no App Sandbox.** The model provider sees window contents.
+- **Smaller open items:** `SecretRedactor` patterns are narrow, and the Keychain item is `kSecAttrAccessibleWhenUnlocked`, not `ThisDeviceOnly`. `control_app` is unregistered, so voice cannot start control.
+
+## Not yet verified on hardware
+
+All computer-control evidence comes from offline fixtures: mock drivers, mock running-app lookups and scripted observations. That holds until the owner runs it against real apps. The following have no real-app evidence yet:
+
+- Activation through `yieldActivation` actually brings the app forward on macOS 14+.
+- The z-order hit-test matches where the window server delivers clicks, on real windows and on Open/Save panels.
+- `postToPid` delivers keystrokes to the app.
+- The event tag survives into the `NSEvent` the global monitor sees.
+- Takeover timing: the 0.25 s grace after Ivy's input covers events the monitor sees late.
+- Real password fields report the `AXSecureTextField` subrole, and `IsSecureEventInputEnabled` turns on for them.
+- Control-Option-Command-Period registers while the panel is up, and the global Escape monitor sees Escape in other apps.
+- `AXFocusedUIElement` stays stable across re-observation in real apps.
+- `AXWindow` frame reads are accurate.
