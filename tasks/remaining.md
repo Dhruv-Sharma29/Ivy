@@ -94,13 +94,12 @@ not proof that every proposed feature has shipped. See [CHANGELOG](../CHANGELOG.
 
 - Test the rebuilt DMG's UI refresh, compact companion Cancel / Do it card and PTT release on hardware.
   The companion card implements tool approval access; the full Phase 20 floating task panel remains pending.
-- Reproduce and resolve the reported launch failure on the second Apple silicon Mac; obtain its macOS version
-  and failure details. The arm64 build targets macOS 14+, but those systems have not all been exercised.
-  Status 2026-12-19, cause still unknown. Ruled out: device registration (Ivy has no provisioning profile
-  and no restricted entitlements). Fixed candidate: the bundle lacked `LSMinimumSystemVersion`, so macOS 13
-  would fail inside dyld instead of reporting the requirement; it is now 14.0. Untested candidates: the
-  ad-hoc signature after transfer (the next DMG is Apple Development-signed) and an OS-specific crash.
-  Next: run the new DMG there and record `sw_vers`, `codesign --verify` and the Terminal launch output.
+- Second-Mac launch failure: **resolved for the current build, original cause unconfirmed.** On 2026-12-19
+  the owner reported that the build-24 DMG re-signed with the Apple Development identity and carrying
+  `LSMinimumSystemVersion` 14.0 (`d59fe09`) launches on another Apple silicon Mac. Device registration was
+  ruled out first (no provisioning profile, no restricted entitlements). The old ad-hoc DMG's error was
+  never captured, so which change fixed it (signature or minimum-OS key) is not known. Other macOS 14+
+  versions remain unexercised.
 - Test a real v1.0 → v1.1 upgrade and rollback in a separate user account, including Keychain access.
 - Run every phase's manual checklist: real mic/speakers/AirPods, key release while replying/approving,
   screen-capture permissions/excluded apps, multiple displays, task approvals and notification navigation.

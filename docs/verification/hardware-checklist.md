@@ -28,12 +28,10 @@ and check Settings → General shows the push-to-talk shortcut as registered.
 
 ## Other owner steps, deferred
 
-- **Second Mac launch failure.** On that Mac, install `dist/release-v1.1.0/Ivy-1.1.0.dmg`, open Ivy, then run
-  `sw_vers; uname -m`, `codesign --verify --deep --strict --verbose=2 /Applications/Ivy.app` and
-  `/Applications/Ivy.app/Contents/MacOS/Ivy`. See [tasks/remaining.md](../../tasks/remaining.md).
-  Alternative: someone else launches the DMG on their Apple silicon Mac.
-- **Signing certificate.** Keep the current Apple Development identity, or install the college one.
-- **Release v1.1.0.** Approve the draft notes in `dist/release-v1.1.0/` (not committed).
+- ~~Second Mac launch failure~~: the new DMG launches on another Mac (owner-reported 2026-12-19); see
+  [tasks/remaining.md](../../tasks/remaining.md).
+- **Signing certificate** (deferred): keep the current Apple Development identity, or install the college one.
+- **Release v1.1.0** (deferred until the other tasks are done): approve the draft notes in `dist/release-v1.1.0/`.
 - **Computer control (wired in source; real-app acceptance).** Rebuild with `scripts/run-ivy-app.sh`.
   In chat type `/desktop com.apple.calculator add 2 and 2`, read the card, press "Allow control of
   Calculator", grant Accessibility when macOS asks, then Retry. Approve each click; confirm the result.
