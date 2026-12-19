@@ -9,7 +9,7 @@ import CoreGraphics
 import os
 
 /// The system privacy permissions required by Ivy's features.
-public enum PermissionType: String, CaseIterable, Sendable {
+public enum PermissionType: String, CaseIterable, Sendable, Codable {
     /// Microphone input for Gemini Live voice streaming.
     case microphone
     /// Speech recognition for "Hey Ivy" wake phrase detection.

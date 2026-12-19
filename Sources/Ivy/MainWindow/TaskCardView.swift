@@ -79,6 +79,15 @@ struct TaskCardView: View {
                 Button("Stop") { engine.resolvePause(.stop) }
                 Button("Skip step") { engine.resolvePause(.skip) }
                 Button("Retry") { engine.resolvePause(.retry) }.ivyGlassButtonStyle(prominent: true)
+            case .paused(.permission(let permission)):
+                Text("\(permission.displayName) access is off for Ivy. Turn it on, then Retry.")
+                    .font(.system(size: 10)).foregroundStyle(.orange)
+                Spacer()
+                if let url = permission.settingsURL {
+                    Button("Open Settings") { NSWorkspace.shared.open(url) }
+                }
+                Button("Stop") { engine.resolvePause(.stop) }
+                Button("Retry") { engine.resolvePause(.retry) }.ivyGlassButtonStyle(prominent: true)
             case .paused(.budget(let why)):
                 Text("Budget reached: \(why)").font(.system(size: 10)).foregroundStyle(.orange)
                 Spacer()

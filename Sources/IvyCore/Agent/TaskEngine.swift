@@ -13,6 +13,8 @@ public enum TaskPause: Codable, Equatable, Sendable {
     case stepFailed(stepID: String, reason: String)
     /// A budget ran out; the user picks continue (one more budget's worth) or stop.
     case budget(String)
+    /// macOS access the task needs is off; the user turns it on in System Settings, then picks retry or stop.
+    case permission(PermissionType)
 }
 
 public enum TaskPhase: Codable, Equatable, Sendable {
@@ -187,6 +189,10 @@ public final class TaskEngine: ObservableObject {
         return .rejected(reason: "Task planning failed after retry.")
     }
 
+    /// The desktop plan's opening review step. Actions are numbered from "1" by the coordinator, so this id
+    /// must differ or updates to the first action would land on the checkpoint instead.
+    static let desktopCheckpointID = "scope"
+
     /// Starts an adaptive desktop control task.
     /// Initial review shows the goal, target application scope, and checkpoints — not fabricated future pixel coordinates.
     @discardableResult
@@ -217,7 +223,7 @@ public final class TaskEngine: ObservableObject {
         }
         let id = UUID()
         let initialStep = TaskStep(
-            id: "1",
+            id: Self.desktopCheckpointID,
             title: "Target \(scope.bundleIdentifier) and observe application window",
             tool: "ui_observe",
             arguments: ["bundle_id": AnyCodable(scope.bundleIdentifier)]
@@ -281,6 +287,8 @@ public final class TaskEngine: ObservableObject {
             resumeLoop()
         case (.stepFailed(let id, _), .retry):
             setStatus(id, .pending)
+            resumeLoop()
+        case (.permission, .retry):
             resumeLoop()
         case (.budget, .continue):
             run?.budgetExtensions += 1
@@ -346,7 +354,7 @@ public final class TaskEngine: ObservableObject {
             return
         }
 
-        run?.phase = .running(stepID: current.plan.steps.last?.id ?? "1")
+        run?.phase = .running(stepID: current.plan.steps.last?.id ?? Self.desktopCheckpointID)
 
         let result = await coordinator.runLoop(
             runID: current.id,
@@ -354,7 +362,7 @@ public final class TaskEngine: ObservableObject {
             scope: scope,
             budget: current.plan.budget,
             startTime: activeSince ?? now(),
-            existingStepCount: current.plan.steps.filter { $0.id != "1" && $0.tool != "ui_observe" }.count,
+            existingStepCount: current.plan.steps.filter { $0.id != Self.desktopCheckpointID }.count,
             existingToolCalls: current.toolCalls,
             onStepCreated: { [weak self] step in
                 guard let self, self.run?.id == id else { return }
@@ -599,6 +607,8 @@ public final class TaskEngine: ObservableObject {
                 statusDescription = "Paused at \(title): \(reason)"
             case .budget(let budgetReason):
                 statusDescription = "Paused on budget: \(budgetReason)"
+            case .permission(let permission):
+                statusDescription = "Paused: \(permission.displayName) access is off for Ivy"
             }
         case .running(let stepID):
             let title = steps.first(where: { $0.id == stepID })?.title ?? "Step \(stepID)"

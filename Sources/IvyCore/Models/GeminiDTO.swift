@@ -138,6 +138,11 @@ public struct FunctionResponse: Codable, Sendable, Equatable {
         response["rejected"]?.boolValue ?? false
     }
 
+    /// macOS access the tool needs is off; nothing ran.
+    public var isPermissionDenied: Bool {
+        response["permissionDenied"]?.boolValue ?? false
+    }
+
     public var isValidationError: Bool {
         response["validationError"]?.boolValue ?? false
     }

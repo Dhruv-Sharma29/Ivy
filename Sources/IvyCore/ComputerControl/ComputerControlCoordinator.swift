@@ -83,6 +83,14 @@ public final class ComputerControlCoordinator: ObservableObject {
         return false
     }
 
+    /// Denied or revoked Accessibility pauses visibly: nothing is observed or sent until the user turns it on
+    /// and chooses Retry. The dispatcher has already asked macOS, which shows its own prompt the first time.
+    private func permissionDenied() -> ComputerControlRunResult {
+        session.pause(reason: .permissionRevoked)
+        feedbackController?.pause(reason: .permissionRevoked)
+        return .paused(.permission(.accessibility))
+    }
+
     /// Runs the sequential observe -> decide -> execute loop for the given goal and scope.
     public func runLoop(
         runID: UUID,
@@ -148,6 +156,9 @@ public final class ComputerControlCoordinator: ObservableObject {
 
             if obsResponse.isCancelled || obsResponse.isSafetyRejection {
                 return .cancelled
+            }
+            if obsResponse.isPermissionDenied {
+                return permissionDenied()
             }
 
             // Capture actual structured observation
@@ -337,6 +348,12 @@ public final class ComputerControlCoordinator: ObservableObject {
 
                 let outputText = response.resultMessage ?? response.errorMessage ?? ""
                 taskStep.output = TaskStep.clip(outputText)
+
+                if response.isPermissionDenied {
+                    taskStep.status = .failed("Accessibility access is off for Ivy. Nothing was clicked or typed.")
+                    onStepUpdated(taskStep)
+                    return permissionDenied()
+                }
 
                 if response.isCancelled || response.isSafetyRejection {
                     taskStep.status = .failed("Action declined by user.")

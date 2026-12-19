@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 import CoreGraphics
+import os
 @testable import IvyCore
 
 /// Roadmap 21.5: the production graph wires one coordinator through chat's dispatcher, and only the user's
@@ -12,6 +13,24 @@ struct ComputerControlWiringTests {
     private struct DeclineRiskyGate: SafetyGateProtocol {
         func evaluate(tool: any IvyTool, call: FunctionCall) async -> SafetyDecision {
             tool.safetyClassification == .safe ? .approve : .reject(reason: "Declined")
+        }
+    }
+
+    /// Approves every card. Used only to reach the permission check behind an approved risky action.
+    private struct ApproveAllGate: SafetyGateProtocol {
+        func evaluate(tool: any IvyTool, call: FunctionCall) async -> SafetyDecision { .approve }
+    }
+
+    /// Grants Accessibility for the first `granted` requests, then reports it denied (as after revoking it).
+    private final class RevokingPermissions: PermissionManaging, Sendable {
+        private let remaining: OSAllocatedUnfairLock<Int>
+        init(granted: Int) { remaining = OSAllocatedUnfairLock(initialState: granted) }
+        func status(for type: PermissionType) -> PermissionState { .notDetermined }
+        func requestPermission(for type: PermissionType) async -> PermissionState {
+            remaining.withLock { count in
+                defer { count -= 1 }
+                return count > 0 ? .authorized : .denied
+            }
         }
     }
 
@@ -29,13 +48,14 @@ struct ComputerControlWiringTests {
     }
 
     /// A task engine whose coordinator decides through the real Gemini decision provider over a scripted model.
-    private func desktopEngine(_ provider: Phase21Provider, session: ComputerControlSession,
-                               coordinated: Bool = true) -> (TaskEngine, ComputerControlCoordinator) {
+    private func desktopEngine(_ provider: Phase21Provider, session: ComputerControlSession, coordinated: Bool = true,
+                               permissions: any PermissionManaging = MockPermissionManager(),
+                               gate: any SafetyGateProtocol = DeclineRiskyGate(),
+                               driver: MockComputerInputDriver = MockComputerInputDriver()) -> (TaskEngine, ComputerControlCoordinator) {
         let key = UIElementSnapshot(id: "key_4", role: "AXButton", title: "4", frame: CGRect(x: 10, y: 10, width: 20, height: 20))
         let observation = MockDesktopObservationProvider(defaultElements: [key])
-        let driver = MockComputerInputDriver()
         let registry = ToolRegistry(tools: ComputerControlTools.all(session: session, driver: driver, observationProvider: observation))
-        let dispatcher = ToolDispatcher(registry: registry, safetyGate: DeclineRiskyGate(), permissions: MockPermissionManager())
+        let dispatcher = ToolDispatcher(registry: registry, safetyGate: gate, permissions: permissions)
         let coordinator = ComputerControlCoordinator(session: session, decisionProvider: GeminiComputerDecisionProvider(provider: provider),
                                                      dispatcher: dispatcher, observationProvider: observation, driver: driver)
         let engine = TaskEngine(planner: ModelTaskPlanner(provider: provider), dispatcher: dispatcher, denyPendingConfirmation: {})
@@ -179,5 +199,59 @@ struct ComputerControlWiringTests {
         #expect(engine.run?.phase == .finished(.cancelled))
         #expect(session.state.isActive == false)
         #expect(await provider.requests.isEmpty)
+    }
+
+    @Test("Accessibility denied at the first observation pauses visibly; Retry after granting it finishes")
+    func accessibilityDenied() async throws {
+        let provider = Phase21Provider([Self.finish])
+        let permissions = MockPermissionManager()
+        permissions.setRequestResponse(.denied, for: .accessibility)
+        let session = ComputerControlSession()
+        let (engine, _) = desktopEngine(provider, session: session, permissions: permissions)
+        await engine.startAdaptiveDesktop(goal: "Add", scope: Self.calculator)
+        engine.approvePlan()
+        try await waitUntil { isPaused(engine) }
+
+        #expect(engine.run?.phase == .paused(.permission(.accessibility)))
+        #expect(TaskEngine.partialReport(for: try #require(engine.run)).contains("Accessibility access is off"))
+        #expect(session.state.isActive == false)
+        #expect(await provider.requests.isEmpty)
+
+        permissions.setRequestResponse(.authorized, for: .accessibility)
+        engine.resolvePause(.retry)
+        try await waitUntil { engine.run?.isActive == false }
+        #expect(engine.run?.phase == .finished(.succeeded))
+    }
+
+    @Test("Accessibility revoked between steps pauses at the next observation")
+    func accessibilityRevokedMidSession() async throws {
+        let provider = Phase21Provider([Self.ask])
+        let (engine, _) = desktopEngine(provider, session: ComputerControlSession(), permissions: RevokingPermissions(granted: 1))
+        await engine.startAdaptiveDesktop(goal: "Add", scope: Self.calculator)
+        engine.approvePlan()
+        try await waitUntil { isPaused(engine) }
+        #expect(engine.run?.phase != .paused(.permission(.accessibility)))
+
+        engine.resolvePause(.retry)
+        try await waitUntil { engine.run?.phase == .paused(.permission(.accessibility)) }
+        #expect(engine.run?.phase == .paused(.permission(.accessibility)))
+    }
+
+    @Test("Accessibility revoked before an approved click sends no input")
+    func accessibilityRevokedBeforeAction() async throws {
+        let click = FunctionCall(name: "ui_click", args: ["element_id": AnyCodable("key_4")])
+        let provider = Phase21Provider([ModelTurnResponse(functionCalls: [click])])
+        let driver = MockComputerInputDriver()
+        let (engine, _) = desktopEngine(provider, session: ComputerControlSession(),
+                                        permissions: RevokingPermissions(granted: 1), gate: ApproveAllGate(), driver: driver)
+        await engine.startAdaptiveDesktop(goal: "Press 4", scope: Self.calculator)
+        engine.approvePlan()
+        try await waitUntil { isPaused(engine) }
+
+        #expect(engine.run?.phase == .paused(.permission(.accessibility)))
+        #expect(driver.recordedEvents.isEmpty)
+        let step = try #require(engine.run?.plan.steps.last)
+        #expect(step.tool == "ui_click")
+        #expect(step.status == .failed("Accessibility access is off for Ivy. Nothing was clicked or typed."))
     }
 }
