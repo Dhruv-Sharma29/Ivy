@@ -422,60 +422,68 @@ struct FileOpToolTests {
         }
     }
 
+    /// An allowed root and a sibling outside it, under ~/Library/Caches. Not the temp dir: it lives in /var, a
+    /// prohibited system root, so a path there is refused before the symlink checks these tests are about.
+    private func scopePair() throws -> (base: URL, inside: URL, outside: URL) {
+        let fm = FileManager.default
+        let caches = try #require(fm.urls(for: .cachesDirectory, in: .userDomainMask).first)
+        let base = caches.appendingPathComponent("ivy-fileop-tests-\(UUID().uuidString)", isDirectory: true)
+        let inside = base.appendingPathComponent("inside", isDirectory: true)
+        let outside = base.appendingPathComponent("outside", isDirectory: true)
+        try fm.createDirectory(at: inside, withIntermediateDirectories: true)
+        try fm.createDirectory(at: outside, withIntermediateDirectories: true)
+        return (base, inside, outside)
+    }
+
+    /// Refused by the scope check itself, not by an earlier rule.
+    private func expectScopeEscape(_ path: String, root: URL) {
+        do {
+            _ = try ToolValidation.validateFilePath(path, allowedRoot: root)
+            Issue.record("Accepted \(path)")
+        } catch ToolError.invalidArgument(let message) {
+            #expect(message.contains("escapes permitted scope"), "\(message)")
+        } catch {
+            Issue.record("Unexpected error: \(error)")
+        }
+    }
+
     @Test("Symlink escaping permitted scope is rejected")
     func testSymlinkEscapingPermittedScope() throws {
         let fm = FileManager.default
-        let tempDir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try fm.createDirectory(at: tempDir, withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: tempDir) }
+        let (base, inside, outside) = try scopePair()
+        defer { try? fm.removeItem(at: base) }
 
-        let outsideDir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try fm.createDirectory(at: outsideDir, withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: outsideDir) }
+        let symlinkURL = inside.appendingPathComponent("escape_link")
+        try fm.createSymbolicLink(at: symlinkURL, withDestinationURL: outside)
 
-        let symlinkURL = tempDir.appendingPathComponent("escape_link")
-        try fm.createSymbolicLink(at: symlinkURL, withDestinationURL: outsideDir)
-
-        #expect(throws: ToolError.self) {
-            try ToolValidation.validateFilePath(symlinkURL.path, allowedRoot: tempDir)
-        }
+        expectScopeEscape(symlinkURL.path, root: inside)
+        // Control: the same root accepts a plain file inside it, so the refusal above is the link's doing.
+        #expect(throws: Never.self) { try ToolValidation.validateFilePath(inside.appendingPathComponent("plain.txt").path, allowedRoot: inside) }
     }
 
     @Test("Intermediate directory symlink escaping permitted scope is rejected even when leaf does not exist")
     func testIntermediateDirectorySymlinkEscape() throws {
         let fm = FileManager.default
-        let tempDir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try fm.createDirectory(at: tempDir, withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: tempDir) }
+        let (base, inside, outside) = try scopePair()
+        defer { try? fm.removeItem(at: base) }
 
-        let outsideDir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try fm.createDirectory(at: outsideDir, withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: outsideDir) }
-
-        let intermediateLink = tempDir.appendingPathComponent("outside_dir_link")
-        try fm.createSymbolicLink(at: intermediateLink, withDestinationURL: outsideDir)
+        let intermediateLink = inside.appendingPathComponent("outside_dir_link")
+        try fm.createSymbolicLink(at: intermediateLink, withDestinationURL: outside)
 
         // Non-existent target file inside the outside directory
         let leafURL = intermediateLink.appendingPathComponent("subfolder/nonexistent.txt")
-
-        #expect(throws: ToolError.self) {
-            try ToolValidation.validateFilePath(leafURL.path, allowedRoot: tempDir)
-        }
+        expectScopeEscape(leafURL.path, root: inside)
     }
 
     @Test("Broken symlink pointing outside permitted scope is rejected")
     func testBrokenSymlinkEscapeRejected() throws {
         let fm = FileManager.default
-        let tempDir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try fm.createDirectory(at: tempDir, withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: tempDir) }
+        let (base, inside, outside) = try scopePair()
+        defer { try? fm.removeItem(at: base) }
 
-        let brokenLink = tempDir.appendingPathComponent("broken_evil_link")
-        try fm.createSymbolicLink(atPath: brokenLink.path, withDestinationPath: "/tmp/nonexistent_xyz/secret.txt")
-
-        #expect(throws: ToolError.self) {
-            try ToolValidation.validateFilePath(brokenLink.path, allowedRoot: tempDir)
-        }
+        let brokenLink = inside.appendingPathComponent("broken_evil_link")
+        try fm.createSymbolicLink(atPath: brokenLink.path, withDestinationPath: outside.appendingPathComponent("missing/secret.txt").path)
+        expectScopeEscape(brokenLink.path, root: inside)
     }
 
     @Test("Percent-encoded path traversal sequences and null bytes are rejected")
