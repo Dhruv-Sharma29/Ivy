@@ -66,7 +66,7 @@ struct ComputerControlCrossAppAndDragTests {
             decisionProvider: decisionProvider,
             dispatcher: dispatcher,
             observationProvider: obsProvider,
-            driver: driver
+            driver: driver, apps: MockRunningApplications()
         )
 
         coordinator.cancel()
@@ -86,14 +86,14 @@ struct ComputerControlCrossAppAndDragTests {
         _ = session.start(goal: "Type normal text", scope: scope)
 
         let driver = MockComputerInputDriver(isAuthorized: true)
-        let typeTool = UITypeTool(session: session, driver: driver)
+        let typeTool = UITypeTool(driver: driver, preflight: .offline(session))
 
         let call = FunctionCall(
             name: "ui_type",
             args: ["text": AnyCodable("Appending text"), "replace": AnyCodable(false)]
         )
 
-        let result = try await typeTool.execute(arguments: call.args)
+        let result = try await typeTool.execute(arguments: try await approve(call.args, in: session))
         #expect(!result.isError)
         #expect(result.output.contains("Typed 14 characters"))
 
@@ -110,7 +110,7 @@ struct ComputerControlCrossAppAndDragTests {
         _ = session.start(goal: "Replace text in document", scope: scope)
 
         let driver = MockComputerInputDriver(isAuthorized: true)
-        let typeTool = UITypeTool(session: session, driver: driver)
+        let typeTool = UITypeTool(driver: driver, preflight: .offline(session))
 
         let call = FunctionCall(
             name: "ui_type",
@@ -122,7 +122,7 @@ struct ComputerControlCrossAppAndDragTests {
         #expect(confirmation?.title == "Replace Text")
         #expect(confirmation?.detail.contains("Replace Existing: true") == true)
 
-        let result = try await typeTool.execute(arguments: call.args)
+        let result = try await typeTool.execute(arguments: try await approve(call.args, in: session))
         #expect(!result.isError)
         #expect(result.output.contains("Replaced existing text with 16 characters"))
 
@@ -143,7 +143,7 @@ struct ComputerControlCrossAppAndDragTests {
 
         let driver = MockComputerInputDriver(isAuthorized: true)
         let obsProvider = MockDesktopObservationProvider()
-        let registry = ToolRegistry(tools: ComputerControlTools.all(session: session, driver: driver, observationProvider: obsProvider))
+        let registry = ToolRegistry(tools: ComputerControlTools.all(session: session, driver: driver, observationProvider: obsProvider, apps: MockRunningApplications()))
         let dispatcher = ToolDispatcher(registry: registry, safetyGate: TestMockSafetyGate())
 
         // Decision attempts to target TextEdit while session is scoped to Safari
@@ -163,7 +163,7 @@ struct ComputerControlCrossAppAndDragTests {
             decisionProvider: decisionProvider,
             dispatcher: dispatcher,
             observationProvider: obsProvider,
-            driver: driver
+            driver: driver, apps: MockRunningApplications()
         )
 
         var createdSteps: [TaskStep] = []
@@ -201,7 +201,7 @@ struct ComputerControlCrossAppAndDragTests {
 
         let driver = MockComputerInputDriver(isAuthorized: true)
         let obsProvider = MockDesktopObservationProvider()
-        let registry = ToolRegistry(tools: ComputerControlTools.all(session: session, driver: driver, observationProvider: obsProvider))
+        let registry = ToolRegistry(tools: ComputerControlTools.all(session: session, driver: driver, observationProvider: obsProvider, apps: MockRunningApplications()))
         let dispatcher = ToolDispatcher(registry: registry, safetyGate: TestMockSafetyGate())
 
         let decisionProvider = MockComputerDecisionProvider()
@@ -220,7 +220,7 @@ struct ComputerControlCrossAppAndDragTests {
             decisionProvider: decisionProvider,
             dispatcher: dispatcher,
             observationProvider: obsProvider,
-            driver: driver
+            driver: driver, apps: MockRunningApplications()
         )
 
         var createdSteps: [TaskStep] = []
@@ -282,7 +282,7 @@ struct ComputerControlCrossAppAndDragTests {
 
         let driver = MockComputerInputDriver(isAuthorized: true)
         let obsProvider = MockDesktopObservationProvider()
-        let registry = ToolRegistry(tools: ComputerControlTools.all(session: session, driver: driver, observationProvider: obsProvider))
+        let registry = ToolRegistry(tools: ComputerControlTools.all(session: session, driver: driver, observationProvider: obsProvider, apps: MockRunningApplications()))
         let dispatcher = ToolDispatcher(registry: registry, safetyGate: TestMockSafetyGate())
         let decisionProvider = MockComputerDecisionProvider()
 
@@ -291,7 +291,7 @@ struct ComputerControlCrossAppAndDragTests {
             decisionProvider: decisionProvider,
             dispatcher: dispatcher,
             observationProvider: obsProvider,
-            driver: driver
+            driver: driver, apps: MockRunningApplications()
         )
 
         // Existing steps = 4 with budget max = 5

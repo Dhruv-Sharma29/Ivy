@@ -50,10 +50,10 @@ struct ComputerControlPermissionCardTests {
         let session = ComputerControlSession()
         let observation = MockDesktopObservationProvider()
         let dispatcher = ToolDispatcher(registry: ToolRegistry(tools: ComputerControlTools.all(session: session, driver: MockComputerInputDriver(),
-                                                                                              observationProvider: observation)),
+                                                                                              observationProvider: observation, apps: MockRunningApplications())),
                                         safetyGate: DeclineRiskyGate(), permissions: permissions)
         let coordinator = ComputerControlCoordinator(session: session, decisionProvider: MockComputerDecisionProvider(),
-                                                     dispatcher: dispatcher, observationProvider: observation)
+                                                     dispatcher: dispatcher, observationProvider: observation, apps: MockRunningApplications())
         let engine = TaskEngine(planner: ModelTaskPlanner(provider: GeminiModelProvider(client: URLSessionGeminiClient(),
                                                                                          credentials: FixedCredentialProvider([:]))),
                                 dispatcher: dispatcher, denyPendingConfirmation: {})

@@ -53,7 +53,8 @@ struct ComputerControlEvaluationAndRegressionTests {
             let tools = ComputerControlTools.all(
                 session: session,
                 driver: mockDriver,
-                observationProvider: observationProvider
+                observationProvider: observationProvider,
+                apps: MockRunningApplications()
             )
             let registry = ToolRegistry(tools: tools)
             let gate = EvalSafetyGate(autoApprove: autoApproveConfirmation)
@@ -68,7 +69,7 @@ struct ComputerControlEvaluationAndRegressionTests {
                 decisionProvider: decisionProvider,
                 dispatcher: dispatcher,
                 observationProvider: observationProvider,
-                feedbackController: feedbackManager
+                feedbackController: feedbackManager, apps: MockRunningApplications()
             )
 
             let planner = EvalPlanner([])

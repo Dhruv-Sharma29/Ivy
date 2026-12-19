@@ -52,7 +52,8 @@ struct ComputerControlWiringTests {
             let x: CGFloat = call > changesAfter ? 130 : 10
             let key = UIElementSnapshot(id: "key_4", role: "AXButton", title: "4", frame: CGRect(x: x, y: 10, width: 20, height: 20))
             let token = session.currentToken ?? ObservationToken(sessionID: session.id, revision: 0)
-            return DesktopObservation(sessionID: session.id, token: token, scope: scope, elements: [key] + extra)
+            return DesktopObservation(sessionID: session.id, token: token, scope: scope, elements: [key] + extra,
+                                      windowFrame: CGRect(x: 0, y: 0, width: 400, height: 600))
         }
     }
 
@@ -63,7 +64,8 @@ struct ComputerControlWiringTests {
     private func environment(_ provider: Phase21Provider, driver: MockComputerInputDriver = MockComputerInputDriver()) -> IvyAppEnvironment {
         IvyAppEnvironment(settingsStore: InMemorySettingsStore(), credentials: FixedCredentialProvider([:]),
                           conversationStore: InMemoryConversationStore(), modelProvider: provider,
-                          computerInputDriver: driver, desktopObservation: MockDesktopObservationProvider()) { _, _ in
+                          computerInputDriver: driver, desktopObservation: MockDesktopObservationProvider(),
+                          runningApplications: MockRunningApplications()) { _, _ in
             GeminiLiveVoiceCoordinator(session: MockGeminiLiveSession(), audioCapture: MockAudioCapture(),
                                        audioPlayer: MockLiveAudioPlayer(), wakeWordDetector: MockWakeWordDetector())
         }
@@ -75,10 +77,10 @@ struct ComputerControlWiringTests {
                                gate: any SafetyGateProtocol = DeclineRiskyGate(),
                                driver: MockComputerInputDriver = MockComputerInputDriver(),
                                observation: any DesktopObservationProviding = ScriptedObservation()) -> (TaskEngine, ComputerControlCoordinator) {
-        let registry = ToolRegistry(tools: ComputerControlTools.all(session: session, driver: driver, observationProvider: observation))
+        let registry = ToolRegistry(tools: ComputerControlTools.all(session: session, driver: driver, observationProvider: observation, apps: MockRunningApplications()))
         let dispatcher = ToolDispatcher(registry: registry, safetyGate: gate, permissions: permissions)
         let coordinator = ComputerControlCoordinator(session: session, decisionProvider: GeminiComputerDecisionProvider(provider: provider),
-                                                     dispatcher: dispatcher, observationProvider: observation, driver: driver)
+                                                     dispatcher: dispatcher, observationProvider: observation, driver: driver, apps: MockRunningApplications())
         let engine = TaskEngine(planner: ModelTaskPlanner(provider: provider), dispatcher: dispatcher, denyPendingConfirmation: {})
         if coordinated { engine.setCoordinator(coordinator) }
         return (engine, coordinator)

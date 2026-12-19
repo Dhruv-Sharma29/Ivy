@@ -194,7 +194,7 @@ struct ComputerControlVerificationTests {
         let decisionProvider = DelayingDecisionProvider()
         let feedbackManager = MockComputerControlFeedbackManager()
 
-        let tools = ComputerControlTools.all(session: session, driver: mockDriver, observationProvider: observationProvider)
+        let tools = ComputerControlTools.all(session: session, driver: mockDriver, observationProvider: observationProvider, apps: MockRunningApplications())
         let registry = ToolRegistry(tools: tools)
         let dispatcher = ToolDispatcher(registry: registry, safetyGate: PassThroughSafetyGate(), permissions: MockPermissionManager())
 
@@ -203,7 +203,7 @@ struct ComputerControlVerificationTests {
             decisionProvider: decisionProvider,
             dispatcher: dispatcher,
             observationProvider: observationProvider,
-            feedbackController: feedbackManager
+            feedbackController: feedbackManager, apps: MockRunningApplications()
         )
 
         let scope = ComputerControlScope(bundleIdentifier: "com.apple.calculator", isAuthorized: true)

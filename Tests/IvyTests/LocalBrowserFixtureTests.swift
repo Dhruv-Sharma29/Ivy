@@ -145,7 +145,7 @@ struct LocalBrowserFixtureTests {
         _ = session.start(goal: "Test safe execution", scope: scope)
 
         let driver = MockComputerInputDriver(isAuthorized: true)
-        let clickTool = UIClickTool(session: session, driver: driver)
+        let clickTool = UIClickTool(driver: driver, preflight: .offline(session))
 
         let capturedRequest = OSAllocatedUnfairLock<ConfirmationRequest?>(initialState: nil)
         let confirmationProvider = ClosureConfirmationProvider { request in
@@ -232,7 +232,7 @@ struct LocalBrowserFixtureTests {
         }
 
         let driver = MockComputerInputDriver(isAuthorized: true)
-        let scrollTool = UIScrollTool(session: session, driver: driver)
+        let scrollTool = UIScrollTool(driver: driver, preflight: .offline(session))
 
         let scrollCall = FunctionCall(
             name: "ui_scroll",
@@ -243,9 +243,11 @@ struct LocalBrowserFixtureTests {
             ]
         )
 
-        let result = try await scrollTool.execute(arguments: scrollCall.args)
+        let result = try await scrollTool.execute(arguments: try await approve(scrollCall.args, in: session))
         #expect(!result.isError)
-        #expect(driver.recordedEvents == [.scroll(point: nil, deltaX: 0.0, deltaY: -350.0)])
+        // With no point given, the scroll happens in the middle of the scoped window, never wherever the pointer is.
+        let middle = CGPoint(x: MockDesktopObservationProvider.testWindowFrame.midX, y: MockDesktopObservationProvider.testWindowFrame.midY)
+        #expect(driver.recordedEvents == [.scroll(point: middle, deltaX: 0.0, deltaY: -350.0)])
     }
 
     @Test("Coordinator executes screenshot-guided browser task end-to-end")
@@ -271,7 +273,8 @@ struct LocalBrowserFixtureTests {
         let tools = ComputerControlTools.all(
             session: session,
             driver: driver,
-            observationProvider: obsProvider
+            observationProvider: obsProvider,
+            apps: MockRunningApplications()
         )
         let registry = ToolRegistry(tools: tools)
         let gate = LocalMockSafetyGate(autoApprove: true)
@@ -294,7 +297,7 @@ struct LocalBrowserFixtureTests {
             session: session,
             decisionProvider: decisionProvider,
             dispatcher: dispatcher,
-            observationProvider: obsProvider
+            observationProvider: obsProvider, apps: MockRunningApplications()
         )
 
         var createdSteps: [TaskStep] = []

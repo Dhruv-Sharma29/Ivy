@@ -90,6 +90,7 @@ public final class IvyAppEnvironment {
         annotationPresenter: AnnotationPresenting = NoAnnotationPresenter(),
         computerInputDriver: any ComputerInputDriving = SystemComputerInputDriver(),
         desktopObservation: (any DesktopObservationProviding)? = nil,
+        runningApplications: any RunningApplicationsProviding = SystemRunningApplications(),
         commandBarHotkey: GlobalHotkeyManaging? = nil,
         loginItem: LoginItemManaging? = nil,
         now: @escaping () -> Date = { Date() },
@@ -108,13 +109,14 @@ public final class IvyAppEnvironment {
         self.commandBarHotkey = commandBarHotkey
         let provider = modelProvider ?? GeminiModelProvider(client: geminiClient, credentials: credentials)
         let desktopSession = ComputerControlSession()
-        let observation = desktopObservation ?? DesktopObservationProvider(traverser: SystemAccessibilityTreeTraverser())
+        let observation = desktopObservation ?? DesktopObservationProvider(traverser: SystemAccessibilityTreeTraverser(),
+                                                                           apps: runningApplications)
         // Desktop primitives join chat's registry so they reach the same SafetyGate and approval cards, but the
         // registry never declares them to a model; only the coordinator dispatches them.
         let registry = Self.toolRegistry(relay: proactiveRelay, memory: personalizationRelay, workspace: workspaceScope, git: gitRunner,
                                          geometry: screenGeometry, presenter: annotationPresenter)
             .registering(contentsOf: ComputerControlTools.all(session: desktopSession, driver: computerInputDriver,
-                                                              observationProvider: observation))
+                                                              observationProvider: observation, apps: runningApplications))
         let brain = IvyBrain(client: geminiClient, modelProvider: provider, toolRegistry: registry,
                              credentials: credentials, conversationStore: conversationStore)
         let personalization = PersonalizationModel(store: personalizationStore, now: now)
@@ -155,7 +157,8 @@ public final class IvyAppEnvironment {
             decisionProvider: GeminiComputerDecisionProvider(provider: provider),
             dispatcher: brain.toolDispatcher,
             observationProvider: observation,
-            driver: computerInputDriver)
+            driver: computerInputDriver,
+            apps: runningApplications)
         tasks.setCoordinator(computerControl)
         self.computerControl = computerControl
 

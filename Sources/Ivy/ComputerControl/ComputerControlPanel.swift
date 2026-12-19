@@ -209,6 +209,8 @@ public final class ComputerControlPanelController: ObservableObject {
     ) {
         self.session = session
         self.takeoverMonitor = takeoverMonitor
+        // Ivy's own clicks and keystrokes reach the global monitor too; without this they read as a takeover.
+        session.setSyntheticInputHandler { takeoverMonitor.notifySyntheticEvent() }
         self.feedbackState = ComputerControlFeedbackState(
             statusText: "Initializing...",
             targetAppName: session.state.currentScope?.bundleIdentifier ?? "Application"

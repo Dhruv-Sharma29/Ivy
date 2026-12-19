@@ -9,6 +9,11 @@ public enum ComputerControlRunResult: Equatable, Sendable {
     case cancelled
 }
 
+/// Why a proposed desktop scope can't be put to the user for approval.
+public struct ScopePinError: Error, Equatable, Sendable {
+    public let reason: String
+}
+
 /// Coordinates the sequential observe-decide-execute adaptive computer control loop.
 ///
 /// Ensures:
@@ -24,6 +29,8 @@ public final class ComputerControlCoordinator: ObservableObject {
     public let observationProvider: any DesktopObservationProviding
     public weak var feedbackController: (any ComputerControlFeedbackManaging)?
     public let driver: (any ComputerInputDriving)?
+    /// Pins proposed scopes to one bundle id before the user approves them.
+    public let apps: any RunningApplicationsProviding
 
     public private(set) var isCancelled: Bool = false
     public private(set) var history: [ComputerActionHistoryItem] = []
@@ -35,7 +42,8 @@ public final class ComputerControlCoordinator: ObservableObject {
         dispatcher: ToolDispatcher,
         observationProvider: any DesktopObservationProviding,
         feedbackController: (any ComputerControlFeedbackManaging)? = nil,
-        driver: (any ComputerInputDriving)? = nil
+        driver: (any ComputerInputDriving)? = nil,
+        apps: any RunningApplicationsProviding
     ) {
         self.session = session
         self.decisionProvider = decisionProvider
@@ -43,6 +51,27 @@ public final class ComputerControlCoordinator: ObservableObject {
         self.observationProvider = observationProvider
         self.feedbackController = feedbackController
         self.driver = driver
+        self.apps = apps
+    }
+
+    /// The scope the user will be asked to approve: its identifier (a bundle id, or an app name taken from the front
+    /// window) pinned to exactly one bundle id, which is never re-resolved afterwards.
+    public func pin(_ scope: ComputerControlScope) async -> Result<ComputerControlScope, ScopePinError> {
+        let identifier = scope.bundleIdentifier
+        switch await apps.resolveBundleIdentifier(identifier) {
+        case .bundle(let bundleID):
+            let pinned = ComputerControlScope(bundleIdentifier: bundleID, windowTitle: scope.windowTitle,
+                                              windowID: scope.windowID, displayID: scope.displayID)
+            guard pinned.isPermittedApp else {
+                return .failure(ScopePinError(reason: "Control of '\(bundleID)' is prohibited for security."))
+            }
+            return .success(pinned)
+        case .unknown:
+            return .failure(ScopePinError(reason: "I couldn't find an app called '\(identifier)'. Open it, or name it by its bundle id."))
+        case .ambiguous(let bundleIDs):
+            return .failure(ScopePinError(reason: 
+                "More than one app is called '\(identifier)' (\(bundleIDs.joined(separator: ", "))). Name the one you mean by its bundle id."))
+        }
     }
 
     /// Starts a session for a scope the user has just approved, clearing the previous run's state.
@@ -268,6 +297,9 @@ public final class ComputerControlCoordinator: ObservableObject {
                 taskStep.status = .running
                 onStepCreated(taskStep)
 
+                // The card is shown against this observation; after approval the tool re-observes and compares.
+                var approvalBasis = observation
+
                 // The model chose this element from an earlier observation (and time passed while it decided):
                 // re-resolve it in a fresh one, and never act on a target that moved, vanished or changed app.
                 if let elementID = call.args["element_id"]?.stringValue {
@@ -276,6 +308,7 @@ public final class ComputerControlCoordinator: ObservableObject {
                         let fresh = try await observationProvider.observe(session: session, scope: scope)
                         switch ComputerActionVerifier.verifyTargetFreshness(elementID: elementID, original: observation, fresh: fresh) {
                         case .success:
+                            approvalBasis = fresh
                             reason = ""
                         case .failure(.targetInvalidated(let why)):
                             reason = why
@@ -321,21 +354,9 @@ public final class ComputerControlCoordinator: ObservableObject {
 
                 var finalArgs = call.args
 
-                // Verify visual target freshness and translate pixel coordinates if present
+                // Translate pixel coordinates. Whether the window moved since is checked by the tool after approval,
+                // against a fresh observation.
                 if let visual = observation.visualMetadata {
-                    if call.args["x"] != nil || call.args["pixel_x"] != nil {
-                        do {
-                            try visual.transform.verifyWindowStability(currentWindowFrame: visual.transform.windowFrame)
-                        } catch {
-                            session.pause(reason: .staleTarget)
-                            feedbackController?.pause(reason: .staleTarget)
-                            let reason = error.localizedDescription
-                            taskStep.status = .failed("Visual target window moved or invalidated: \(reason)")
-                            onStepUpdated(taskStep)
-                            return .paused(.stepFailed(stepID: stepID, reason: reason))
-                        }
-                    }
-
                     if let px = call.args["pixel_x"]?.doubleValue,
                        let py = call.args["pixel_y"]?.doubleValue {
                         do {
@@ -353,22 +374,18 @@ public final class ComputerControlCoordinator: ObservableObject {
                     }
                 }
 
-                // Inject observation token into arguments
-                if finalArgs["token"] == nil {
-                    finalArgs["token"] = AnyCodable(observation.token.id.uuidString)
-                }
-
-                let actionCall = FunctionCall(
-                    name: call.name,
-                    args: finalArgs,
-                    id: "act-\(runID.uuidString.prefix(6))-\(stepID)"
-                )
+                // The tool takes this call's basis after approval; the id is Ivy's, never the model's.
+                let callID = "act-\(runID.uuidString.prefix(6))-\(stepID)"
+                finalArgs[InputPreflight.approvalIDKey] = AnyCodable(callID)
+                session.setApprovalBasis(approvalBasis, for: callID)
+                let actionCall = FunctionCall(name: call.name, args: finalArgs, id: callID)
 
                 onToolCallDispatched()
                 totalToolCalls += 1
 
                 // Dispatch primitive through ToolDispatcher & SafetyGate
                 let response = await dispatcher.dispatch(actionCall)
+                _ = session.takeApprovalBasis(for: callID) // a declined or failed call leaves nothing behind
 
                 guard !isCancelled && !isTaskCancelled() else {
                     taskStep.status = .cancelled
@@ -455,6 +472,12 @@ public final class ComputerControlCoordinator: ObservableObject {
                     let errMsg = response.errorMessage ?? "Action failed"
                     taskStep.status = .failed(errMsg)
                     onStepUpdated(taskStep)
+                    // The tool refused after approval and paused the session (target changed, app not in front):
+                    // show that on the panel and keep its specific reason for the paused card.
+                    if case .paused(_, _, let reason) = session.state {
+                        feedbackController?.pause(reason: reason)
+                        return .paused(.stepFailed(stepID: stepID, reason: errMsg))
+                    }
                     history.append(ComputerActionHistoryItem(
                         stepNumber: stepCount,
                         toolName: call.name,

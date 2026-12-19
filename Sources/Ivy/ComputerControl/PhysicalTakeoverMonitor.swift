@@ -17,8 +17,14 @@ public final class SystemPhysicalTakeoverMonitor: PhysicalTakeoverMonitoring, @u
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
-    /// Grace window (in seconds) after a synthetic event where incoming events are assumed to be our own.
-    private let syntheticGraceInterval: TimeInterval = 0.35
+    /// Ivy's events are recognised by their tag. This short window after Ivy posts input only covers an event whose
+    /// tag didn't survive delivery; it no longer has to cover a busy main thread.
+    static let syntheticGraceInterval: TimeInterval = 0.1
+
+    /// Whether an event the global monitor saw is the user's.
+    static func isTakeover(eventUserData: Int64?, secondsSinceSyntheticInput: TimeInterval) -> Bool {
+        eventUserData != SystemComputerInputDriver.syntheticEventTag && secondsSinceSyntheticInput > syntheticGraceInterval
+    }
 
     public init() {}
 
@@ -50,14 +56,14 @@ public final class SystemPhysicalTakeoverMonitor: PhysicalTakeoverMonitoring, @u
             let mouseMask = Self.takeoverMouseEvents
             let keyMask: NSEvent.EventTypeMask = [.keyDown]
 
-            if let mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: mouseMask, handler: { [weak self] _ in
-                self?.handlePhysicalEvent()
+            if let mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: mouseMask, handler: { [weak self] event in
+                self?.handlePhysicalEvent(userData: event.cgEvent?.getIntegerValueField(.eventSourceUserData))
             }) {
                 s.monitorTokens.append(mouseMonitor)
             }
 
-            if let keyMonitor = NSEvent.addGlobalMonitorForEvents(matching: keyMask, handler: { [weak self] _ in
-                self?.handlePhysicalEvent()
+            if let keyMonitor = NSEvent.addGlobalMonitorForEvents(matching: keyMask, handler: { [weak self] event in
+                self?.handlePhysicalEvent(userData: event.cgEvent?.getIntegerValueField(.eventSourceUserData))
             }) {
                 s.monitorTokens.append(keyMonitor)
             }
@@ -78,14 +84,13 @@ public final class SystemPhysicalTakeoverMonitor: PhysicalTakeoverMonitoring, @u
         }
     }
 
-    private func handlePhysicalEvent() {
+    private func handlePhysicalEvent(userData: Int64?) {
         let (callback, isMon, lastTime) = state.withLock { s -> ((@Sendable (ComputerControlPauseReason) -> Void)?, Bool, Date) in
             return (s.onTakeover, s.isMonitoring, s.lastSyntheticEventTime)
         }
 
         guard isMon, let callback else { return }
-        let elapsed = Date().timeIntervalSince(lastTime)
-        if elapsed > syntheticGraceInterval {
+        if Self.isTakeover(eventUserData: userData, secondsSinceSyntheticInput: Date().timeIntervalSince(lastTime)) {
             callback(.userTakeover)
         }
     }

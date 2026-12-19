@@ -46,6 +46,8 @@ public final class ComputerControlSession: @unchecked Sendable {
         var currentToken: ObservationToken? = nil
         var actionCount: Int = 0
         let maxActions: Int = 40
+        var approvalBasis: (callID: String, observation: DesktopObservation)? = nil
+        var syntheticInputHandler: (@Sendable () -> Void)? = nil
     }
 
     public init(id: UUID = UUID(), clock: @escaping @Sendable () -> Date = { Date() }) {
@@ -68,6 +70,35 @@ public final class ComputerControlSession: @unchecked Sendable {
         lock.withLock { $0.currentToken }
     }
 
+    /// Records the observation one dispatched call's approval card is based on. After approval that call's tool takes
+    /// it (once) and refuses input if a fresh observation no longer matches it.
+    public func setApprovalBasis(_ observation: DesktopObservation, for callID: String) {
+        lock.withLock { $0.approvalBasis = (callID, observation) }
+    }
+
+    /// The basis for `callID`, left in place: what the approval card describes.
+    public func approvalBasis(for callID: String?) -> DesktopObservation? {
+        lock.withLock { s in s.approvalBasis.flatMap { $0.callID == callID ? $0.observation : nil } }
+    }
+
+    /// The basis for `callID`, removed so it can't approve a second action. A different call's basis is removed too.
+    public func takeApprovalBasis(for callID: String?) -> DesktopObservation? {
+        lock.withLock { s in
+            defer { s.approvalBasis = nil }
+            return s.approvalBasis.flatMap { $0.callID == callID ? $0.observation : nil }
+        }
+    }
+
+    /// The app sets this so its physical-takeover monitor can tell Ivy's own synthetic input from the user's.
+    public func setSyntheticInputHandler(_ handler: (@Sendable () -> Void)?) {
+        lock.withLock { $0.syntheticInputHandler = handler }
+    }
+
+    /// Called by the input tools immediately before and after they post synthetic events.
+    public func noteSyntheticInput() {
+        lock.withLock { $0.syntheticInputHandler }?()
+    }
+
     /// Requests and activates a session with explicit user consent.
     public func start(goal: String, scope: ComputerControlScope) -> Result<ObservationToken, ComputerControlSessionError> {
         guard scope.isPermittedApp else {
@@ -80,6 +111,7 @@ public final class ComputerControlSession: @unchecked Sendable {
         return lock.withLock { state -> Result<ObservationToken, ComputerControlSessionError> in
             state.revision += 1
             state.actionCount = 0
+            state.approvalBasis = nil
             let token = ObservationToken(sessionID: self.id, revision: state.revision, now: self.clock())
             state.currentToken = token
             state.state = .active(goal: goal, scope: scope, token: token)
@@ -208,6 +240,7 @@ public final class ComputerControlSession: @unchecked Sendable {
                 goal = ""
             }
             state.currentToken = nil
+            state.approvalBasis = nil
             state.state = .cancelled(goal: goal, reason: reason)
         }
     }

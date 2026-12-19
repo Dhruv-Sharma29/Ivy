@@ -13,6 +13,7 @@ public struct DesktopScopeReview: Equatable, Sendable {
         self.appName = name
         lines = [
             "Ivy will control \(name) only. Any other app needs a new approval.",
+            "App: \(name) (bundle id \(scope.bundleIdentifier))",
             "Each click, keystroke or scroll still asks you first.",
             "Limits: \(budget.maxSteps) actions, \(budget.maxToolCalls) tool calls, \(Int(budget.maxDuration / 60)) minutes.",
             "Stop anytime with Stop, ⌘. or the control panel. Voice can stop it but never approve.",
@@ -55,7 +56,8 @@ public struct ComputerControlScope: Equatable, Sendable, Codable {
             "com.apple.passwords",
             "com.apple.systempreferences",
             "com.apple.systemsettings",
-            "com.apple.loginwindow"
+            "com.apple.loginwindow",
+            IvyVersion.bundleIdentifier.lowercased() // Ivy itself: its own approval cards must never be clicked by Ivy
         ]
         return !prohibited.contains(bundleIdentifier.lowercased())
     }
@@ -230,6 +232,8 @@ public struct DesktopObservation: Equatable, Sendable {
     public let visualMetadata: ScreenshotMetadata?
     public let imageData: Data?
     public let timestamp: Date
+    /// The scoped window's frame in global points, when the observation could read it. Positional input needs it.
+    public let windowFrame: CGRect?
 
     public init(
         sessionID: UUID,
@@ -240,7 +244,8 @@ public struct DesktopObservation: Equatable, Sendable {
         kind: DesktopObservationKind = .accessibilityTree,
         visualMetadata: ScreenshotMetadata? = nil,
         imageData: Data? = nil,
-        timestamp: Date = Date()
+        timestamp: Date = Date(),
+        windowFrame: CGRect? = nil
     ) {
         self.sessionID = sessionID
         self.token = token
@@ -251,6 +256,7 @@ public struct DesktopObservation: Equatable, Sendable {
         self.visualMetadata = visualMetadata
         self.imageData = imageData
         self.timestamp = timestamp
+        self.windowFrame = windowFrame
     }
 }
 

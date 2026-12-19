@@ -196,18 +196,23 @@ public enum UntrustedPageSecurity {
         text.components(separatedBy: .newlines).joined(separator: " ").replacingOccurrences(of: "\"", with: "'")
     }
 
+    /// Wraps screen text in the untrusted tag; a "]" inside is escaped so the text can't close the tag early.
+    static func untrusted(_ text: String) -> String {
+        "[UNTRUSTED_CONTENT: \(text.replacingOccurrences(of: "]", with: "\\]"))]"
+    }
+
     /// Sanitizes an element's visible text for LLM prompt context to clearly tag untrusted page text.
     public static func formatElementForPrompt(_ element: UIElementSnapshot) -> String {
         var desc = "- [\(element.id)] \(element.role)"
         if let t = element.title.map(singleLine), !t.isEmpty {
             let assessment = analyzeText(t)
-            let safeTitle = assessment.containsSuspiciousContent ? "[UNTRUSTED_CONTENT: \(t)]" : t
+            let safeTitle = assessment.containsSuspiciousContent ? untrusted(t) : t
             desc += " title=\"\(safeTitle)\""
         }
         if let v = element.value.map(singleLine), !v.isEmpty {
-            let assessment = analyzeText(v)
-            let safeValue = assessment.containsSuspiciousContent ? "[UNTRUSTED_CONTENT: \(v)]" : v
-            desc += " value=\"\(safeValue.prefix(50))\""
+            // Shortened before wrapping, so a long value keeps its closing tag; assessed whole, so text past the cut still counts.
+            let shown = String(v.prefix(50))
+            desc += " value=\"\(analyzeText(v).containsSuspiciousContent ? untrusted(shown) : shown)\""
         }
         desc += " bounds=(\(Int(element.frame.origin.x)),\(Int(element.frame.origin.y)),\(Int(element.frame.width))x\(Int(element.frame.height)))"
         if !element.isEnabled { desc += " [disabled]" }

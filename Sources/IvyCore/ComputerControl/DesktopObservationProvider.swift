@@ -17,6 +17,7 @@ public protocol AccessibilityTreeTraversing: Sendable {
 public enum DesktopObservationError: Error, LocalizedError, Equatable, Sendable {
     case accessibilityPermissionDenied
     case applicationNotFound(Int32)
+    case applicationNotRunning(String)
     case windowNotFound
     case timeout
     case traversalFailed(String)
@@ -28,6 +29,8 @@ public enum DesktopObservationError: Error, LocalizedError, Equatable, Sendable 
             return "Accessibility permission is required to observe controls on screen."
         case .applicationNotFound(let pid):
             return "Application process \(pid) was not found."
+        case .applicationNotRunning(let name):
+            return "\(name) isn't open. Open \(name) first, then choose Retry."
         case .windowNotFound:
             return "No matching visible window was found for the target application."
         case .timeout:
@@ -54,6 +57,7 @@ public final class MockDesktopObservationProvider: DesktopObservationProviding, 
         var queuedObservations: [Result<DesktopObservation, Error>]
         var defaultElements: [UIElementSnapshot]
         var defaultVisualMetadata: ScreenshotMetadata?
+        var defaultWindowFrame: CGRect?
         var observedCalls: [(sessionID: UUID, scope: ComputerControlScope)]
     }
     private let lock: OSAllocatedUnfairLock<State>
@@ -61,14 +65,23 @@ public final class MockDesktopObservationProvider: DesktopObservationProviding, 
     public init(
         queuedObservations: [Result<DesktopObservation, Error>] = [],
         defaultElements: [UIElementSnapshot] = [],
-        defaultVisualMetadata: ScreenshotMetadata? = nil
+        defaultVisualMetadata: ScreenshotMetadata? = nil,
+        defaultWindowFrame: CGRect? = MockDesktopObservationProvider.testWindowFrame
     ) {
         self.lock = OSAllocatedUnfairLock(initialState: State(
             queuedObservations: queuedObservations,
             defaultElements: defaultElements,
             defaultVisualMetadata: defaultVisualMetadata,
+            defaultWindowFrame: defaultWindowFrame,
             observedCalls: []
         ))
+    }
+
+    /// The scoped window mock observations report unless told otherwise: large enough to hold any test coordinate.
+    public static let testWindowFrame = CGRect(x: 0, y: 0, width: 2_000, height: 2_000)
+
+    public func setDefaultWindowFrame(_ frame: CGRect?) {
+        lock.withLock { $0.defaultWindowFrame = frame }
     }
 
     public var observedCalls: [(sessionID: UUID, scope: ComputerControlScope)] {
@@ -106,14 +119,15 @@ public final class MockDesktopObservationProvider: DesktopObservationProviding, 
         case .success(let t): token = t
         case .failure(let err): throw err
         }
-        let (fallbackElements, fallbackMeta) = lock.withLock { ($0.defaultElements, $0.defaultVisualMetadata) }
+        let (fallbackElements, fallbackMeta, window) = lock.withLock { ($0.defaultElements, $0.defaultVisualMetadata, $0.defaultWindowFrame) }
         return DesktopObservation(
             sessionID: session.id,
             token: token,
             scope: scope,
             elements: fallbackElements,
             kind: fallbackMeta != nil ? .screenshotVisual : .accessibilityTree,
-            visualMetadata: fallbackMeta
+            visualMetadata: fallbackMeta,
+            windowFrame: window
         )
     }
 }
@@ -121,23 +135,27 @@ public final class MockDesktopObservationProvider: DesktopObservationProviding, 
 /// Coordinator capturing bounded, immutable accessibility snapshots for an authorized control scope.
 public final class DesktopObservationProvider: DesktopObservationProviding, @unchecked Sendable {
     private let traverser: AccessibilityTreeTraversing
+    private let apps: any RunningApplicationsProviding
     private let maxNodes: Int
     private let maxDepth: Int
     private let timeout: TimeInterval
 
     public init(
         traverser: AccessibilityTreeTraversing,
+        apps: any RunningApplicationsProviding,
         maxNodes: Int = 100,
         maxDepth: Int = 8,
         timeout: TimeInterval = 2.0
     ) {
         self.traverser = traverser
+        self.apps = apps
         self.maxNodes = maxNodes
         self.maxDepth = maxDepth
         self.timeout = timeout
     }
 
-    /// Captures a fresh observation of the scoped application window.
+    /// Captures a fresh observation of the scoped application window. The scope's bundle identifier is authoritative:
+    /// the process is looked up from it on every observation, and the observation's scope names the app actually read.
     public func observe(
         session: ComputerControlSession,
         scope: ComputerControlScope
@@ -151,9 +169,17 @@ public final class DesktopObservationProvider: DesktopObservationProviding, @unc
         guard scope.isPermittedApp else {
             throw ComputerControlSessionError.prohibitedApplication(scope.bundleIdentifier)
         }
-        guard let pid = scope.processIdentifier else {
-            throw DesktopObservationError.applicationNotFound(0)
+        guard let app = await apps.runningApplication(scope.bundleIdentifier) else {
+            throw DesktopObservationError.applicationNotRunning(await apps.displayName(scope.bundleIdentifier))
         }
+        // Defence in depth: the scope was pinned to a bundle id before approval; check the process actually found.
+        let observed = ComputerControlScope(bundleIdentifier: app.bundleIdentifier, processIdentifier: app.processIdentifier,
+                                            windowTitle: scope.windowTitle, windowID: scope.windowID,
+                                            displayID: scope.displayID, isAuthorized: scope.isAuthorized)
+        guard observed.isPermittedApp, app.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
+            throw ComputerControlSessionError.prohibitedApplication(app.bundleIdentifier)
+        }
+        let pid = app.processIdentifier
 
         // Run traversal with timeout
         let elements: [UIElementSnapshot]
@@ -192,10 +218,12 @@ public final class DesktopObservationProvider: DesktopObservationProviding, @unc
         return DesktopObservation(
             sessionID: session.id,
             token: token,
-            scope: scope,
+            scope: observed,
             elements: elements,
             screenshotID: nil,
-            timestamp: Date()
+            timestamp: Date(),
+            // Traversal starts at the window, so its first element carries the window's frame.
+            windowFrame: elements.first { $0.role == "AXWindow" }?.frame
         )
     }
 }
@@ -236,6 +264,15 @@ public final class SystemAccessibilityTreeTraverser: AccessibilityTreeTraversing
         )
 
         return collected
+    }
+
+    /// Reads a CoreGraphics value out of an attribute, or nil when the app returned something that isn't an AXValue
+    /// of that type (an app can answer anything; it must not crash Ivy).
+    static func axValue<T: BitwiseCopyable>(_ ref: AnyObject?, _ type: AXValueType, _ empty: T) -> T? {
+        guard let ref, CFGetTypeID(ref) == AXValueGetTypeID() else { return nil }
+        var out = empty
+        // The type id was checked above, so the downcast is to the right type.
+        return AXValueGetValue(unsafeDowncast(ref, to: AXValue.self), type, &out) ? out : nil
     }
 
     private func traverse(
@@ -284,13 +321,9 @@ public final class SystemAccessibilityTreeTraverser: AccessibilityTreeTraversing
         var sizeValue: AnyObject?
         if AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &posValue) == .success,
            AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &sizeValue) == .success,
-           let posVal = posValue, let sizeVal = sizeValue {
-            var point = CGPoint.zero
-            var size = CGSize.zero
-            if AXValueGetValue(posVal as! AXValue, .cgPoint, &point),
-               AXValueGetValue(sizeVal as! AXValue, .cgSize, &size) {
-                frame = CGRect(origin: point, size: size)
-            }
+           let point = Self.axValue(posValue, .cgPoint, CGPoint.zero),
+           let size = Self.axValue(sizeValue, .cgSize, CGSize.zero) {
+            frame = CGRect(origin: point, size: size)
         }
 
         // Enabled

@@ -80,17 +80,23 @@ public protocol ComputerInputDriving: Sendable {
     /// Synthesizes a mouse drag from a start position to an end position.
     func drag(from start: CGPoint, to end: CGPoint, button: MouseButton) async throws
 
-    /// Types text into the focused field.
-    func type(text: String) async throws
+    /// Types text into the focused field of `pid`'s app (keyboard events go straight to that process), or of the
+    /// frontmost app when nil.
+    func type(text: String, to pid: Int32?) async throws
 
-    /// Presses a key or key combination and guarantees release.
-    func pressKey(key: String, modifiers: [String]) async throws
+    /// Presses a key or key combination in `pid`'s app (or the frontmost app when nil) and guarantees release.
+    func pressKey(key: String, modifiers: [String], to pid: Int32?) async throws
 
     /// Synthesizes mouse scroll wheel motion.
     func scroll(at point: CGPoint?, deltaX: Double, deltaY: Double) async throws
 
     /// Emergency release for any held mouse buttons or keys.
     func releaseAllHeldInputs() async
+}
+
+extension ComputerInputDriving {
+    public func type(text: String) async throws { try await type(text: text, to: nil) }
+    public func pressKey(key: String, modifiers: [String]) async throws { try await pressKey(key: key, modifiers: modifiers, to: nil) }
 }
 
 /// Production implementation of ComputerInputDriving using macOS CGEvent and Carbon keycodes.
@@ -102,6 +108,23 @@ public final class SystemComputerInputDriver: ComputerInputDriving, Sendable {
 
     private let state = OSAllocatedUnfairLock(initialState: State())
     private let permissionChecker: @Sendable () -> Bool
+
+    /// Stamped into every event Ivy posts (`eventSourceUserData`), so the takeover monitor can tell them from the user's.
+    public static let syntheticEventTag: Int64 = 0x4956_5953_594E // "IVYSYN"
+
+    #if os(macOS)
+    /// Tags an event as Ivy's own.
+    static func tag(_ event: CGEvent) -> CGEvent {
+        event.setIntegerValueField(.eventSourceUserData, value: syntheticEventTag)
+        return event
+    }
+
+    /// Posts a tagged event: to one process when given (keyboard input can't then land in another app), else to
+    /// the HID stream, where the window server routes it like a physical event.
+    private static func post(_ event: CGEvent, to pid: Int32? = nil) {
+        if let pid { tag(event).postToPid(pid) } else { tag(event).post(tap: .cghidEventTap) }
+    }
+    #endif
 
     public init(permissionChecker: (@Sendable () -> Bool)? = nil) {
         self.permissionChecker = permissionChecker ?? {
@@ -131,7 +154,7 @@ public final class SystemComputerInputDriver: ComputerInputDriving, Sendable {
 
         // Move to target point first
         if let moveEvent = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left) {
-            moveEvent.post(tap: .cghidEventTap)
+            Self.post(moveEvent)
         }
 
         for c in 1...clickCount {
@@ -143,8 +166,8 @@ public final class SystemComputerInputDriver: ComputerInputDriving, Sendable {
             downEvent.setIntegerValueField(.mouseEventClickState, value: Int64(c))
             upEvent.setIntegerValueField(.mouseEventClickState, value: Int64(c))
 
-            downEvent.post(tap: .cghidEventTap)
-            upEvent.post(tap: .cghidEventTap)
+            Self.post(downEvent)
+            Self.post(upEvent)
         }
         #endif
     }
@@ -159,7 +182,7 @@ public final class SystemComputerInputDriver: ComputerInputDriving, Sendable {
         guard let moveEvent = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left) else {
             throw ComputerInputError.eventCreationFailed("Failed to allocate CGEvent for mouse move")
         }
-        moveEvent.post(tap: .cghidEventTap)
+        Self.post(moveEvent)
         #endif
     }
 
@@ -175,7 +198,7 @@ public final class SystemComputerInputDriver: ComputerInputDriving, Sendable {
         let dragType: CGEventType = (button == .right) ? .rightMouseDragged : .leftMouseDragged
 
         if let moveEvent = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: start, mouseButton: .left) {
-            moveEvent.post(tap: .cghidEventTap)
+            Self.post(moveEvent)
         }
 
         guard let downEvent = CGEvent(mouseEventSource: nil, mouseType: downType, mouseCursorPosition: start, mouseButton: cgButton) else {
@@ -183,12 +206,12 @@ public final class SystemComputerInputDriver: ComputerInputDriving, Sendable {
         }
 
         state.withLock { $0.isMouseDown = true }
-        downEvent.post(tap: .cghidEventTap)
+        Self.post(downEvent)
 
         // Mouse button is guaranteed to be released even if an error or cancellation occurs
         defer {
             if let upEvent = CGEvent(mouseEventSource: nil, mouseType: upType, mouseCursorPosition: end, mouseButton: cgButton) {
-                upEvent.post(tap: .cghidEventTap)
+                Self.post(upEvent)
             }
             state.withLock { $0.isMouseDown = false }
         }
@@ -204,13 +227,13 @@ public final class SystemComputerInputDriver: ComputerInputDriving, Sendable {
                 y: start.y + (end.y - start.y) * progress
             )
             if let dragEvent = CGEvent(mouseEventSource: nil, mouseType: dragType, mouseCursorPosition: intermediatePoint, mouseButton: cgButton) {
-                dragEvent.post(tap: .cghidEventTap)
+                Self.post(dragEvent)
             }
         }
         #endif
     }
 
-    public func type(text: String) async throws {
+    public func type(text: String, to pid: Int32?) async throws {
         guard isAuthorized else {
             throw ComputerInputError.permissionDenied
         }
@@ -234,13 +257,13 @@ public final class SystemComputerInputDriver: ComputerInputDriving, Sendable {
             downEvent.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: &chunk)
             upEvent.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: &chunk)
 
-            downEvent.post(tap: .cghidEventTap)
-            upEvent.post(tap: .cghidEventTap)
+            Self.post(downEvent, to: pid)
+            Self.post(upEvent, to: pid)
         }
         #endif
     }
 
-    public func pressKey(key: String, modifiers: [String]) async throws {
+    public func pressKey(key: String, modifiers: [String], to pid: Int32?) async throws {
         guard isAuthorized else {
             throw ComputerInputError.permissionDenied
         }
@@ -275,17 +298,17 @@ public final class SystemComputerInputDriver: ComputerInputDriving, Sendable {
 
         // Guarantee key release and modifier clearance
         defer {
-            upEvent.post(tap: .cghidEventTap)
+            Self.post(upEvent, to: pid)
             if let clearFlagsEvent = CGEvent(source: nil) {
                 clearFlagsEvent.flags = []
-                clearFlagsEvent.post(tap: .cghidEventTap)
+                Self.post(clearFlagsEvent, to: pid)
             }
             state.withLock { s in
                 _ = s.heldKeys.remove(key)
             }
         }
 
-        downEvent.post(tap: .cghidEventTap)
+        Self.post(downEvent, to: pid)
         #endif
     }
 
@@ -300,13 +323,13 @@ public final class SystemComputerInputDriver: ComputerInputDriving, Sendable {
 
         #if os(macOS)
         if let point, let moveEvent = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left) {
-            moveEvent.post(tap: .cghidEventTap)
+            Self.post(moveEvent)
         }
 
         guard let scrollEvent = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: Int32(deltaY), wheel2: Int32(deltaX), wheel3: 0) else {
             throw ComputerInputError.eventCreationFailed("Failed to allocate CGEvent for scroll")
         }
-        scrollEvent.post(tap: .cghidEventTap)
+        Self.post(scrollEvent)
         #endif
     }
 
@@ -321,20 +344,20 @@ public final class SystemComputerInputDriver: ComputerInputDriving, Sendable {
 
         if isDown {
             if let upEvent = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: .zero, mouseButton: .left) {
-                upEvent.post(tap: .cghidEventTap)
+                Self.post(upEvent)
             }
         }
 
         for key in held {
             if let code = Self.virtualKeyCode(for: key),
                let upEvent = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: false) {
-                upEvent.post(tap: .cghidEventTap)
+                Self.post(upEvent)
             }
         }
 
         if let clearFlagsEvent = CGEvent(source: nil) {
             clearFlagsEvent.flags = []
-            clearFlagsEvent.post(tap: .cghidEventTap)
+            Self.post(clearFlagsEvent)
         }
         #endif
     }
@@ -468,6 +491,8 @@ public final class MockComputerInputDriver: ComputerInputDriving, @unchecked Sen
         public var isMouseDown: Bool = false
         public var heldKeys: Set<String> = []
         public var shouldFailNext: ComputerInputError? = nil
+        /// The process each keyboard event was addressed to (nil: the frontmost app).
+        public var keyboardTargets: [Int32?] = []
     }
 
     private let state: OSAllocatedUnfairLock<State>
@@ -495,6 +520,10 @@ public final class MockComputerInputDriver: ComputerInputDriving, @unchecked Sen
 
     public var heldKeys: Set<String> {
         state.withLock { $0.heldKeys }
+    }
+
+    public var keyboardTargets: [Int32?] {
+        state.withLock { $0.keyboardTargets }
     }
 
     public func setFailure(_ error: ComputerInputError?) {
@@ -580,16 +609,17 @@ public final class MockComputerInputDriver: ComputerInputDriving, @unchecked Sen
         }
     }
 
-    public func type(text: String) async throws {
+    public func type(text: String, to pid: Int32?) async throws {
         try checkFailureAndAuthorization()
         try ComputerActionValidator.validateText(text)
 
         state.withLock { s in
             s.recordedEvents.append(.type(text: text))
+            s.keyboardTargets.append(pid)
         }
     }
 
-    public func pressKey(key: String, modifiers: [String]) async throws {
+    public func pressKey(key: String, modifiers: [String], to pid: Int32?) async throws {
         try checkFailureAndAuthorization()
         guard modifiers.count <= ComputerActionValidator.maxModifiers else {
             throw ComputerInputError.excessiveModifiers(modifiers)
@@ -613,6 +643,7 @@ public final class MockComputerInputDriver: ComputerInputDriving, @unchecked Sen
         state.withLock { s in
             _ = s.heldKeys.remove(key)
             s.recordedEvents.append(.key(key: key, modifiers: modifiers))
+            s.keyboardTargets.append(pid)
         }
     }
 

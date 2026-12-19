@@ -67,14 +67,64 @@ public enum ComputerActionVerifier {
     /// Maximum allowed displacement in points before a target is considered to have moved materially.
     public static let maxDisplacement: CGFloat = 10.0
 
-    /// Verifies that a target element in the scoped window is still fresh and located at its approved position.
+    /// Why two observations aren't of the same running app, if they aren't. Each observation's scope names the app
+    /// the provider actually read (resolved from the approved bundle id), so a quit-and-relaunch shows as a new pid.
+    static func appChange(from original: DesktopObservation, to fresh: DesktopObservation) -> String? {
+        if original.scope.bundleIdentifier != fresh.scope.bundleIdentifier {
+            return "changed from '\(original.scope.bundleIdentifier)' to '\(fresh.scope.bundleIdentifier)'"
+        }
+        if let before = original.scope.processIdentifier, let after = fresh.scope.processIdentifier, before != after {
+            return "'\(fresh.scope.bundleIdentifier)' quit and reopened (process \(before) is now \(after))"
+        }
+        return nil
+    }
+
+    /// The window's frame from the screenshot transform or the accessibility window; nil when unknown or empty,
+    /// which positional input treats as "can't confirm where this lands".
+    static func windowFrame(of observation: DesktopObservation) -> CGRect? {
+        let frame = observation.visualMetadata?.transform.windowFrame ?? observation.windowFrame
+            ?? observation.elements.first { $0.role == "AXWindow" }?.frame
+        return frame.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    /// Same control: role and title equal and the frame within `maxDisplacement`.
+    static func sameControl(_ a: UIElementSnapshot?, _ b: UIElementSnapshot?) -> Bool {
+        guard let a, let b else { return a == nil && b == nil }
+        return a.role == b.role && a.title == b.title && !movedMaterially(a.frame, b.frame)
+    }
+
+    /// Why keyboard input approved against `original` could reach a different control, if it could.
+    public static func verifyFocusUnchanged(original: DesktopObservation, fresh: DesktopObservation) -> String? {
+        sameControl(original.elements.first(where: \.isFocused), fresh.elements.first(where: \.isFocused))
+            ? nil : "The focused control changed since this was approved."
+    }
+
+    static func movedMaterially(_ a: CGRect, _ b: CGRect) -> Bool {
+        [a.minX - b.minX, a.minY - b.minY, a.width - b.width, a.height - b.height].contains { abs($0) > maxDisplacement }
+    }
+
+    /// Why an action approved against `original` isn't acting on the same app process and window, if it isn't.
+    /// An unknown window fails closed.
+    public static func verifyWindowUnchanged(original: DesktopObservation, fresh: DesktopObservation) -> String? {
+        if let change = appChange(from: original, to: fresh) { return "The app \(change)." }
+        guard let before = windowFrame(of: original) else { return "The window couldn't be confirmed when this was approved." }
+        guard let after = windowFrame(of: fresh) else { return "The window's position couldn't be confirmed." }
+        let (rootBefore, rootAfter) = (original.elements.first, fresh.elements.first)
+        if rootBefore?.role != rootAfter?.role || rootBefore?.title != rootAfter?.title {
+            return "A different window is now showing in the app."
+        }
+        return movedMaterially(before, after) ? "The window moved or resized since it was observed." : nil
+    }
+
+    /// Verifies that a target element in the scoped window is still fresh: the same app process, and an element with
+    /// that id whose role, title and frame match the one approved (positional ids can point at a different element).
     public static func verifyTargetFreshness(
         elementID: String,
         original: DesktopObservation,
         fresh: DesktopObservation
     ) -> Result<UIElementSnapshot, ActionVerificationResult> {
-        guard original.scope.bundleIdentifier == fresh.scope.bundleIdentifier else {
-            return .failure(.targetInvalidated(reason: "Active application changed from '\(original.scope.bundleIdentifier)' to '\(fresh.scope.bundleIdentifier)'."))
+        if let change = appChange(from: original, to: fresh) {
+            return .failure(.targetInvalidated(reason: "Active application \(change)."))
         }
 
         guard let originalElement = original.elements.first(where: { $0.id == elementID }) else {
@@ -89,10 +139,16 @@ public enum ComputerActionVerifier {
             return .failure(.targetInvalidated(reason: "Target element '\(elementID)' has become disabled."))
         }
 
+        guard originalElement.role == freshElement.role, originalElement.title == freshElement.title else {
+            return .failure(.targetInvalidated(reason: "Target element '\(elementID)' is now a different control."))
+        }
+
         let dx = abs(originalElement.frame.origin.x - freshElement.frame.origin.x)
         let dy = abs(originalElement.frame.origin.y - freshElement.frame.origin.y)
-        if dx > maxDisplacement || dy > maxDisplacement {
-            return .failure(.targetInvalidated(reason: "Target element '\(elementID)' moved materially by (\(Int(dx)), \(Int(dy))) points."))
+        if movedMaterially(originalElement.frame, freshElement.frame) {
+            let change = dx > maxDisplacement || dy > maxDisplacement
+                ? "moved materially by (\(Int(dx)), \(Int(dy))) points" : "was resized materially"
+            return .failure(.targetInvalidated(reason: "Target element '\(elementID)' \(change)."))
         }
 
         return .success(freshElement)
@@ -106,8 +162,8 @@ public enum ComputerActionVerifier {
         postObservation: DesktopObservation
     ) -> ActionVerificationResult {
         // 1. Verify app and window stability
-        if preObservation.scope.bundleIdentifier != postObservation.scope.bundleIdentifier {
-            return .targetInvalidated(reason: "Focused app changed from \(preObservation.scope.bundleIdentifier) to \(postObservation.scope.bundleIdentifier).")
+        if let change = appChange(from: preObservation, to: postObservation) {
+            return .targetInvalidated(reason: "Focused app \(change).")
         }
 
         switch action.kind {

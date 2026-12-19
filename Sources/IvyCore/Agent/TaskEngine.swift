@@ -215,12 +215,24 @@ public final class TaskEngine: ObservableObject {
         guard scope.isPermittedApp else {
             return .rejected(reason: "Control of '\(scope.bundleIdentifier)' is prohibited for security.")
         }
-        // Whatever the caller (chat, Command Bar, a tool or a link) passed, the scope starts unapproved.
-        var scope = scope
-        scope.isAuthorized = false
         if let coordinator {
             self.coordinator = coordinator
         }
+        // The card names one bundle id: an app name from the front window is pinned now, and the blocklist runs on
+        // what it resolved to. Whatever the caller passed, the scope starts unapproved. (With no coordinator,
+        // approval fails visibly anyway.)
+        var scope = scope
+        if let pinner = self.coordinator {
+            switch await pinner.pin(scope) {
+            case .success(let pinned): scope = pinned
+            case .failure(let error): return .rejected(reason: error.reason)
+            }
+            // Another task may have started while the app was looked up.
+            guard !isDesktopControlActive, run?.isActive != true else {
+                return .rejected(reason: "A task is already running in Ivy. Stop or finish the current task before starting a new one.")
+            }
+        }
+        scope.isAuthorized = false
         let id = UUID()
         let initialStep = TaskStep(
             id: Self.desktopCheckpointID,

@@ -36,7 +36,8 @@ struct ComputerControlCoordinatorTests {
             let tools = ComputerControlTools.all(
                 session: session,
                 driver: mockDriver,
-                observationProvider: observationProvider
+                observationProvider: observationProvider,
+                apps: MockRunningApplications()
             )
             let registry = ToolRegistry(tools: tools)
             let gate = MockSafetyGate(autoApprove: autoApproveConfirmation)
@@ -51,7 +52,7 @@ struct ComputerControlCoordinatorTests {
                 decisionProvider: decisionProvider,
                 dispatcher: dispatcher,
                 observationProvider: observationProvider,
-                feedbackController: feedbackManager
+                feedbackController: feedbackManager, apps: MockRunningApplications()
             )
 
             self.scope = ComputerControlScope(

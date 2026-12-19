@@ -123,6 +123,26 @@ struct ComputerControlPanelTests {
         #expect(!session.state.isActive)
     }
 
+    @Test("The panel tells its takeover monitor about Ivy's own input, so a click Ivy sends is not a takeover")
+    func syntheticInputReachesMonitor() {
+        let session = makeSession()
+        let takeover = MockPhysicalTakeoverMonitor()
+        let controller = ComputerControlPanelController(session: session, takeoverMonitor: takeover)
+        session.noteSyntheticInput()
+        session.noteSyntheticInput()
+        #expect(takeover.syntheticEventsCount == 2)
+        withExtendedLifetime(controller) {}
+    }
+
+    @Test("Ivy's tagged events never count as a takeover; untagged ones do outside a 0.1 s grace")
+    func takeoverIgnoresTaggedEvents() {
+        let tag = SystemComputerInputDriver.syntheticEventTag
+        #expect(!SystemPhysicalTakeoverMonitor.isTakeover(eventUserData: tag, secondsSinceSyntheticInput: 60))
+        #expect(SystemPhysicalTakeoverMonitor.isTakeover(eventUserData: 0, secondsSinceSyntheticInput: 1))
+        #expect(SystemPhysicalTakeoverMonitor.isTakeover(eventUserData: nil, secondsSinceSyntheticInput: 0.2))
+        #expect(!SystemPhysicalTakeoverMonitor.isTakeover(eventUserData: 0, secondsSinceSyntheticInput: 0.05))
+    }
+
     @Test("SwiftUI panel view renders active and paused states")
     func panelViewRendering() {
         var pauseCalled = false

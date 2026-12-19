@@ -275,7 +275,8 @@ public final class GeminiComputerDecisionProvider: ComputerDecisionProviding, Se
         lines.append("Goal: \(SecretRedactor.redact(goal))")
         lines.append("Target Application: \(scope.bundleIdentifier)")
         if let title = scope.windowTitle {
-            lines.append("Target Window: \(title)")
+            // A window title is text the app (or a web page) chose: untrusted, like any element label.
+            lines.append("Target Window: \(UntrustedPageSecurity.untrusted(UntrustedPageSecurity.singleLine(title)))")
         }
 
         if let visual = observation.visualMetadata {

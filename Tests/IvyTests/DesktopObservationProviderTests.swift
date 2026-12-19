@@ -9,7 +9,7 @@ struct DesktopObservationProviderTests {
     @Test("Observation requires active session and authorized scope")
     func observePrerequisites() async throws {
         let traverser = MockAccessibilityTreeTraverser()
-        let provider = DesktopObservationProvider(traverser: traverser)
+        let provider = DesktopObservationProvider(traverser: traverser, apps: MockRunningApplications())
         let session = ComputerControlSession()
         let scope = ComputerControlScope(bundleIdentifier: "com.apple.TextEdit", processIdentifier: 1234, isAuthorized: false)
 
@@ -27,7 +27,7 @@ struct DesktopObservationProviderTests {
     @Test("Observation prohibits sensitive apps")
     func observeProhibitsSensitiveApps() async throws {
         let traverser = MockAccessibilityTreeTraverser()
-        let provider = DesktopObservationProvider(traverser: traverser)
+        let provider = DesktopObservationProvider(traverser: traverser, apps: MockRunningApplications())
         let session = ComputerControlSession()
         let sensitive = ComputerControlScope(bundleIdentifier: "com.apple.Keychain-Access", processIdentifier: 555, isAuthorized: true)
 
@@ -50,7 +50,7 @@ struct DesktopObservationProviderTests {
             )
         }
         let traverser = MockAccessibilityTreeTraverser(mockElements: mockElements)
-        let provider = DesktopObservationProvider(traverser: traverser, maxNodes: 5)
+        let provider = DesktopObservationProvider(traverser: traverser, apps: MockRunningApplications(), maxNodes: 5)
         let session = ComputerControlSession()
         let scope = ComputerControlScope(bundleIdentifier: "com.apple.calculator", processIdentifier: 999, isAuthorized: true)
 
@@ -72,7 +72,7 @@ struct DesktopObservationProviderTests {
     func observeTimesOut() async throws {
         let traverser = MockAccessibilityTreeTraverser()
         traverser.delay = 0.5
-        let provider = DesktopObservationProvider(traverser: traverser, timeout: 0.05)
+        let provider = DesktopObservationProvider(traverser: traverser, apps: MockRunningApplications(), timeout: 0.05)
         let session = ComputerControlSession()
         let scope = ComputerControlScope(bundleIdentifier: "com.apple.TextEdit", processIdentifier: 101, isAuthorized: true)
 
@@ -87,7 +87,7 @@ struct DesktopObservationProviderTests {
     func accessibilityPermissionDenied() async throws {
         let traverser = MockAccessibilityTreeTraverser()
         traverser.shouldThrow = .accessibilityPermissionDenied
-        let provider = DesktopObservationProvider(traverser: traverser)
+        let provider = DesktopObservationProvider(traverser: traverser, apps: MockRunningApplications())
         let session = ComputerControlSession()
         let scope = ComputerControlScope(bundleIdentifier: "com.apple.TextEdit", processIdentifier: 202, isAuthorized: true)
 

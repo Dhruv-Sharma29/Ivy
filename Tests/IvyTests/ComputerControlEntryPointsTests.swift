@@ -51,14 +51,14 @@ struct ComputerControlEntryPointsTests {
             let obs = MockDesktopObservationProvider(defaultElements: elements)
             let dec = MockComputerDecisionProvider()
             let gate = InteractiveSafetyGate(confirmationProvider: ClosureConfirmationProvider { _ in true })
-            let reg = ToolRegistry(tools: ComputerControlTools.all(session: session, driver: driver, observationProvider: obs))
+            let reg = ToolRegistry(tools: ComputerControlTools.all(session: session, driver: driver, observationProvider: obs, apps: MockRunningApplications()))
             let disp = ToolDispatcher(registry: reg, safetyGate: gate)
             let coord = ComputerControlCoordinator(
                 session: session,
                 decisionProvider: dec,
                 dispatcher: disp,
                 observationProvider: obs,
-                driver: driver
+                driver: driver, apps: MockRunningApplications()
             )
             let planner = MockPlanner()
             let engine = TaskEngine(

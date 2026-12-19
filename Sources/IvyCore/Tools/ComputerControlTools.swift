@@ -9,17 +9,138 @@ public enum ComputerControlTools {
     public static func all(
         session: ComputerControlSession,
         driver: ComputerInputDriving = SystemComputerInputDriver(),
-        observationProvider: (any DesktopObservationProviding)? = nil
+        observationProvider: any DesktopObservationProviding,
+        apps: any RunningApplicationsProviding
     ) -> [IvyTool] {
-        [
-            UIClickTool(session: session, driver: driver, observationProvider: observationProvider),
-            UITypeTool(session: session, driver: driver, observationProvider: observationProvider),
-            UIKeyTool(session: session, driver: driver),
-            UIScrollTool(session: session, driver: driver),
-            UIMoveTool(session: session, driver: driver),
-            UIDragTool(session: session, driver: driver),
+        let preflight = InputPreflight(session: session, observationProvider: observationProvider, apps: apps)
+        return [
+            UIClickTool(driver: driver, preflight: preflight),
+            UITypeTool(driver: driver, preflight: preflight),
+            UIKeyTool(driver: driver, preflight: preflight),
+            UIScrollTool(driver: driver, preflight: preflight),
+            UIMoveTool(driver: driver, preflight: preflight),
+            UIDragTool(driver: driver, preflight: preflight),
             UIObserveTool(session: session, observationProvider: observationProvider)
         ]
+    }
+}
+
+/// Why an input primitive sent nothing (or stopped part-way) after its approval.
+struct InputRefusal: LocalizedError {
+    let errorDescription: String?
+}
+
+/// What one approved action may act on: a fresh observation and the scoped app's process.
+struct ClearedTarget: Sendable {
+    let fresh: DesktopObservation
+    let pid: Int32
+    let appName: String
+}
+
+/// What every input primitive does after its approval card and before any input. The user may take a minute over
+/// the card, so the observation it was based on is stale by then: bring the scoped app forward (approving in Ivy
+/// took focus), observe again, refuse if the app, window, target or focused control changed, and confirm the app is
+/// still in front. The action is validated with the fresh observation's token; a refreshed observation never
+/// authorizes a different action than the one approved.
+public struct InputPreflight: Sendable {
+    /// The argument the coordinator tags each dispatched action with, keying it to its approval basis.
+    public static let approvalIDKey = "approval_id"
+
+    let session: ComputerControlSession
+    let observationProvider: any DesktopObservationProviding
+    let apps: any RunningApplicationsProviding
+
+    public init(session: ComputerControlSession, observationProvider: any DesktopObservationProviding,
+                apps: any RunningApplicationsProviding) {
+        self.session = session
+        self.observationProvider = observationProvider
+        self.apps = apps
+    }
+
+    /// Clears an approved call for input. `keyboard` actions without an element also need the same focused control.
+    func run(_ arguments: [String: AnyCodable], elementID: String?, keyboard: Bool) async throws -> ClearedTarget {
+        guard let scope = session.currentScope else { throw refusal(nil, "Computer control session is not active.") }
+        // Taken whether or not this attempt goes ahead: one approval, one action.
+        guard let basis = session.takeApprovalBasis(for: arguments[Self.approvalIDKey]?.stringValue) else {
+            throw refusal(.staleTarget, "This action wasn't checked against the screen before approval. Nothing was sent.")
+        }
+        let name = await apps.displayName(scope.bundleIdentifier)
+        guard let app = await apps.runningApplication(scope.bundleIdentifier) else {
+            throw refusal(.focusLost, "\(name) isn't open. Open \(name) first, then choose Retry. Nothing was sent.")
+        }
+        guard app.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
+            throw refusal(.scopeReviewRequired, "Ivy can't control its own windows. Nothing was sent.")
+        }
+        if await apps.frontmostProcessIdentifier() != app.processIdentifier {
+            _ = await apps.activate(app.processIdentifier)
+        }
+        let fresh: DesktopObservation
+        do {
+            fresh = try await observationProvider.observe(session: session, scope: scope)
+        } catch {
+            throw refusal(.staleTarget, "Couldn't re-check \(name) after approval: \(error.localizedDescription) Nothing was sent.")
+        }
+        if let why = ComputerActionVerifier.verifyWindowUnchanged(original: basis, fresh: fresh) {
+            throw refusal(.staleTarget, "\(why) Nothing was sent.")
+        }
+        if let elementID,
+           case .failure(let why) = ComputerActionVerifier.verifyTargetFreshness(elementID: elementID, original: basis, fresh: fresh) {
+            throw refusal(.staleTarget, "The approved target changed: \(why.localizedDescription) Nothing was sent.")
+        }
+        if keyboard, elementID == nil, let why = ComputerActionVerifier.verifyFocusUnchanged(original: basis, fresh: fresh) {
+            throw refusal(.staleTarget, "\(why) Nothing was sent.")
+        }
+        let target = ClearedTarget(fresh: fresh, pid: app.processIdentifier, appName: name)
+        try await ensureFront(target)
+        return target
+    }
+
+    /// Pointer input lands only inside the scoped window, on the scoped app's own UI rather than a window over it.
+    func confine(_ points: [CGPoint], to target: ClearedTarget) async throws {
+        guard let window = ComputerActionVerifier.windowFrame(of: target.fresh) else {
+            throw refusal(.staleTarget, "\(target.appName)'s window couldn't be located, so no pointer input was sent.")
+        }
+        for point in points {
+            let at = "(\(Int(point.x)), \(Int(point.y)))"
+            guard window.insetBy(dx: -1, dy: -1).contains(point) else {
+                throw refusal(nil, "\(at) is outside \(target.appName)'s window. Nothing was sent.")
+            }
+            guard await apps.processIdentifier(at: point) == target.pid else {
+                throw refusal(.staleTarget, "Something else is on top of \(target.appName) at \(at). Nothing was sent.")
+            }
+        }
+    }
+
+    /// Events can only go to the app in front; checked right before input, and between parts of a long one.
+    func ensureFront(_ target: ClearedTarget) async throws {
+        guard await apps.frontmostProcessIdentifier() == target.pid else {
+            throw refusal(.focusLost, "\(target.appName) isn't in front, so input could land in another app.")
+        }
+    }
+
+    /// Posts input with the takeover monitor told it is Ivy's own, before and after.
+    func synthetic(_ input: () async throws -> Void) async throws {
+        session.noteSyntheticInput()
+        defer { session.noteSyntheticInput() }
+        try await input()
+    }
+
+    /// "element 'el_5' (AXButton labelled '4' by the app)": the card shows the control the tool later checks for.
+    /// Role and title are the app's own text, so they are flattened to one line and shortened.
+    func describeElement(_ id: String, arguments: [String: AnyCodable]) -> String {
+        guard let element = session.approvalBasis(for: arguments[Self.approvalIDKey]?.stringValue)?
+            .elements.first(where: { $0.id == id }) else { return "element '\(id)'" }
+        func clip(_ text: String) -> String {
+            let line = UntrustedPageSecurity.singleLine(text)
+            return line.count > 60 ? "\(line.prefix(60))…" : line
+        }
+        let label = element.title.map { " labelled '\(clip($0))' by the app" } ?? ""
+        return "element '\(id)' (\(clip(element.role))\(label))"
+    }
+
+    private func refusal(_ reason: ComputerControlPauseReason?, _ message: String) -> InputRefusal {
+        if let reason { session.pause(reason: reason) }
+        return InputRefusal(errorDescription: message)
     }
 }
 
@@ -50,18 +171,13 @@ public final class UIClickTool: IvyTool, Sendable {
         )
     }
 
-    private let session: ComputerControlSession
     private let driver: ComputerInputDriving
-    private let observationProvider: (any DesktopObservationProviding)?
+    private let preflight: InputPreflight
+    private var session: ComputerControlSession { preflight.session }
 
-    public init(
-        session: ComputerControlSession,
-        driver: ComputerInputDriving = SystemComputerInputDriver(),
-        observationProvider: (any DesktopObservationProviding)? = nil
-    ) {
-        self.session = session
+    public init(driver: ComputerInputDriving = SystemComputerInputDriver(), preflight: InputPreflight) {
         self.driver = driver
-        self.observationProvider = observationProvider
+        self.preflight = preflight
     }
 
     public func requiredPermissions(for arguments: [String: AnyCodable]) -> [PermissionType] {
@@ -82,7 +198,7 @@ public final class UIClickTool: IvyTool, Sendable {
         let button = arguments["button"]?.stringValue?.lowercased() ?? "left"
         let count = arguments["click_count"]?.intValue ?? 1
         if let id = arguments["element_id"]?.stringValue {
-            return ("element '\(id)'", button, count)
+            return (preflight.describeElement(id, arguments: arguments), button, count)
         }
         if let x = arguments["x"]?.doubleValue, let y = arguments["y"]?.doubleValue {
             return ("at (\(Int(x)), \(Int(y)))", button, count)
@@ -125,27 +241,24 @@ public final class UIClickTool: IvyTool, Sendable {
         }
 
         let resolvedPoint: CGPoint
+        let cleared: ClearedTarget
         do {
-            let obs: DesktopObservation?
-            if case .elementID = target, let provider = observationProvider, let scope = session.state.currentScope {
-                obs = try? await provider.observe(session: session, scope: scope)
-            } else {
-                obs = nil
-            }
-            resolvedPoint = try ComputerActionValidator.resolveTarget(target, session: session, observation: obs)
+            let elementID: String? = if case .elementID(let id) = target { id } else { nil }
+            cleared = try await preflight.run(arguments, elementID: elementID, keyboard: false)
+            resolvedPoint = try ComputerActionValidator.resolveTarget(target, session: session, observation: cleared.fresh)
+            try await preflight.confine([resolvedPoint], to: cleared)
         } catch {
             return .failure(error.localizedDescription)
         }
 
-        let token = session.currentToken
-        let action = ComputerControlAction(kind: .click, target: target, button: button, clickCount: clickCount, token: token)
+        let action = ComputerControlAction(kind: .click, target: target, button: button, clickCount: clickCount, token: cleared.fresh.token)
         let recordResult = session.recordAction(action)
         if case .failure(let err) = recordResult {
             return .failure("Cannot execute click: \(err.localizedDescription)")
         }
 
         do {
-            try await driver.click(at: resolvedPoint, button: button, clickCount: clickCount)
+            try await preflight.synthetic { try await driver.click(at: resolvedPoint, button: button, clickCount: clickCount) }
             return .success("Clicked at (\(Int(resolvedPoint.x)), \(Int(resolvedPoint.y))) with \(button.rawValue) button.")
         } catch {
             return .failure("Click failed: \(error.localizedDescription)")
@@ -177,18 +290,13 @@ public final class UITypeTool: IvyTool, Sendable {
         )
     }
 
-    private let session: ComputerControlSession
     private let driver: ComputerInputDriving
-    private let observationProvider: (any DesktopObservationProviding)?
+    private let preflight: InputPreflight
+    private var session: ComputerControlSession { preflight.session }
 
-    public init(
-        session: ComputerControlSession,
-        driver: ComputerInputDriving = SystemComputerInputDriver(),
-        observationProvider: (any DesktopObservationProviding)? = nil
-    ) {
-        self.session = session
+    public init(driver: ComputerInputDriving = SystemComputerInputDriver(), preflight: InputPreflight) {
         self.driver = driver
-        self.observationProvider = observationProvider
+        self.preflight = preflight
     }
 
     public func requiredPermissions(for arguments: [String: AnyCodable]) -> [PermissionType] {
@@ -201,9 +309,10 @@ public final class UITypeTool: IvyTool, Sendable {
         let app = session.state.currentScope?.bundleIdentifier ?? "active application"
         let isReplace = arguments["replace"]?.boolValue == true
         let replaceNotice = isReplace ? " (Replacing existing text)" : ""
+        let field = arguments["element_id"]?.stringValue.map { " \(preflight.describeElement($0, arguments: arguments)) in" } ?? ""
         return ToolConfirmation(
             title: isReplace ? "Replace Text" : "Type Text",
-            prompt: "Ivy is about to type \(text.count) characters into \(app)\(replaceNotice). Do it or chicken out?",
+            prompt: "Ivy is about to type \(text.count) characters into\(field) \(app)\(replaceNotice). Do it or chicken out?",
             detail: "Action: \(isReplace ? "Replace Text" : "Type Text")\nLength: \(text.count) characters\nPreview: \"\(preview)\"\nReplace Existing: \(isReplace)\nApplication: \(app)"
         )
     }
@@ -225,39 +334,63 @@ public final class UITypeTool: IvyTool, Sendable {
         guard let text = arguments["text"]?.stringValue else {
             return .failure("Missing required 'text' argument.")
         }
-
-        // If target element is specified, focus it before typing
-        if let elementID = arguments["element_id"]?.stringValue {
-            let obs: DesktopObservation?
-            if let provider = observationProvider, let scope = session.state.currentScope {
-                obs = try? await provider.observe(session: session, scope: scope)
-            } else {
-                obs = nil
-            }
-            if let targetPoint = try? ComputerActionValidator.resolveTarget(.elementID(elementID), session: session, observation: obs) {
-                try? await driver.click(at: targetPoint, button: .left, clickCount: 1)
-            }
+        do {
+            try validate(arguments: arguments)
+        } catch {
+            return .failure("Cannot execute typing: \(error.localizedDescription)")
         }
 
-        // If replace is requested, explicitly select existing text before typing
-        if arguments["replace"]?.boolValue == true {
-            try await driver.pressKey(key: "a", modifiers: ["cmd"])
+        let elementID = arguments["element_id"]?.stringValue
+        let replace = arguments["replace"]?.boolValue == true
+
+        // Everything is checked before the first event: the focus click and Cmd-A are input too.
+        let cleared: ClearedTarget
+        let focusPoint: CGPoint?
+        do {
+            cleared = try await preflight.run(arguments, elementID: elementID, keyboard: true)
+            focusPoint = try elementID.map { try ComputerActionValidator.resolveTarget(.elementID($0), session: session, observation: cleared.fresh) }
+            if let focusPoint { try await preflight.confine([focusPoint], to: cleared) }
+        } catch {
+            return .failure(error.localizedDescription)
         }
 
-        let token = session.currentToken
-        let action = ComputerControlAction(kind: .type, text: text, token: token)
+        let action = ComputerControlAction(kind: .type, text: text, token: cleared.fresh.token)
         let recordResult = session.recordAction(action)
         if case .failure(let err) = recordResult {
             return .failure("Cannot execute typing: \(err.localizedDescription)")
         }
 
+        // Keystrokes go to the app's process; between steps, stop if it stopped being the front app.
+        var typed = 0
         do {
-            try await driver.type(text: text)
-            let actionDesc = arguments["replace"]?.boolValue == true ? "Replaced existing text with" : "Typed"
+            try await preflight.synthetic {
+                if let focusPoint {
+                    try await driver.click(at: focusPoint, button: .left, clickCount: 1)
+                }
+                try await preflight.ensureFront(cleared)
+                if replace {
+                    try await driver.pressKey(key: "a", modifiers: ["cmd"], to: cleared.pid)
+                }
+                for chunk in Self.chunks(text) {
+                    try await preflight.ensureFront(cleared)
+                    try await driver.type(text: chunk, to: cleared.pid)
+                    typed += chunk.count
+                }
+            }
+            let actionDesc = replace ? "Replaced existing text with" : "Typed"
             return .success("\(actionDesc) \(text.count) characters into the active application.")
+        } catch let stopped as InputRefusal {
+            let message = stopped.localizedDescription
+            return .failure(typed == 0 ? "\(message) Nothing was typed." : "Typed \(typed) of \(text.count) characters, then stopped: \(message)")
         } catch {
             return .failure("Typing failed: \(error.localizedDescription)")
         }
+    }
+
+    /// Text in 20-character pieces (whole characters), so focus is re-checked between them.
+    static func chunks(_ text: String) -> [String] {
+        let characters = Array(text)
+        return stride(from: 0, to: characters.count, by: 20).map { String(characters[$0..<min($0 + 20, characters.count)]) }
     }
 }
 
@@ -284,12 +417,13 @@ public final class UIKeyTool: IvyTool, Sendable {
         )
     }
 
-    private let session: ComputerControlSession
     private let driver: ComputerInputDriving
+    private let preflight: InputPreflight
+    private var session: ComputerControlSession { preflight.session }
 
-    public init(session: ComputerControlSession, driver: ComputerInputDriving = SystemComputerInputDriver()) {
-        self.session = session
+    public init(driver: ComputerInputDriving = SystemComputerInputDriver(), preflight: InputPreflight) {
         self.driver = driver
+        self.preflight = preflight
     }
 
     public func requiredPermissions(for arguments: [String: AnyCodable]) -> [PermissionType] {
@@ -335,15 +469,20 @@ public final class UIKeyTool: IvyTool, Sendable {
         }
         let modifiers = parseModifiers(arguments)
 
-        let token = session.currentToken
-        let action = ComputerControlAction(kind: .key, text: key, token: token)
+        let cleared: ClearedTarget
+        do {
+            cleared = try await preflight.run(arguments, elementID: nil, keyboard: true)
+        } catch {
+            return .failure(error.localizedDescription)
+        }
+        let action = ComputerControlAction(kind: .key, text: key, token: cleared.fresh.token)
         let recordResult = session.recordAction(action)
         if case .failure(let err) = recordResult {
             return .failure("Cannot execute key press: \(err.localizedDescription)")
         }
 
         do {
-            try await driver.pressKey(key: key, modifiers: modifiers)
+            try await preflight.synthetic { try await driver.pressKey(key: key, modifiers: modifiers, to: cleared.pid) }
             let combo = modifiers.isEmpty ? key : "\(modifiers.joined(separator: " + ")) + \(key)"
             return .success("Pressed key combination '\(combo)'.")
         } catch {
@@ -377,12 +516,13 @@ public final class UIScrollTool: IvyTool, Sendable {
         )
     }
 
-    private let session: ComputerControlSession
     private let driver: ComputerInputDriving
+    private let preflight: InputPreflight
+    private var session: ComputerControlSession { preflight.session }
 
-    public init(session: ComputerControlSession, driver: ComputerInputDriving = SystemComputerInputDriver()) {
-        self.session = session
+    public init(driver: ComputerInputDriving = SystemComputerInputDriver(), preflight: InputPreflight) {
         self.driver = driver
+        self.preflight = preflight
     }
 
     public func requiredPermissions(for arguments: [String: AnyCodable]) -> [PermissionType] {
@@ -430,15 +570,25 @@ public final class UIScrollTool: IvyTool, Sendable {
             point = nil
         }
 
-        let token = session.currentToken
-        let action = ComputerControlAction(kind: .scroll, deltaX: deltaX, deltaY: deltaY, token: token)
+        // Scroll events go wherever the pointer is, so it is always put inside the window: at the given point, or the middle.
+        let cleared: ClearedTarget
+        let at: CGPoint
+        do {
+            cleared = try await preflight.run(arguments, elementID: nil, keyboard: false)
+            let window = ComputerActionVerifier.windowFrame(of: cleared.fresh)
+            at = point ?? window.map { CGPoint(x: $0.midX, y: $0.midY) } ?? .zero
+            try await preflight.confine([at], to: cleared)
+        } catch {
+            return .failure(error.localizedDescription)
+        }
+        let action = ComputerControlAction(kind: .scroll, deltaX: deltaX, deltaY: deltaY, token: cleared.fresh.token)
         let recordResult = session.recordAction(action)
         if case .failure(let err) = recordResult {
             return .failure("Cannot execute scroll: \(err.localizedDescription)")
         }
 
         do {
-            try await driver.scroll(at: point, deltaX: deltaX, deltaY: deltaY)
+            try await preflight.synthetic { try await driver.scroll(at: at, deltaX: deltaX, deltaY: deltaY) }
             return .success("Scrolled by delta (x: \(Int(deltaX)), y: \(Int(deltaY))).")
         } catch {
             return .failure("Scroll failed: \(error.localizedDescription)")
@@ -469,12 +619,13 @@ public final class UIMoveTool: IvyTool, Sendable {
         )
     }
 
-    private let session: ComputerControlSession
     private let driver: ComputerInputDriving
+    private let preflight: InputPreflight
+    private var session: ComputerControlSession { preflight.session }
 
-    public init(session: ComputerControlSession, driver: ComputerInputDriving = SystemComputerInputDriver()) {
-        self.session = session
+    public init(driver: ComputerInputDriving = SystemComputerInputDriver(), preflight: InputPreflight) {
         self.driver = driver
+        self.preflight = preflight
     }
 
     public func requiredPermissions(for arguments: [String: AnyCodable]) -> [PermissionType] {
@@ -509,15 +660,21 @@ public final class UIMoveTool: IvyTool, Sendable {
         }
 
         let point = CGPoint(x: x, y: y)
-        let token = session.currentToken
-        let action = ComputerControlAction(kind: .move, target: .point(x: x, y: y, displayID: nil), token: token)
+        let cleared: ClearedTarget
+        do {
+            cleared = try await preflight.run(arguments, elementID: nil, keyboard: false)
+            try await preflight.confine([point], to: cleared)
+        } catch {
+            return .failure(error.localizedDescription)
+        }
+        let action = ComputerControlAction(kind: .move, target: .point(x: x, y: y, displayID: nil), token: cleared.fresh.token)
         let recordResult = session.recordAction(action)
         if case .failure(let err) = recordResult {
             return .failure("Cannot execute move: \(err.localizedDescription)")
         }
 
         do {
-            try await driver.move(to: point)
+            try await preflight.synthetic { try await driver.move(to: point) }
             return .success("Moved cursor to (\(Int(x)), \(Int(y))).")
         } catch {
             return .failure("Move cursor failed: \(error.localizedDescription)")
@@ -551,12 +708,13 @@ public final class UIDragTool: IvyTool, Sendable {
         )
     }
 
-    private let session: ComputerControlSession
     private let driver: ComputerInputDriving
+    private let preflight: InputPreflight
+    private var session: ComputerControlSession { preflight.session }
 
-    public init(session: ComputerControlSession, driver: ComputerInputDriving = SystemComputerInputDriver()) {
-        self.session = session
+    public init(driver: ComputerInputDriving = SystemComputerInputDriver(), preflight: InputPreflight) {
         self.driver = driver
+        self.preflight = preflight
     }
 
     public func requiredPermissions(for arguments: [String: AnyCodable]) -> [PermissionType] {
@@ -603,15 +761,21 @@ public final class UIDragTool: IvyTool, Sendable {
         let start = CGPoint(x: sx, y: sy)
         let end = CGPoint(x: ex, y: ey)
 
-        let token = session.currentToken
-        let action = ComputerControlAction(kind: .drag, target: .point(x: ex, y: ey, displayID: nil), button: button, token: token)
+        let cleared: ClearedTarget
+        do {
+            cleared = try await preflight.run(arguments, elementID: nil, keyboard: false)
+            try await preflight.confine([start, end], to: cleared)
+        } catch {
+            return .failure(error.localizedDescription)
+        }
+        let action = ComputerControlAction(kind: .drag, target: .point(x: ex, y: ey, displayID: nil), button: button, token: cleared.fresh.token)
         let recordResult = session.recordAction(action)
         if case .failure(let err) = recordResult {
             return .failure("Cannot execute drag: \(err.localizedDescription)")
         }
 
         do {
-            try await driver.drag(from: start, to: end, button: button)
+            try await preflight.synthetic { try await driver.drag(from: start, to: end, button: button) }
             return .success("Dragged from (\(Int(sx)), \(Int(sy))) to (\(Int(ex)), \(Int(ey))).")
         } catch {
             return .failure("Drag failed: \(error.localizedDescription)")
@@ -642,9 +806,9 @@ public final class UIObserveTool: IvyTool, Sendable {
     }
 
     private let session: ComputerControlSession
-    private let observationProvider: (any DesktopObservationProviding)?
+    private let observationProvider: any DesktopObservationProviding
 
-    public init(session: ComputerControlSession, observationProvider: (any DesktopObservationProviding)? = nil) {
+    public init(session: ComputerControlSession, observationProvider: any DesktopObservationProviding) {
         self.session = session
         self.observationProvider = observationProvider
     }
@@ -657,12 +821,8 @@ public final class UIObserveTool: IvyTool, Sendable {
         guard let scope = session.state.currentScope else {
             return .failure("No active computer control session scope.")
         }
-        guard let provider = observationProvider else {
-            return .failure("Observation provider not configured.")
-        }
-
         do {
-            let observation = try await provider.observe(session: session, scope: scope)
+            let observation = try await observationProvider.observe(session: session, scope: scope)
             let count = observation.elements.count
             let tokenString = observation.token.id.uuidString
             let summary = "Observed \(count) UI elements in '\(scope.bundleIdentifier)'. Observation Token: \(tokenString)"
