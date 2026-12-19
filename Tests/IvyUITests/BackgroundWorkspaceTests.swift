@@ -198,7 +198,7 @@ struct BackgroundWorkspaceTests {
         #expect(!panel.isVisible && e.brain.pendingConfirmation?.id == request.id)
         controller.workInBackground()
         #expect(panel.isVisible && e.brain.pendingConfirmation?.id == request.id)
-        host.rootView.onConfirm(card, false)
+        host.rootView.onConfirm(card, .deny)
         #expect(await pending.value == false)
         try await waitFor { host.rootView.presentation.approval == nil && panel.isVisible }
         await e.shutdown()

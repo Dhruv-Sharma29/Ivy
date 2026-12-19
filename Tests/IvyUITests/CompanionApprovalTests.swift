@@ -116,10 +116,10 @@ struct CompanionApprovalTests {
         let secondWait = Task { await environment.brain.handleConfirmation(second) }
         try await waitFor { host.rootView.presentation.approval?.id == second.id && panel.isVisible }
         #expect(await firstWait.value == false)
-        host.rootView.onConfirm(stale, true)
+        host.rootView.onConfirm(stale, .allowOnce)
         #expect(environment.brain.pendingConfirmation?.id == second.id)
         let current = try #require(host.rootView.presentation.approval)
-        host.rootView.onConfirm(current, false)
+        host.rootView.onConfirm(current, .deny)
         #expect(await secondWait.value == false)
         try await waitFor { !panel.isVisible && host.rootView.presentation.approval == nil }
         // An idle companion returns to its original frame after review.

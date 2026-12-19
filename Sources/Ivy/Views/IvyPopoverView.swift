@@ -90,16 +90,19 @@ public struct IvyPopoverView: View {
             }
 
             if let request = liveVoiceCoordinator.pendingConfirmation {
-                ConfirmationCardView(request: request) { approved in
-                    liveVoiceCoordinator.respondToPendingConfirmation(id: request.id, approved: approved)
+                ConfirmationCardView(request: request) { decision in
+                    liveVoiceCoordinator.respondToPendingConfirmation(id: request.id, approved: decision.approves)
                 }
+                // A new request gets a fresh card, so it can't inherit an open dialog or a spent answer.
+                .id(request.id)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
                 Divider()
             } else if let request = brain.pendingConfirmation {
-                ConfirmationCardView(request: request) { approved in
-                    brain.respondToPendingConfirmation(id: request.id, approved: approved)
+                ConfirmationCardView(request: request) { decision in
+                    brain.respondToPendingConfirmation(id: request.id, decision: decision)
                 }
+                .id(request.id)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
                 Divider()

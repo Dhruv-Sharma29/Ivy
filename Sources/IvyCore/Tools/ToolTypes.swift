@@ -53,6 +53,8 @@ public enum ToolSafetyClassification: String, Sendable, Codable, Equatable {
 /// The outcome of a SafetyGate evaluation before tool dispatch.
 public enum SafetyDecision: Sendable, Equatable {
     case approve
+    /// Approved with no card because the owner granted this category (D1). The value is the category's display name.
+    case approvedByGrant(String)
     case reject(reason: String)
 }
 
@@ -340,11 +342,7 @@ public enum ToolValidation {
         }
 
         // Check prohibited system roots directly
-        for sysRoot in prohibitedSystemRoots {
-            if trimmed == sysRoot || trimmed.hasPrefix(sysRoot + "/") {
-                throw ToolError.invalidArgument("Access to system path '\(sysRoot)' is prohibited.")
-            }
-        }
+        try refuseSystemRoots(in: trimmed)
 
         // Expand tilde or resolve relative path
         let baseRoot = (allowedRoot ?? FileManager.default.homeDirectoryForCurrentUser).standardized
@@ -361,18 +359,13 @@ public enum ToolValidation {
         let standardizedURL = URL(fileURLWithPath: cleanedPath).standardized
         let standardizedPath = standardizedURL.path
 
-        // Check prohibited system roots on standardized path
-        for sysRoot in prohibitedSystemRoots {
-            if standardizedPath == sysRoot || standardizedPath.hasPrefix(sysRoot + "/") {
-                throw ToolError.invalidArgument("Access to system path '\(sysRoot)' is prohibited.")
-            }
-        }
-
-        // Check against sensitive credential path segments
-        for prohibited in prohibitedPathSegments {
-            if standardizedPath.contains("/" + prohibited + "/") ||
-               standardizedPath.hasSuffix("/" + prohibited) ||
-               standardizedPath.contains("/" + prohibited) {
+        // Check system roots and sensitive segments on the path as written and on where it really leads (a
+        // symlink inside the permitted scope can point at ~/.ssh).
+        for path in [standardizedPath, resolvedPath(standardizedPath)] {
+            try refuseSystemRoots(in: path)
+            // APFS is case-insensitive by default: ~/.SSH is ~/.ssh.
+            let lower = path.lowercased()
+            for prohibited in prohibitedPathSegments where lower.contains("/" + prohibited.lowercased()) {
                 throw ToolError.invalidArgument("Access to sensitive path containing '\(prohibited)' is prohibited.")
             }
         }
@@ -411,6 +404,41 @@ public enum ToolValidation {
         }
 
         return standardizedPath
+    }
+
+    /// Case-insensitive, like the default APFS volume.
+    static func refuseSystemRoots(in path: String) throws {
+        let lower = path.lowercased()
+        for sysRoot in prohibitedSystemRoots {
+            let root = sysRoot.lowercased()
+            if lower == root || lower.hasPrefix(root + "/") {
+                throw ToolError.invalidArgument("Access to system path '\(sysRoot)' is prohibited.")
+            }
+        }
+    }
+
+    /// Where `path` leads once every symlink is followed, including a dangling link or a parent of a file that
+    /// doesn't exist yet (a write creates it at the link's target).
+    static func resolvedPath(_ path: String) -> String {
+        let fm = FileManager.default
+        var current = URL(fileURLWithPath: path).standardized
+        for _ in 0..<32 { // ponytail: bounded link-following; a longer chain is left as written, and still scope-checked
+            var existing = current
+            var tail: [String] = []
+            // `attributesOfItem` doesn't follow a final symlink, so a dangling link still counts as present.
+            while (try? fm.attributesOfItem(atPath: existing.path)) == nil, existing.path != "/" {
+                tail.insert(existing.lastPathComponent, at: 0)
+                existing = existing.deletingLastPathComponent()
+            }
+            if !fm.fileExists(atPath: existing.path), let destination = try? fm.destinationOfSymbolicLink(atPath: existing.path) {
+                let base = destination.hasPrefix("/") ? URL(fileURLWithPath: destination)
+                    : existing.deletingLastPathComponent().appendingPathComponent(destination)
+                current = tail.reduce(base.standardized) { $0.appendingPathComponent($1) }
+                continue
+            }
+            return tail.reduce(existing.resolvingSymlinksInPath()) { $0.appendingPathComponent($1) }.path
+        }
+        return current.path
     }
 
     /// Validates all arguments for a file_op call.

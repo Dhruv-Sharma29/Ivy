@@ -12,6 +12,8 @@ public struct ToolExecution: Identifiable, Equatable, Sendable {
     public var output: String?
     /// Display-only link to the request that caused this call, including late voice transcripts.
     public var requestMessageID: UUID? = nil
+    /// Set when this call ran with no card under the owner's standing grant: the category's display name.
+    public var allowedByGrant: String? = nil
 
     public static func displayJSON(_ values: [String: AnyCodable], toolName: String? = nil) -> String {
         func maskKeyAndValue(key: String, value: AnyCodable) -> AnyCodable {
@@ -94,6 +96,12 @@ public final class ToolActivity: ObservableObject {
         let toolName = records[index].name
         records[index].status = response.response["success"]?.boolValue == true ? .succeeded : .failed
         records[index].output = ToolExecution.displayJSON(response.response, toolName: toolName)
+    }
+
+    public func markAllowedByGrant(_ id: UUID, category: String) {
+        if let destination { destination.markAllowedByGrant(id, category: category); return }
+        guard let index = records.firstIndex(where: { $0.id == id }) else { return }
+        records[index].allowedByGrant = category
     }
 
     public func reset() {

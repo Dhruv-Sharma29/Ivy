@@ -29,17 +29,17 @@ Approval comes only from a button in Ivy's UI. Model output never counts as cons
 
 1. Unknown tool names are refused (`ToolDispatcher.swift:29-39`).
 2. Arguments are validated (`:41-54`).
-3. SafetyGate (`:56-76`). In production this is `InteractiveSafetyGate` (`IvyBrain.swift:79-83`, `GeminiLiveVoiceCoordinator.swift:287-289`). Risky calls wait for a card (`SafetyGate.swift:157-171`). With no UI attached, the answer is no (`SafetyGate.swift:72-75`). The default gate rejects every risky call (`ToolTypes.swift:73-88`).
-4. macOS permissions are checked only after approval (`ToolDispatcher.swift:78-95`).
+3. SafetyGate (`:56-78`). In production this is `InteractiveSafetyGate` (`IvyBrain.swift:80-84`, `GeminiLiveVoiceCoordinator.swift:287-289`). Risky calls wait for a card unless the owner granted that call's category earlier (`SafetyGate.swift:198-226`; see T11). With no UI attached, the answer is no (`SafetyGate.swift:104-112`). The default gate rejects every risky call (`ToolTypes.swift:75-90`).
+4. macOS permissions are checked only after approval (`ToolDispatcher.swift:80-97`).
 5. The tool executes.
 
-Classification defaults to risky (`SafetyGate.swift:93-141`). Every desktop primitive except `ui_observe` is risky (`ComputerControlTools.swift:179`, `:301`, `:430`, `:527`, `:632`, `:718`; observe is at `:819`).
+Classification defaults to risky (`SafetyGate.swift:130-178`). Every desktop primitive except `ui_observe` is risky (`ComputerControlTools.swift:179`, `:301`, `:430`, `:527`, `:632`, `:718`; observe is at `:819`).
 
 Desktop sessions add five more checks:
 
 - **Pinned scope.** A proposed app name or bundle ID is resolved to exactly one bundle ID before the card is shown. Unknown, ambiguous and background apps are refused (`ComputerControlCoordinator.swift:59-79`, `RunningApplications.swift:62-77`). The blocklist runs on the resolved ID. It is a list of known bundle IDs: credential and settings surfaces; Terminal and common third-party terminals; Script Editor, Shortcuts and Automator; common password managers; other agent apps that run code; and Ivy itself (`ComputerControlModels.swift:50-71`). The card shows the bundle ID (`ComputerControlModels.swift:16`).
-- **Single authorization point.** The scope starts unapproved (`TaskEngine.swift:240`). It is authorized only in `approvePlan`, and only for a run that was pinned (`TaskEngine.swift:263-293`). The only caller is the plan card's button (`TaskCardView.swift:84`).
-- **A card for each action**, through chat's SafetyGate (`ComputerControlCoordinator.swift:389-390`, `IvyAppEnvironment.swift:114-119`, `:147-161`).
+- **Single authorization point.** The scope starts unapproved (`TaskEngine.swift:241`). It is authorized only in `approvePlan`, and only for a run that was pinned (`TaskEngine.swift:264-294`). The only caller is the plan card's button (`TaskCardView.swift:84`).
+- **A card for each action**, through chat's SafetyGate (`ComputerControlCoordinator.swift:389-390`, `IvyAppEnvironment.swift:117-122`, `:151-165`).
 - **One validated action per decision** (`ComputerDecisionProvider.swift:80-191`, `:327`).
 - **Preflight after approval** (`ComputerControlTools.swift:40-170`). Each card is keyed to a one-time approval ID that Ivy generates, never the model (`ComputerControlCoordinator.swift:380-391`, `ComputerControlSession.swift:79-94`). After approval, the tool does the following before any input:
   1. Takes that approval's observation.
@@ -53,20 +53,20 @@ Desktop sessions add five more checks:
 
 ### T1. The model proposes a destructive action
 
-- **Mitigation.** Risky tools need a card. Shell, AppleScript and file delete cards show the full payload. File write cards show the first 300 characters and the total length (`SafetyGate.swift:173-252`, `:207-209`). A declined step is never retried on its own (`TaskEngine.swift:483-487`, `ComputerControlCoordinator.swift:417-423`). Typed text is capped at 2,000 characters and has its control characters checked (`ComputerActionValidator.swift:58-73`). Click and type cards now name the control as the app labels it (`ComputerControlTools.swift:151-162`, `:226`, `:337`). Tests: "5. Risky tools cannot execute without approval"; "The approval card names the control, flattened and shortened, as the app labels it".
+- **Mitigation.** Risky tools need a card. Shell, AppleScript and file delete cards show the full payload. File write cards show the first 300 characters and the total length (`SafetyGate.swift:228-307`, `:262-264`). A declined step is never retried on its own (`TaskEngine.swift:484-488`, `ComputerControlCoordinator.swift:417-423`). Typed text is capped at 2,000 characters and has its control characters checked (`ComputerActionValidator.swift:58-73`). Click and type cards now name the control as the app labels it (`ComputerControlTools.swift:151-162`, `:226`, `:337`). Tests: "5. Risky tools cannot execute without approval"; "The approval card names the control, flattened and shortened, as the app labels it".
 - **Residual.** Safe-classified tools run with no card. The type card still previews only 40 of up to 2,000 characters (`ComputerControlTools.swift:333`). Typed text may contain newlines, tabs and carriage returns (`ComputerActionValidator.swift:19`), so a type action can submit a form or send a message, and the preview doesn't show where a newline falls. The key card shows the combination, not its effect in that app.
 
 ### T2. The model or injected text tries to approve its own action
 
 | Channel | Control | Evidence |
 |---|---|---|
-| Chat text | Approval is a button matched to the request ID | `IvyBrain.swift:106-114`; "11. Normal-language messages cannot approve pending actions", "12. Gemini-generated text cannot approve pending actions" |
-| Chat tool call | Primitives are never declared to chat, and are refused if called | `ToolRegistry.swift:41-48`, `IvyBrain.swift:188-193`; "Chat cannot run a desktop primitive even when the model asks for one" |
+| Chat text | Approval is a button matched to the request ID | `IvyBrain.swift:107-120`; "11. Normal-language messages cannot approve pending actions", "12. Gemini-generated text cannot approve pending actions" |
+| Chat tool call | Primitives are never declared to chat, and are refused if called | `ToolRegistry.swift:41-48`, `IvyBrain.swift:194-199`; "Chat cannot run a desktop primitive even when the model asks for one" |
 | Voice | While a card is open, mic audio is not streamed; only the on-device wake phrase is listened for. Voice commands can stop or cancel, never approve | `GeminiLiveVoiceCoordinator.swift:651-655`, `:698-700`, `:1235-1267`; "16. Microphone speech ('yes', 'do it', 'sure') during tool confirmation CANNOT approve tool", "Voice can stop a proposed desktop task but has no way to approve it" |
-| Plan | Primitives and Ivy-config tools are forbidden in plans | `TaskPlan.swift:284-285`, `:299`, `TaskEngine.swift:147`; "A prepared plan cannot contain a desktop primitive" |
+| Plan | Primitives and Ivy-config tools are forbidden in plans | `TaskPlan.swift:284-285`, `:299`, `TaskEngine.swift:148`; "A prepared plan cannot contain a desktop primitive" |
 | Link | Only `ivy://conversation/<uuid>` and `ivy://new` parse, and links only navigate | `AppRouter.swift:43-67`; "Links cannot reach tasks: only conversation links parse" |
 | Model-supplied approval ID | Ivy overwrites the `approval_id` argument, and each approval is taken once | `ComputerControlCoordinator.swift:381-383`; "A call with no approval, another call's approval, or an approval already used sends nothing" |
-| Stale card | Cards are matched by ID; a new card denies the old one | `IvyBrain.swift:544-553`; "10. Stale approval cannot authorize a new tool call" |
+| Stale card | Cards are matched by ID; a new card denies the old one | `IvyBrain.swift:550-563`; "10. Stale approval cannot authorize a new tool call" |
 
 - **Residual.** `ComputerControlScope.isAuthorized` is a plain Boolean (`ComputerControlModels.swift:31`). It is a convention, not a capability. In-process code that calls `ComputerControlCoordinator.begin` with `true` would start a session. Today only `approvePlan` does.
 
@@ -84,7 +84,7 @@ Desktop sessions add five more checks:
 ### T4. The model targets another app or a credential surface
 
 - **Mitigation.**
-  - The blocklist runs at proposal, at pin, at session start, on every action and on every observation. Observation also refuses Ivy's own process (`TaskEngine.swift:217`, `ComputerControlSession.swift:148-154`, `:192-194`, `DesktopObservationProvider.swift:181-193`).
+  - The blocklist runs at proposal, at pin, at session start, on every action and on every observation. Observation also refuses Ivy's own process (`TaskEngine.swift:218`, `ComputerControlSession.swift:148-154`, `:192-194`, `DesktopObservationProvider.swift:181-193`).
   - Input is sent only after checks that the scoped app is in front and owns the target point. Ivy activates it with `yieldActivation` (`RunningApplications.swift:154-166`) and confirms it is frontmost (`ComputerControlTools.swift:122-129`).
   - Pointer points must be inside the window, and the frontmost on-screen window at each point must belong to the app (`ComputerControlTools.swift:103-119`, `RunningApplications.swift:33-37`, `:140-152`).
   - Keystrokes are posted to the app's process (`ComputerInputDriver.swift:129-130`), and typing re-checks the front app every 20 characters (`ComputerControlTools.swift:388-404`).
@@ -119,7 +119,7 @@ Desktop sessions add five more checks:
   - A global monitor watches left and right mouse-down, left-drag and key-down in other apps (`PhysicalTakeoverMonitor.swift:45-72`).
   - These count as a takeover only while Ivy is posting an approved action's input, plus 0.25 s (`ComputerControlSession.swift:123-140`, `ComputerControlPanel.swift:261`). Clicks and keys while a card waits, or while Ivy observes and decides, are the user's own and pause nothing.
   - Ivy's own events are excluded. They carry a random per-launch tag (`ComputerInputDriver.swift:112-125`, `PhysicalTakeoverMonitor.swift:20-27`), and the tools bracket each input with a notice to the monitor (`ComputerControlTools.swift:141-149`, `ComputerControlPanel.swift:224`).
-  - A takeover, or the panel's Pause, pauses the whole task. A waiting card is denied and Retry continues (`TaskEngine.swift:289-293`, `ComputerControlCoordinator.swift:408-415`). A pause clears the token (`ComputerControlSession.swift:227-236`), and typing checks for one between 20-character pieces (`ComputerControlTools.swift:122-125`). Resume is the user's choice.
+  - A takeover, or the panel's Pause, pauses the whole task. A waiting card is denied and Retry continues (`TaskEngine.swift:290-294`, `ComputerControlCoordinator.swift:408-415`). A pause clears the token (`ComputerControlSession.swift:227-236`), and typing checks for one between 20-character pieces (`ComputerControlTools.swift:122-125`). Resume is the user's choice.
   - Stop: the panel's Stop button, Escape pressed twice within 0.6 s in any app, or Control-Option-Command-Period. The shortcut is held only while the panel is up, and Ivy's own Escape presses don't count (`ComputerControlPanel.swift:270-311`). Stop releases held input (`ComputerControlCoordinator.swift:90-100`).
   - Tests: "Ivy's tagged events never count as a takeover; untagged ones do outside a 0.1 s grace"; "Events Ivy posts carry this launch's random tag"; "A physical takeover pauses the task instead of cancelling it; Retry continues"; "Clicks and keys while no approved input is being posted never pause; during it they pause the task"; "A pause while Ivy is typing stops the rest of the text and says how much went in"; "⌃⌥⌘. is held only while the panel is up, and pressing it stops the task"; "Two of the user's Escape presses close together stop the task; one, slow ones, or Ivy's own don't".
 - **Residual.**
@@ -130,12 +130,12 @@ Desktop sessions add five more checks:
 
 ### T7. Permission revocation mid-task
 
-- **Mitigation.** Accessibility is checked after approval, by the dispatcher and again by the driver, and a denial pauses visibly (`ToolDispatcher.swift:78-95`, `ComputerControlCoordinator.swift:120-124`, `:209-211`, `:402-406`). Tests: "Accessibility revoked between steps pauses at the next observation"; "Accessibility revoked before an approved click sends no input".
+- **Mitigation.** Accessibility is checked after approval, by the dispatcher and again by the driver, and a denial pauses visibly (`ToolDispatcher.swift:80-97`, `ComputerControlCoordinator.swift:120-124`, `:209-211`, `:402-406`). Tests: "Accessibility revoked between steps pauses at the next observation"; "Accessibility revoked before an approved click sends no input".
 - **Residual.** No test covers revocation during an action that sends many events, such as a long type or a drag.
 
 ### T8. Secrets leaking into prompts, logs or history
 
-- **Mitigation.** `SecretRedactor` runs on AX text (`DesktopObservationProvider.swift:350`, `:357`), on the desktop goal and history (`ComputerDecisionProvider.swift:275`, `:303`), on planner input (`TaskPlanner.swift:36-37`), on tool activity (`ToolActivity.swift:21-67`) and on stored messages (`ConversationStore.swift:168`). Saved history drops tool turns. Desktop log lines (`[DESKTOP]`) carry only a reason code and the bundle ID, never screen or typed text (`ComputerControlTools.swift:165-167`, `ComputerControlSession.swift:235`). Attached screenshots have secret-looking text masked (`VisionPipeline.swift:63-71`). Test: "only user/model text is kept: tool turns, tool results and signatures are dropped; secrets redacted".
+- **Mitigation.** `SecretRedactor` runs on AX text (`DesktopObservationProvider.swift:350`, `:357`), on the desktop goal and history (`ComputerDecisionProvider.swift:275`, `:303`), on planner input (`TaskPlanner.swift:36-37`), on tool activity (`ToolActivity.swift:23-69`) and on stored messages (`ConversationStore.swift:168`). Saved history drops tool turns. Desktop log lines (`[DESKTOP]`) carry only a reason code and the bundle ID, never screen or typed text (`ComputerControlTools.swift:165-167`, `ComputerControlSession.swift:235`). Attached screenshots have secret-looking text masked (`VisionPipeline.swift:63-71`). Test: "only user/model text is kept: tool turns, tool results and signatures are dropped; secrets redacted".
 - **Residual.** The redactor has five patterns (`ConversationStore.swift:359-365`). It misses GitHub, AWS, Slack and PEM keys. Chat tool results reach the model unredacted. The Keychain item uses `kSecAttrAccessibleWhenUnlocked`, not the `ThisDeviceOnly` variant (`KeychainStore.swift:90`).
 
 ### T9. No App Sandbox
@@ -145,6 +145,25 @@ Desktop sessions add five more checks:
 ### T10. The model provider sees window contents
 
 The scope card says so (`ComputerControlModels.swift:20`; test "The scope review names the app, its limits, how to stop and where window content goes"). Observation is limited to one window, 100 nodes and depth 8 (`DesktopObservationProvider.swift:155-167`). The prompt carries at most 80 elements (`ComputerDecisionProvider.swift:294`). Everything else visible in that window goes to the provider after regex redaction only. Retention is the provider's policy.
+
+### T11. Standing grants (graduated trust)
+
+The owner can answer a card with "Allow for this session" or "Always allow". Later calls in the same category then run without a card.
+
+- **Mitigation.**
+  - A category is the tool plus its `action` (`reminders:create`). A grant never covers another action or tool.
+  - Only an allowlist can be granted (`TrustPolicy.swift:24-36`): calendar events, creating and completing reminders, creating notes, mail drafts (never sent), moving and tiling windows, turning Wi-Fi on, and git stage/unstage. Everything else is locked, including tools added later. That covers every shell, AppleScript and project command; deletes; sends and publishing; all desktop control; file writes; saved preferences; follow-ups; screenshots; the clipboard; and reads of notes, contacts and mail.
+  - Git stage and unstage run with repository hooks and fsmonitor turned off, so a granted call can't run repository code (`DeveloperTools.swift:218`).
+  - Only the gate creates a grant, from the owner's answer on that call's card. The gate computes the category itself; neither the card nor the model supplies it (`SafetyGate.swift:198-226`). Creating a grant is internal to IvyCore (`TrustStore.swift:110`). Settings can list and revoke, never create.
+  - Yes/no paths (voice, the model's loop, plans) map to "allow once" and can't grant. Voice's gate has no store, so voice always asks.
+  - Session grants end when Ivy quits or after 8 hours. Revoking applies to the next request (`TrustStore.swift:88`). Grants are saved in Ivy's Application Support folder, which `file_op` refuses. Path checks are case-insensitive and follow symlinks (`ToolTypes.swift:367-375`, `:410`).
+  - An unreadable store gives no grants. A use that can't be written to the audit log shows the card. The audit log holds category, grant ID, level and time, never call arguments. Calls run under a grant are marked in the activity feed.
+  - Tests: "locked categories are never grantable, even when the answer is Always allow"; "yes/no providers (the model's tool loop, voice, tests) can never create a grant"; "a gate without a store (voice) never offers or uses grants"; "revoking applies to the very next request; so does revoke all"; "an unreadable store gives no grants (fails closed), is set aside, and says so"; "with real git, a post-index-change hook fires for a plain git add but not for the tool's stage or unstage"; "approving a plan creates no grant; each step still asks".
+- **Residual.**
+  - A grant covers the whole category, not the arguments of the call that created it. "Always allow creating reminders" allows any reminder text.
+  - Grantable writes can carry text the model already has in the conversation, for example in a mail draft's body or a calendar title. They can't read new private data without a card.
+  - A call already approved under a grant still runs if the owner revokes in the instant before it executes.
+  - Card buttons are not exercised by UI tests (the offscreen accessibility tree is empty). The grant logic is tested in IvyCore.
 
 ## Status of the 17 findings from the first pass
 
@@ -164,7 +183,7 @@ The scope card says so (`ComputerControlModels.swift:20`; test "The scope review
 | 12 | Untrusted tag cut by truncation; window title untagged | **Fixed** (`a18ae42`). "A long flagged value keeps its closing tag; …" |
 | 13 | `SecretRedactor` has narrow patterns | **Open** |
 | 14 | Keychain item not `ThisDeviceOnly` | **Open** |
-| 15 | `isAuthorized` is a Boolean; `transitionScope` is dead; `control_app` is unregistered | **Partly fixed**. Approval now also requires a pinned run (`TaskEngine.swift:274-277`). `transitionScope` is still unused (`ComputerControlSession.swift:256`). `ControlAppTool` is still not registered, so voice and chat cannot start desktop control. It starts only from the main window's `/desktop` command or the command bar (`MainWindowView.swift:425-426`, `CommandBarSession.swift:57-58`) |
+| 15 | `isAuthorized` is a Boolean; `transitionScope` is dead; `control_app` is unregistered | **Partly fixed**. Approval now also requires a pinned run (`TaskEngine.swift:275-278`). `transitionScope` is still unused (`ComputerControlSession.swift:256`). `ControlAppTool` is still not registered, so voice and chat cannot start desktop control. It starts only from the main window's `/desktop` command or the command bar (`MainWindowView.swift:429-430`, `CommandBarSession.swift:57-58`) |
 | 16 | Cards show opaque IDs and truncated text | **Partly fixed**. Click and type cards name the control. The type preview is still 40 characters |
 | 17 | Invalid decision labelled `.userRequested`; `Date()` not injected | **Open** (`ComputerControlCoordinator.swift:243`, `:184`) |
 

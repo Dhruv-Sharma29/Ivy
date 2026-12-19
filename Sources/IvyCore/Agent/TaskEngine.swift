@@ -88,8 +88,9 @@ public enum TaskStartResult: Equatable, Sendable {
 }
 
 /// Plans, shows, and runs multi-step tasks. Every step is an ordinary tool call through the given dispatcher,
-/// so SafetyGate is unchanged and authoritative: approving a plan approves the order; each risky step still
-/// gets its own card with its exact arguments. Plan text, step titles and model output can never approve.
+/// so SafetyGate is unchanged and authoritative: approving a plan approves the order, never a step. Each risky
+/// step gets its own card with its exact arguments, unless the owner has already granted that step's category
+/// from an earlier card (D1 graduated trust). Plan text, step titles and model output can never approve or grant.
 @MainActor
 public final class TaskEngine: ObservableObject {
     public static let maxRetries = 1

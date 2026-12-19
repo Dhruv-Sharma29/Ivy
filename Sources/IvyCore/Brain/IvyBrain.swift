@@ -46,7 +46,7 @@ public final class IvyBrain: ObservableObject {
     public let toolDispatcher: ToolDispatcher
     private let modelProvider: any ModelProvider
     private let systemPrompt: String
-    private var confirmationContinuation: CheckedContinuation<Bool, Never>? = nil
+    private var confirmationContinuation: CheckedContinuation<ConfirmationDecision, Never>? = nil
     private let confirmationBridge: ConfirmationBridge?
 
     public init(
@@ -60,7 +60,8 @@ public final class IvyBrain: ObservableObject {
         now: @escaping @Sendable () -> Date = { Date() },
         contextBudget: ContextBudget = ContextBudget(),
         systemPrompt: String = IvyPersona.systemPrompt,
-        initialMessages: [ChatMessage] = []
+        initialMessages: [ChatMessage] = [],
+        trust: TrustStore? = nil
     ) {
         self.systemPrompt = systemPrompt
         self.messages = initialMessages
@@ -77,7 +78,7 @@ public final class IvyBrain: ObservableObject {
             self.confirmationBridge = nil
         } else {
             let bridge = ConfirmationBridge()
-            let safetyGate = InteractiveSafetyGate(confirmationProvider: bridge)
+            let safetyGate = InteractiveSafetyGate(confirmationProvider: bridge, trust: trust)
             self.toolDispatcher = ToolDispatcher(registry: toolRegistry ?? .defaultRegistry(), safetyGate: safetyGate)
             self.confirmationBridge = bridge
             bridge.handler = self
@@ -104,13 +105,18 @@ public final class IvyBrain: ObservableObject {
     /// Responds to the currently pending confirmation request with the user's decision.
     /// If an optional request `id` is specified, it guarantees that only the matching pending confirmation is answered.
     public func respondToPendingConfirmation(id: UUID? = nil, approved: Bool) {
+        respondToPendingConfirmation(id: id, decision: approved ? .allowOnce : .deny)
+    }
+
+    /// The card's full answer. A grant answer only becomes trust if the gate finds the category grantable.
+    public func respondToPendingConfirmation(id: UUID? = nil, decision: ConfirmationDecision) {
         guard let continuation = confirmationContinuation, let pending = pendingConfirmation else { return }
         if let id, pending.id != id {
             return
         }
         confirmationContinuation = nil
         pendingConfirmation = nil
-        continuation.resume(returning: approved)
+        continuation.resume(returning: decision)
     }
 
     /// `attachments` (screenshots, images, PDFs) go with this message only; later turns see placeholders.
@@ -534,7 +540,7 @@ public final class IvyBrain: ObservableObject {
         guard let continuation = confirmationContinuation else { return }
         confirmationContinuation = nil
         pendingConfirmation = nil
-        continuation.resume(returning: false)
+        continuation.resume(returning: .deny)
     }
 }
 
@@ -542,9 +548,13 @@ public final class IvyBrain: ObservableObject {
 
 extension IvyBrain: ConfirmationHandler {
     public func handleConfirmation(_ request: ConfirmationRequest) async -> Bool {
+        await handleDecision(request).approves
+    }
+
+    public func handleDecision(_ request: ConfirmationRequest) async -> ConfirmationDecision {
         if let existing = self.confirmationContinuation {
             self.confirmationContinuation = nil
-            existing.resume(returning: false)
+            existing.resume(returning: .deny)
         }
         self.pendingConfirmation = request
         return await withCheckedContinuation { continuation in

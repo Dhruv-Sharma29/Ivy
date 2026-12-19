@@ -130,6 +130,7 @@ struct SettingsWindowView: View {
             SettingsCard(title: "System access", symbol: "lock.shield", subtitle: "You control access through macOS System Settings.") {
                 PermissionsSection(types: PermissionType.allCases)
             }
+            TrustSettingsSection(trust: environment.trust)
         case .about:
             SettingsCard(title: "Made for your Mac", symbol: "leaf") {
             HStack(spacing: 16) {

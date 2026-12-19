@@ -4,7 +4,7 @@ import IvyCore
 /// Detailed review belongs in the workspace; the companion keeps its compact decision card.
 struct ConfirmationSheetView: View {
     let request: ConfirmationRequest
-    let onConfirm: (Bool) -> Void
+    let onConfirm: (ConfirmationDecision) -> Void
     @State private var hasResponded = false
 
     private var hasDetails: Bool { !request.detail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -70,14 +70,17 @@ struct ConfirmationSheetView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Nothing runs until you approve.")
                     .font(.caption).foregroundStyle(.secondary)
+                if let category = request.trustCategory {
+                    TrustGrantButtons(category: category, respond: respond).disabled(hasResponded)
+                }
                 HStack(spacing: 10) {
                     Spacer(minLength: 0)
-                    Button("Cancel", role: .cancel) { respond(false) }
+                    Button("Cancel", role: .cancel) { respond(.deny) }
                         .buttonStyle(.bordered)
                         .keyboardShortcut(.escape, modifiers: [])
                         .accessibilityIdentifier("ivy.approval.cancel")
                         .accessibilityHint("Refuses this action. Nothing will run.")
-                    Button("Do it") { respond(true) }
+                    Button("Do it") { respond(.allowOnce) }
                         .buttonStyle(.borderedProminent)
                         // Plain Return must never approve while the user is reviewing a request.
                         .keyboardShortcut(.return, modifiers: [.command])
@@ -96,9 +99,9 @@ struct ConfirmationSheetView: View {
         .accessibilityIdentifier("ivy.approval")
     }
 
-    private func respond(_ approved: Bool) {
+    private func respond(_ decision: ConfirmationDecision) {
         guard !hasResponded else { return }
         hasResponded = true
-        onConfirm(approved)
+        onConfirm(decision)
     }
 }

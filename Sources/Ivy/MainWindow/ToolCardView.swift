@@ -13,6 +13,10 @@ struct ToolCardView: View {
     var body: some View {
         DisclosureGroup(isExpanded: $expanded) {
             VStack(alignment: .leading, spacing: 12) {
+                if let category = execution.allowedByGrant {
+                    Label("Allowed by your standing grant (\(category)). Revoke it in Settings › Permissions.", systemImage: "checkmark.shield")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 Text("Arguments").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 Text(execution.arguments).font(IvyTheme.codeFont).textSelection(.enabled)
                 if let output = execution.output {
@@ -28,6 +32,11 @@ struct ToolCardView: View {
             HStack(spacing: 10) {
                 Image(systemName: "wrench.and.screwdriver").foregroundStyle(.secondary)
                 Text(execution.name).font(.callout.weight(.medium))
+                if execution.allowedByGrant != nil {
+                    Image(systemName: "checkmark.shield").foregroundStyle(.secondary)
+                        .help("Allowed by your standing grant")
+                        .accessibilityLabel("Allowed by your standing grant")
+                }
                 Spacer()
                 if execution.status == .running { ProgressView().controlSize(.mini) }
                 Label(execution.status.rawValue.capitalized, systemImage: symbol)

@@ -213,9 +213,14 @@ public final class GitWriteTool: IvyTool, Sendable {
             detail: detail)
     }
 
+    /// Stage and unstage can run under a standing grant (no card), so they never run repository code: `git add` and
+    /// `git restore --staged` would otherwise fire the `post-index-change` hook and a configured fsmonitor.
+    static let noRepositoryCode = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"]
+
     public func execute(arguments: [String: AnyCodable]) async throws -> ToolResult {
-        let argv = try argv(arguments)
+        var argv = try argv(arguments)
         let workspace = try scope.require()
+        if argv.first == "add" || argv.first == "restore" { argv = Self.noRepositoryCode + argv }
         do {
             let output = try await runner.run(GitTools.gitPath, argv, in: workspace.rootURL, timeout: GitTools.writeTimeout)
             return GitTools.result(output, empty: "Done.")

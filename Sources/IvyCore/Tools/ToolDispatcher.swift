@@ -20,12 +20,12 @@ public final class ToolDispatcher: Sendable {
     /// Dispatches a single FunctionCall and produces a FunctionResponse.
     public func dispatch(_ call: FunctionCall, requestMessageID: UUID? = nil) async -> FunctionResponse {
         let id = await activity.begin(call, requestMessageID: requestMessageID)
-        let response = await execute(call)
+        let response = await execute(call, activityID: id)
         await activity.complete(id, response: response)
         return response
     }
 
-    private func execute(_ call: FunctionCall) async -> FunctionResponse {
+    private func execute(_ call: FunctionCall, activityID: UUID) async -> FunctionResponse {
         guard let tool = registry.tool(named: call.name) else {
             return FunctionResponse(
                 name: call.name,
@@ -73,6 +73,8 @@ public final class ToolDispatcher: Sendable {
             )
         case .approve:
             break
+        case .approvedByGrant(let category):
+            await activity.markAllowedByGrant(activityID, category: category)
         }
 
         // 3. macOS permissions: only now, so the user is never prompted for access to something they

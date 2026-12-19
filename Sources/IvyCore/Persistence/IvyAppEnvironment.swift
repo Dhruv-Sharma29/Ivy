@@ -18,6 +18,8 @@ public final class IvyAppEnvironment {
     public let credentials: CredentialProvider
     public let conversationStore: ConversationStore
     public let brain: IvyBrain
+    /// Graduated trust (D1): the owner's standing answers to chat approval cards. Settings lists and revokes them.
+    public let trust: TrustStore
     public let library: ConversationLibrary
     /// Main-window state and the Dock decision (Phase 17a).
     public let router: AppRouter
@@ -93,6 +95,7 @@ public final class IvyAppEnvironment {
         runningApplications: any RunningApplicationsProviding = SystemRunningApplications(),
         commandBarHotkey: GlobalHotkeyManaging? = nil,
         loginItem: LoginItemManaging? = nil,
+        trust: TrustStore = TrustStore(),
         now: @escaping () -> Date = { Date() },
         makeLiveCoordinator: (CredentialProvider, IvySettings) -> GeminiLiveVoiceCoordinator
     ) {
@@ -118,7 +121,8 @@ public final class IvyAppEnvironment {
             .registering(contentsOf: ComputerControlTools.all(session: desktopSession, driver: computerInputDriver,
                                                               observationProvider: observation, apps: runningApplications))
         let brain = IvyBrain(client: geminiClient, modelProvider: provider, toolRegistry: registry,
-                             credentials: credentials, conversationStore: conversationStore)
+                             credentials: credentials, conversationStore: conversationStore, trust: trust)
+        self.trust = trust
         let personalization = PersonalizationModel(store: personalizationStore, now: now)
         personalizationRelay.model = personalization
         self.personalization = personalization
@@ -367,7 +371,8 @@ public final class IvyAppEnvironment {
             screenGeometry: geometry,
             annotationPresenter: annotations,
             commandBarHotkey: SystemGlobalHotkeyManager(),
-            loginItem: SystemLoginItem()
+            loginItem: SystemLoginItem(),
+            trust: TrustStore(directory: TrustStore.defaultDirectory)
         ) { credentials, settings in
             GeminiLiveVoiceCoordinator(
                 credentials: credentials,

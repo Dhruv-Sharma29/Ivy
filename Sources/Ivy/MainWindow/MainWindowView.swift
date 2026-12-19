@@ -192,8 +192,8 @@ struct ChatPaneView: View {
             case .instructions:
                 instructionsSheet
             case .approval(let request, _):
-                ConfirmationSheetView(request: request) { approved in
-                    respond(to: sheet, approved: approved)
+                ConfirmationSheetView(request: request) { decision in
+                    respond(to: sheet, decision: decision)
                 }
             }
         }
@@ -255,14 +255,18 @@ struct ChatPaneView: View {
     }
 
     func respond(to sheet: ChatSheet, approved: Bool) {
+        respond(to: sheet, decision: approved ? .allowOnce : .deny)
+    }
+
+    func respond(to sheet: ChatSheet, decision: ConfirmationDecision) {
         switch sheet {
         case .instructions:
             editingInstructions = false
         case .approval(let request, let live):
             if live {
-                liveVoiceCoordinator.respondToPendingConfirmation(id: request.id, approved: approved)
+                liveVoiceCoordinator.respondToPendingConfirmation(id: request.id, approved: decision.approves)
             } else {
-                brain.respondToPendingConfirmation(id: request.id, approved: approved)
+                brain.respondToPendingConfirmation(id: request.id, decision: decision)
             }
         }
     }

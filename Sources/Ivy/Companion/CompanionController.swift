@@ -111,8 +111,8 @@ final class CompanionController: NSObject {
                 self.panel?.orderOut(nil)
             }, onDrop: { [weak self] in self?.rememberPosition() },
               onContentLayout: { [weak self] in self?.contentDidLayout($0) },
-              onConfirm: { approval, approved in
-                  approval.respond(approved: approved, brain: e.brain, liveCoordinator: e.liveCoordinator)
+              onConfirm: { approval, decision in
+                  approval.respond(decision, brain: e.brain, liveCoordinator: e.liveCoordinator)
               }))
     }
 

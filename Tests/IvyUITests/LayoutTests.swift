@@ -461,7 +461,7 @@ struct LayoutTests {
             let presentation = CompanionPresentation()
             presentation.mood = .needsApproval
             presentation.approval = CompanionApproval(request: request, isLive: false)
-            var responses: [Bool] = []
+            var responses: [ConfirmationDecision] = []
             var visibleBounds: CGRect = .zero
             let view = CompanionView(presentation: presentation, meter: AudioLevelMeter(),
                 onOpen: {}, onEndVoice: {}, onStopTask: {}, onHide: {}, motionDisabled: true,

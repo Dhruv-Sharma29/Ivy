@@ -3,11 +3,11 @@ import IvyCore
 
 public struct ConfirmationCardView: View {
     public let request: ConfirmationRequest
-    public let onConfirm: (Bool) -> Void
+    public let onConfirm: (ConfirmationDecision) -> Void
     private let compact: Bool
     @State private var hasResponded: Bool = false
 
-    public init(request: ConfirmationRequest, compact: Bool = false, onConfirm: @escaping (Bool) -> Void) {
+    public init(request: ConfirmationRequest, compact: Bool = false, onConfirm: @escaping (ConfirmationDecision) -> Void) {
         self.request = request
         self.compact = compact
         self.onConfirm = onConfirm
@@ -25,6 +25,12 @@ public struct ConfirmationCardView: View {
             HStack(spacing: 8) {
                 if !compact { Spacer(minLength: 0) }
                 decisionButtons
+                if compact, let category = request.trustCategory {
+                    compactGrantMenu(category)
+                }
+            }
+            if !compact, let category = request.trustCategory {
+                TrustGrantButtons(category: category, respond: respond).disabled(hasResponded)
             }
         }
         .padding(compact ? 10 : 12)
@@ -34,9 +40,7 @@ public struct ConfirmationCardView: View {
     private var decisionButtons: some View {
         Group {
             Button(role: .cancel) {
-                guard !hasResponded else { return }
-                hasResponded = true
-                onConfirm(false)
+                respond(.deny)
             } label: {
                 Text("Cancel")
                     .frame(minWidth: compact ? 48 : 64, maxWidth: compact ? .infinity : nil,
@@ -49,9 +53,7 @@ public struct ConfirmationCardView: View {
             .accessibilityIdentifier("ivy.approval.cancel")
 
             Button {
-                guard !hasResponded else { return }
-                hasResponded = true
-                onConfirm(true)
+                respond(.allowOnce)
             } label: {
                 Text("Do it")
                     .bold()
@@ -67,6 +69,59 @@ public struct ConfirmationCardView: View {
             .accessibilityHint("Approves and runs this action. Shortcut: Command Return.")
             .accessibilityIdentifier("ivy.approval.confirm")
         }
+    }
+
+    /// The companion card has no room for another button, so the session answer sits behind a menu that names the
+    /// category. "Always allow" is offered only on the full card and sheet, behind its second confirmation.
+    private func compactGrantMenu(_ category: TrustCategory) -> some View {
+        Menu {
+            Button(TrustGrantButtons.sessionTitle(category)) { respond(.allowForSession) }
+        } label: {
+            Image(systemName: "ellipsis")
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .disabled(hasResponded)
+        .accessibilityLabel("More approval options")
+        .accessibilityIdentifier("ivy.approval.more")
+    }
+
+    private func respond(_ decision: ConfirmationDecision) {
+        guard !hasResponded else { return }
+        hasResponded = true
+        onConfirm(decision)
+    }
+}
+
+/// "Allow for this session" and "Always allow" for a grantable category. "Always" asks once more, naming the
+/// category, because it outlives this card and this launch.
+struct TrustGrantButtons: View {
+    let category: TrustCategory
+    let respond: (ConfirmationDecision) -> Void
+    @State private var confirmingAlways = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Spacer(minLength: 0)
+            Button(Self.sessionTitle(category)) { respond(.allowForSession) }
+                .help("Ivy may \(category.displayName) without asking until it quits, for at most 8 hours.")
+                .accessibilityIdentifier("ivy.approval.allowSession")
+            Button("Always allow…") { confirmingAlways = true }
+                .help("Ivy may \(category.displayName) without asking until you revoke it in Settings › Permissions.")
+                .accessibilityIdentifier("ivy.approval.allowAlways")
+        }
+        .controlSize(.small)
+        .confirmationDialog("Always allow Ivy to \(category.displayName) without asking?", isPresented: $confirmingAlways) {
+            Button("Always allow") { respond(.allowAlways) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("You can revoke this at any time in Settings › Permissions › Trust.")
+        }
+    }
+
+    static func sessionTitle(_ category: TrustCategory) -> String {
+        "Allow for this session: \(category.displayName)"
     }
 }
 

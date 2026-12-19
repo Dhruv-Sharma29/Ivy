@@ -22,7 +22,7 @@ struct CompanionView: View {
     var motionDisabled = false
     var onDrop: () -> Void = {}
     var onContentLayout: (CGRect) -> Void = { _ in }
-    var onConfirm: (CompanionApproval, Bool) -> Void = { _, _ in }
+    var onConfirm: (CompanionApproval, ConfirmationDecision) -> Void = { _, _ in }
 
     static let panelSize = CGSize(width: 280, height: 224)
     static func panelSize(hasApproval: Bool) -> CGSize {
@@ -76,8 +76,8 @@ struct CompanionView: View {
                     .accessibilityHidden(true)
             }
             if let approval = presentation.approval {
-                ConfirmationCardView(request: approval.request, compact: true) { approved in
-                    onConfirm(approval, approved)
+                ConfirmationCardView(request: approval.request, compact: true) { decision in
+                    onConfirm(approval, decision)
                 }
                 .frame(width: 228, height: 88)
                 .ivyGlass(cornerRadius: 16, forceOpaque: true)

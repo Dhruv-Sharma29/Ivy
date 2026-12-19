@@ -10,6 +10,9 @@ public struct ConfirmationRequest: Identifiable, Sendable, Equatable {
     public let prompt: String
     public let detail: String
     public let reason: String?
+    /// Set only when the owner may grant standing trust for this call's category (the card then offers
+    /// "Allow for this session" and "Always allow"); nil for locked categories and for voice.
+    public internal(set) var trustCategory: TrustCategory?
 
     /// The compact companion explains intent while the workspace retains the complete action payload.
     public var companionReason: String {
@@ -33,7 +36,8 @@ public struct ConfirmationRequest: Identifiable, Sendable, Equatable {
         title: String,
         prompt: String,
         detail: String,
-        reason: String? = nil
+        reason: String? = nil,
+        trustCategory: TrustCategory? = nil
     ) {
         self.id = id
         self.callId = callId
@@ -43,7 +47,16 @@ public struct ConfirmationRequest: Identifiable, Sendable, Equatable {
         self.prompt = prompt
         self.detail = detail
         self.reason = Self.normalizedReason(reason)
+        self.trustCategory = trustCategory
     }
+}
+
+/// The owner's answer to an approval card. Only the two grant answers can create trust, and only the gate
+/// turns them into grants, for grantable categories.
+public enum ConfirmationDecision: Sendable, Equatable {
+    case deny, allowOnce, allowForSession, allowAlways
+
+    public var approves: Bool { self != .deny }
 }
 
 /// Protocol providing user confirmation decisions for risky tool executions.
@@ -51,6 +64,15 @@ public protocol ConfirmationProvider: Sendable {
     /// Requests explicit user approval for a risky tool action.
     /// Returns `true` if approved ("Do it"), `false` if cancelled ("Cancel").
     func requestConfirmation(for request: ConfirmationRequest) async -> Bool
+
+    /// The full answer. Defaults to the yes/no answer, which can never grant trust.
+    func requestDecision(for request: ConfirmationRequest) async -> ConfirmationDecision
+}
+
+public extension ConfirmationProvider {
+    func requestDecision(for request: ConfirmationRequest) async -> ConfirmationDecision {
+        await requestConfirmation(for: request) ? .allowOnce : .deny
+    }
 }
 
 /// A handler running on MainActor that presents and responds to confirmation requests.
@@ -58,6 +80,16 @@ public protocol ConfirmationProvider: Sendable {
 public protocol ConfirmationHandler: AnyObject {
     /// Handles presenting the confirmation request to the user and awaits their decision.
     func handleConfirmation(_ request: ConfirmationRequest) async -> Bool
+
+    /// The full answer from a card that offers grant buttons. Defaults to the yes/no answer (voice), which
+    /// can never grant trust.
+    func handleDecision(_ request: ConfirmationRequest) async -> ConfirmationDecision
+}
+
+public extension ConfirmationHandler {
+    func handleDecision(_ request: ConfirmationRequest) async -> ConfirmationDecision {
+        await handleConfirmation(request) ? .allowOnce : .deny
+    }
 }
 
 /// A MainActor-isolated ConfirmationProvider bridging async tool execution to the UI.
@@ -72,6 +104,11 @@ public final class ConfirmationBridge: ConfirmationProvider {
     public func requestConfirmation(for request: ConfirmationRequest) async -> Bool {
         guard let handler else { return false }
         return await handler.handleConfirmation(request)
+    }
+
+    public func requestDecision(for request: ConfirmationRequest) async -> ConfirmationDecision {
+        guard let handler else { return .deny }
+        return await handler.handleDecision(request)
     }
 }
 
@@ -145,13 +182,17 @@ public struct SafetyPolicy: Sendable, Equatable {
 public final class InteractiveSafetyGate: SafetyGateProtocol, Sendable {
     public let policy: SafetyPolicy
     public let confirmationProvider: ConfirmationProvider
+    /// Standing answers the owner gave on earlier cards. Nil (voice, tests) means every risky call asks.
+    public let trust: TrustStore?
 
     public init(
         confirmationProvider: ConfirmationProvider,
-        policy: SafetyPolicy = SafetyPolicy()
+        policy: SafetyPolicy = SafetyPolicy(),
+        trust: TrustStore? = nil
     ) {
         self.confirmationProvider = confirmationProvider
         self.policy = policy
+        self.trust = trust
     }
 
     public func evaluate(tool: IvyTool, call: FunctionCall) async -> SafetyDecision {
@@ -160,12 +201,26 @@ public final class InteractiveSafetyGate: SafetyGateProtocol, Sendable {
             return .approve
 
         case .risky:
-            let request = buildConfirmationRequest(tool: tool, call: call)
-            let approved = await confirmationProvider.requestConfirmation(for: request)
-            if approved {
-                return .approve
-            } else {
+            // Locked categories (and every call when there is no store) have no category here, so they are
+            // never looked up, never offered grant buttons, and never granted.
+            let category = trust == nil ? nil : TrustPolicy.grantableCategory(tool: tool.name, arguments: call.args)
+            if let trust, let category, trust.use(category.id) != nil {
+                return .approvedByGrant(category.displayName)
+            }
+            var request = buildConfirmationRequest(tool: tool, call: call)
+            request.trustCategory = category
+            let decision = await confirmationProvider.requestDecision(for: request)
+            switch decision {
+            case .deny:
                 return .reject(reason: "User cancelled operation with prejudice.")
+            case .allowOnce:
+                return .approve
+            case .allowForSession, .allowAlways:
+                // A grant answer for a locked category counts as "allow once" and creates nothing.
+                if let trust, let category {
+                    trust.grant(category, level: decision == .allowAlways ? .always : .session, source: request.id)
+                }
+                return .approve
             }
         }
     }
