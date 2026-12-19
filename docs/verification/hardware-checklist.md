@@ -30,7 +30,8 @@ and check Settings → General shows the push-to-talk shortcut as registered.
 
 - ~~Second Mac launch failure~~: the new DMG launches on another Mac (owner-reported 2026-12-19); see
   [tasks/remaining.md](../../tasks/remaining.md).
-- **Signing certificate** (deferred): keep the current Apple Development identity, or install the college one.
+- ~~Signing certificate~~: decided 2026-12-19. Releases stay signed with the personal Apple Development identity,
+  not notarized. The college certificate can't sign releases; it is optional, for local builds on the owner's Mac.
 - **Release v1.1.0** (deferred until the other tasks are done): approve the draft notes in `dist/release-v1.1.0/`.
 - **Computer control (wired in source; real-app acceptance).** Rebuild with `scripts/run-ivy-app.sh`.
   In chat type `/desktop com.apple.calculator add 2 and 2`, read the card, press "Allow control of
