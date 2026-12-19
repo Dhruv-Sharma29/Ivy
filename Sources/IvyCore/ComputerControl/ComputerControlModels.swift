@@ -189,6 +189,23 @@ public struct UIElementSnapshot: Identifiable, Equatable, Sendable, Codable {
     }
 }
 
+/// The app's keyboard focus as Accessibility reports it (`AXFocusedUIElement`), read separately from the bounded tree
+/// walk so a focused field deep in a web page is still known.
+public struct FocusedControl: Equatable, Sendable, Codable {
+    public let role: String
+    public let title: String?
+    public let frame: CGRect
+    /// The app's own stable identifier for the control (`AXIdentifier`), when it sets one.
+    public let identifier: String?
+
+    public init(role: String, title: String? = nil, frame: CGRect, identifier: String? = nil) {
+        self.role = role
+        self.title = title
+        self.frame = frame
+        self.identifier = identifier
+    }
+}
+
 /// Distinct observation types for accessibility tree inspection vs visual screenshot capture.
 public enum DesktopObservationKind: String, Equatable, Sendable, Codable {
     case accessibilityTree = "accessibility_tree"
@@ -234,6 +251,8 @@ public struct DesktopObservation: Equatable, Sendable {
     public let timestamp: Date
     /// The scoped window's frame in global points, when the observation could read it. Positional input needs it.
     public let windowFrame: CGRect?
+    /// Where the app's keystrokes go right now, when it could be read.
+    public let focused: FocusedControl?
 
     public init(
         sessionID: UUID,
@@ -245,7 +264,8 @@ public struct DesktopObservation: Equatable, Sendable {
         visualMetadata: ScreenshotMetadata? = nil,
         imageData: Data? = nil,
         timestamp: Date = Date(),
-        windowFrame: CGRect? = nil
+        windowFrame: CGRect? = nil,
+        focused: FocusedControl? = nil
     ) {
         self.sessionID = sessionID
         self.token = token
@@ -257,6 +277,7 @@ public struct DesktopObservation: Equatable, Sendable {
         self.imageData = imageData
         self.timestamp = timestamp
         self.windowFrame = windowFrame
+        self.focused = focused
     }
 }
 

@@ -215,7 +215,12 @@ public final class ComputerControlPanelController: ObservableObject {
             statusText: "Initializing...",
             targetAppName: session.state.currentScope?.bundleIdentifier ?? "Application"
         )
+        // The full-screen highlight is click-through, but it must not be what a click's hit-test finds. Clearing the
+        // target (not just hiding) keeps a later status update from drawing it again before the input lands.
+        session.setBeforePointerInputHandler { [weak self] in await self?.clearTarget() }
     }
+
+    var isHighlightVisible: Bool { highlightWindow != nil }
 
     deinit {
         // Safe background cleanup
@@ -351,11 +356,13 @@ public final class ComputerControlPanelController: ObservableObject {
         if !window.isVisible {
             window.orderFrontRegardless()
         }
+        session.setClickThroughWindowNumbers([window.windowNumber])
     }
 
     private func hideHighlight() {
         highlightWindow?.orderOut(nil)
         highlightWindow = nil
+        session.setClickThroughWindowNumbers([])
     }
 }
 

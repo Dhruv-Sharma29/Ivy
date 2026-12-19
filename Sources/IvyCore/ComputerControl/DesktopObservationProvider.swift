@@ -11,6 +11,9 @@ public protocol AccessibilityTreeTraversing: Sendable {
         maxNodes: Int,
         maxDepth: Int
     ) async throws -> [UIElementSnapshot]
+
+    /// The app's keyboard focus (`AXFocusedUIElement` of the application), wherever it is in the window.
+    func focusedControl(pid: Int32) async -> FocusedControl?
 }
 
 /// Errors occurring during desktop accessibility observation.
@@ -58,6 +61,7 @@ public final class MockDesktopObservationProvider: DesktopObservationProviding, 
         var defaultElements: [UIElementSnapshot]
         var defaultVisualMetadata: ScreenshotMetadata?
         var defaultWindowFrame: CGRect?
+        var defaultFocused: FocusedControl?
         var observedCalls: [(sessionID: UUID, scope: ComputerControlScope)]
     }
     private let lock: OSAllocatedUnfairLock<State>
@@ -73,6 +77,7 @@ public final class MockDesktopObservationProvider: DesktopObservationProviding, 
             defaultElements: defaultElements,
             defaultVisualMetadata: defaultVisualMetadata,
             defaultWindowFrame: defaultWindowFrame,
+            defaultFocused: nil,
             observedCalls: []
         ))
     }
@@ -82,6 +87,10 @@ public final class MockDesktopObservationProvider: DesktopObservationProviding, 
 
     public func setDefaultWindowFrame(_ frame: CGRect?) {
         lock.withLock { $0.defaultWindowFrame = frame }
+    }
+
+    public func setDefaultFocused(_ focused: FocusedControl?) {
+        lock.withLock { $0.defaultFocused = focused }
     }
 
     public var observedCalls: [(sessionID: UUID, scope: ComputerControlScope)] {
@@ -119,7 +128,9 @@ public final class MockDesktopObservationProvider: DesktopObservationProviding, 
         case .success(let t): token = t
         case .failure(let err): throw err
         }
-        let (fallbackElements, fallbackMeta, window) = lock.withLock { ($0.defaultElements, $0.defaultVisualMetadata, $0.defaultWindowFrame) }
+        let (fallbackElements, fallbackMeta, window, focused) = lock.withLock {
+            ($0.defaultElements, $0.defaultVisualMetadata, $0.defaultWindowFrame, $0.defaultFocused)
+        }
         return DesktopObservation(
             sessionID: session.id,
             token: token,
@@ -127,7 +138,8 @@ public final class MockDesktopObservationProvider: DesktopObservationProviding, 
             elements: fallbackElements,
             kind: fallbackMeta != nil ? .screenshotVisual : .accessibilityTree,
             visualMetadata: fallbackMeta,
-            windowFrame: window
+            windowFrame: window,
+            focused: focused
         )
     }
 }
@@ -183,15 +195,17 @@ public final class DesktopObservationProvider: DesktopObservationProviding, @unc
 
         // Run traversal with timeout
         let elements: [UIElementSnapshot]
+        let focused: FocusedControl?
         do {
-            elements = try await withThrowingTaskGroup(of: [UIElementSnapshot].self) { group in
+            (elements, focused) = try await withThrowingTaskGroup(of: ([UIElementSnapshot], FocusedControl?).self) { group in
                 group.addTask {
-                    try await self.traverser.inspectWindow(
+                    let elements = try await self.traverser.inspectWindow(
                         pid: pid,
                         windowID: scope.windowID,
                         maxNodes: self.maxNodes,
                         maxDepth: self.maxDepth
                     )
+                    return (elements, await self.traverser.focusedControl(pid: pid))
                 }
                 group.addTask {
                     try await Task.sleep(nanoseconds: UInt64(self.timeout * 1_000_000_000))
@@ -223,7 +237,8 @@ public final class DesktopObservationProvider: DesktopObservationProviding, @unc
             screenshotID: nil,
             timestamp: Date(),
             // Traversal starts at the window, so its first element carries the window's frame.
-            windowFrame: elements.first { $0.role == "AXWindow" }?.frame
+            windowFrame: elements.first { $0.role == "AXWindow" }?.frame,
+            focused: focused
         )
     }
 }
@@ -264,6 +279,25 @@ public final class SystemAccessibilityTreeTraverser: AccessibilityTreeTraversing
         )
 
         return collected
+    }
+
+    public func focusedControl(pid: Int32) async -> FocusedControl? {
+        var focusedValue: AnyObject?
+        guard AXUIElementCopyAttributeValue(AXUIElementCreateApplication(pid), kAXFocusedUIElementAttribute as CFString,
+                                            &focusedValue) == .success,
+              let focusedValue, CFGetTypeID(focusedValue) == AXUIElementGetTypeID() else { return nil }
+        let element = unsafeDowncast(focusedValue, to: AXUIElement.self)
+        func attribute(_ name: String) -> AnyObject? {
+            var value: AnyObject?
+            return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
+        }
+        guard let point = Self.axValue(attribute(kAXPositionAttribute), .cgPoint, CGPoint.zero),
+              let size = Self.axValue(attribute(kAXSizeAttribute), .cgSize, CGSize.zero) else { return nil }
+        // A secure field's role and frame are compared; its value is never read.
+        return FocusedControl(role: (attribute(kAXRoleAttribute) as? String) ?? "AXUnknown",
+                              title: ((attribute(kAXTitleAttribute) ?? attribute(kAXDescriptionAttribute)) as? String).map(SecretRedactor.redact),
+                              frame: CGRect(origin: point, size: size),
+                              identifier: attribute(kAXIdentifierAttribute) as? String)
     }
 
     /// Reads a CoreGraphics value out of an attribute, or nil when the app returned something that isn't an AXValue
@@ -382,6 +416,7 @@ public final class MockAccessibilityTreeTraverser: AccessibilityTreeTraversing, 
     public var shouldThrow: DesktopObservationError?
     public var delay: TimeInterval = 0
     public var mockElements: [UIElementSnapshot]
+    public var mockFocused: FocusedControl?
 
     public init(mockElements: [UIElementSnapshot] = []) {
         self.mockElements = mockElements
@@ -401,4 +436,6 @@ public final class MockAccessibilityTreeTraverser: AccessibilityTreeTraversing, 
         }
         return Array(mockElements.prefix(maxNodes))
     }
+
+    public func focusedControl(pid: Int32) async -> FocusedControl? { mockFocused }
 }

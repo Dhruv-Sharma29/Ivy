@@ -68,6 +68,9 @@ public final class ComputerControlCoordinator: ObservableObject {
             return .success(pinned)
         case .unknown:
             return .failure(ScopePinError(reason: "I couldn't find an app called '\(identifier)'. Open it, or name it by its bundle id."))
+        case .background(let bundleID):
+            return .failure(ScopePinError(reason:
+                "'\(bundleID)' runs in the menu bar or the background, so Ivy can't bring it to the front to control it."))
         case .ambiguous(let bundleIDs):
             return .failure(ScopePinError(reason: 
                 "More than one app is called '\(identifier)' (\(bundleIDs.joined(separator: ", "))). Name the one you mean by its bundle id."))

@@ -237,8 +237,10 @@ struct ComputerControlEntryPointsTests {
         } else {
             Issue.record("Expected task to be finished with cancellation")
         }
-        // Yield briefly for driver release task
-        try await Task.sleep(nanoseconds: 20_000_000)
+        // The release runs in its own task; wait for it (bounded) instead of a fixed 20 ms, which flaked under load.
+        for _ in 0..<100 where !harness.driver.recordedEvents.contains(.releaseAll) {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
         #expect(harness.driver.recordedEvents.contains(.releaseAll))
         #expect(harness.coordinator.isCancelled)
     }

@@ -109,6 +109,8 @@ public final class TaskEngine: ObservableObject {
     private var loop: Task<Void, Never>?
     private var activeSince: Date?
     private var coordinator: ComputerControlCoordinator?
+    /// The desktop task whose scope was pinned to one bundle id when proposed; only that one can be approved.
+    private var pinnedDesktopRunID: UUID?
 
     public init(
         planner: TaskPlanning,
@@ -222,9 +224,12 @@ public final class TaskEngine: ObservableObject {
         // what it resolved to. Whatever the caller passed, the scope starts unapproved. (With no coordinator,
         // approval fails visibly anyway.)
         var scope = scope
+        var pinned = false
         if let pinner = self.coordinator {
             switch await pinner.pin(scope) {
-            case .success(let pinned): scope = pinned
+            case .success(let resolved):
+                scope = resolved
+                pinned = true
             case .failure(let error): return .rejected(reason: error.reason)
             }
             // Another task may have started while the app was looked up.
@@ -249,6 +254,7 @@ public final class TaskEngine: ObservableObject {
             scope: scope
         )
         run = TaskRun(id: id, plan: plan, phase: .awaitingApproval, createdAt: now())
+        pinnedDesktopRunID = pinned ? id : nil
         return .started(id)
     }
 
@@ -262,6 +268,11 @@ public final class TaskEngine: ObservableObject {
         }
         guard var scope = current.plan.scope, let coordinator else {
             finish(.failed, report: "Desktop control isn't available in this build. Nothing was done.")
+            return
+        }
+        // A task proposed before the coordinator existed was never pinned: its card may show a name, not a bundle id.
+        guard pinnedDesktopRunID == current.id else {
+            finish(.failed, report: "This desktop task's app wasn't confirmed before it was shown to you. Start the task again. Nothing was done.")
             return
         }
         scope.isAuthorized = true

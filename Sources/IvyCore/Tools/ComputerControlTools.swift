@@ -97,6 +97,9 @@ public struct InputPreflight: Sendable {
 
     /// Pointer input lands only inside the scoped window, on the scoped app's own UI rather than a window over it.
     func confine(_ points: [CGPoint], to target: ClearedTarget) async throws {
+        // Ivy's target highlight goes off screen first, so neither the hit-test nor the click can land on it.
+        await session.prepareForPointerInput()
+        let clickThrough = session.clickThroughWindowNumbers
         guard let window = ComputerActionVerifier.windowFrame(of: target.fresh) else {
             throw refusal(.staleTarget, "\(target.appName)'s window couldn't be located, so no pointer input was sent.")
         }
@@ -105,7 +108,7 @@ public struct InputPreflight: Sendable {
             guard window.insetBy(dx: -1, dy: -1).contains(point) else {
                 throw refusal(nil, "\(at) is outside \(target.appName)'s window. Nothing was sent.")
             }
-            guard await apps.processIdentifier(at: point) == target.pid else {
+            guard await apps.processIdentifier(at: point, ignoringWindows: clickThrough) == target.pid else {
                 throw refusal(.staleTarget, "Something else is on top of \(target.appName) at \(at). Nothing was sent.")
             }
         }

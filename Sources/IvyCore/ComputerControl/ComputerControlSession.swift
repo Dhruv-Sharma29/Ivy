@@ -48,6 +48,8 @@ public final class ComputerControlSession: @unchecked Sendable {
         let maxActions: Int = 40
         var approvalBasis: (callID: String, observation: DesktopObservation)? = nil
         var syntheticInputHandler: (@Sendable () -> Void)? = nil
+        var beforePointerInput: (@Sendable () async -> Void)? = nil
+        var clickThroughWindowNumbers: Set<Int> = []
     }
 
     public init(id: UUID = UUID(), clock: @escaping @Sendable () -> Date = { Date() }) {
@@ -92,6 +94,26 @@ public final class ComputerControlSession: @unchecked Sendable {
     /// The app sets this so its physical-takeover monitor can tell Ivy's own synthetic input from the user's.
     public func setSyntheticInputHandler(_ handler: (@Sendable () -> Void)?) {
         lock.withLock { $0.syntheticInputHandler = handler }
+    }
+
+    /// The app sets this to take its target highlight off screen, so it can't be what a click hits.
+    public func setBeforePointerInputHandler(_ handler: (@Sendable () async -> Void)?) {
+        lock.withLock { $0.beforePointerInput = handler }
+    }
+
+    /// Called by the input tools before they hit-test and post pointer input.
+    public func prepareForPointerInput() async {
+        await lock.withLock { $0.beforePointerInput }?()
+    }
+
+    /// Windows of Ivy's that clicks pass through (the target highlight): the hit-test looks past them, and past
+    /// nothing else of Ivy's.
+    public var clickThroughWindowNumbers: Set<Int> {
+        lock.withLock { $0.clickThroughWindowNumbers }
+    }
+
+    public func setClickThroughWindowNumbers(_ numbers: Set<Int>) {
+        lock.withLock { $0.clickThroughWindowNumbers = numbers }
     }
 
     /// Called by the input tools immediately before and after they post synthetic events.

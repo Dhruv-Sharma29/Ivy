@@ -55,6 +55,7 @@ struct ComputerControlRealAppTests {
             pids.withLock { $0.append(pid) }
             return [ComputerControlRealAppTests.window]
         }
+        func focusedControl(pid: Int32) async -> FocusedControl? { ComputerControlRealAppTests.field }
     }
 
     /// Finds the scoped bundle running as a different, prohibited app: the provider's own check must still refuse.
@@ -66,7 +67,7 @@ struct ComputerControlRealAppTests {
         }
         func displayName(_ bundleIdentifier: String) async -> String { bundleIdentifier }
         func frontmostProcessIdentifier() async -> Int32? { 7 }
-        func processIdentifier(at point: CGPoint) async -> Int32? { 7 }
+        func processIdentifier(at point: CGPoint, ignoringWindows: Set<Int>) async -> Int32? { 7 }
         func activate(_ processIdentifier: Int32) async -> Bool { true }
     }
 
@@ -75,6 +76,9 @@ struct ComputerControlRealAppTests {
     private static let four = UIElementSnapshot(id: "el_2", role: "AXButton", title: "4", frame: CGRect(x: 10, y: 10, width: 20, height: 20))
     private static let display = UIElementSnapshot(id: "el_3", role: "AXTextField", title: "Display", frame: CGRect(x: 10, y: 40, width: 300, height: 30),
                                                    isFocused: true)
+    /// The focused field as `AXFocusedUIElement` reports it.
+    private static let field = FocusedControl(role: "AXTextField", title: "Display", frame: CGRect(x: 10, y: 40, width: 300, height: 30),
+                                              identifier: "display")
     /// The scope as production builds it: a bundle id the user approved, no pid.
     private static let calculator = ComputerControlScope(bundleIdentifier: "com.apple.calculator", isAuthorized: true)
     private static func paused(_ reason: ComputerControlPauseReason) -> ComputerControlSessionState {
@@ -93,6 +97,7 @@ struct ComputerControlRealAppTests {
                                               ComputerControlRealAppTests.display]) {
             session = ComputerControlSession(clock: { clock.read() })
             observation = MockDesktopObservationProvider(defaultElements: elements, defaultWindowFrame: ComputerControlRealAppTests.window.frame)
+            observation.setDefaultFocused(ComputerControlRealAppTests.field)
             self.apps = apps
             let all = ComputerControlTools.all(session: session, driver: driver, observationProvider: observation, apps: apps)
             tools = Dictionary(uniqueKeysWithValues: all.map { ($0.name, $0) })
@@ -158,6 +163,7 @@ struct ComputerControlRealAppTests {
         #expect(observed.scope.processIdentifier == MockRunningApplications.pid)
         #expect(observed.scope.bundleIdentifier == "com.apple.calculator")
         #expect(observed.windowFrame == Self.window.frame)
+        #expect(observed.focused == Self.field)
     }
 
     @Test("An app that isn't open fails with what to do, not a process number")
@@ -275,19 +281,38 @@ struct ComputerControlRealAppTests {
 
     // MARK: Finding C: keys and untargeted typing compare the window and the focused control
 
-    @Test("A key press is refused when the focused control or the window changed during approval", arguments: [
-        [ComputerControlRealAppTests.window, ComputerControlRealAppTests.four],
-        [UIElementSnapshot(id: "el_1", role: "AXWindow", title: "Save changes?", frame: ComputerControlRealAppTests.window.frame),
-         ComputerControlRealAppTests.display],
-    ])
-    func keyboardTargetChanged(after: [UIElementSnapshot]) async throws {
+    @Test("A key press is refused when the window changed during approval")
+    func keyboardWindowChanged() async throws {
         let rig = Rig()
         let key = try await rig.approved(FunctionCall(name: "ui_key", args: ["key": AnyCodable("return")]))
-        rig.observation.setDefaultElements(after)
+        rig.observation.setDefaultElements([UIElementSnapshot(id: "el_1", role: "AXWindow", title: "Save changes?",
+                                                              frame: Self.window.frame), Self.display])
 
         let result = try await rig.run(key)
         #expect(result.isError)
-        #expect(result.output.contains("focused control changed") || result.output.contains("different window"))
+        #expect(result.output.contains("different window"))
+        #expect(rig.driver.recordedEvents.isEmpty)
+    }
+
+    /// The window itself reports AXFocused in the tree walk; the field is beyond it (or beyond the walk's limits).
+    private static let focusedWindow = UIElementSnapshot(id: "el_1", role: "AXWindow", title: "Calculator", frame: window.frame, isFocused: true)
+
+    @Test("Keystrokes are refused when the app's focused field changed or can't be read, even with the window focused", arguments: [
+        FocusedControl(role: "AXTextField", title: "Search", frame: CGRect(x: 10, y: 80, width: 300, height: 30), identifier: "search"),
+        FocusedControl(role: "AXTextField", title: "Display", frame: field.frame, identifier: "other-display"),
+        nil,
+    ])
+    func keyboardFocusChanged(after: FocusedControl?) async throws {
+        let rig = Rig(elements: [Self.focusedWindow, Self.four])
+        for call in [FunctionCall(name: "ui_key", args: ["key": AnyCodable("return")]),
+                     FunctionCall(name: "ui_type", args: ["text": AnyCodable("4")])] {
+            rig.observation.setDefaultFocused(Self.field)
+            let approved = try await rig.approved(call)
+            rig.observation.setDefaultFocused(after)
+            let result = try await rig.run(approved)
+            #expect(result.output.contains("focused control changed"), "\(call.name)")
+            _ = rig.session.resume()
+        }
         #expect(rig.driver.recordedEvents.isEmpty)
     }
 
@@ -459,8 +484,9 @@ struct ComputerControlRealAppTests {
         #expect(await system.runningApplication(unknown) == nil)
         #expect(await system.displayName(unknown) == unknown)
         #expect(await system.activate(-1) == false)
-        #expect(await system.processIdentifier(at: CGPoint(x: -100_000, y: -100_000)) == nil)
+        #expect(await system.processIdentifier(at: CGPoint(x: -100_000, y: -100_000), ignoringWindows: []) == nil)
         _ = await system.frontmostProcessIdentifier()
+        #expect(await SystemAccessibilityTreeTraverser().focusedControl(pid: -1) == nil)
     }
 
     // MARK: Finding G: Ivy never targets itself
@@ -581,12 +607,51 @@ struct ComputerControlRealAppTests {
         #expect(!prompt.contains("\n- [el_9]"))
     }
 
+    // MARK: Follow-up B: the hit-test follows window z-order
+
+    @Test("The window a click reaches is the frontmost one containing it, looking past only Ivy's click-through highlight")
+    func windowZOrder() {
+        let target: Int32 = 42, ivy: Int32 = 1, other: Int32 = 7
+        let app = ScreenWindow(number: 10, ownerPID: target, bounds: CGRect(x: 0, y: 0, width: 400, height: 600))
+        let highlight = ScreenWindow(number: 99, ownerPID: ivy, bounds: CGRect(x: 0, y: 0, width: 2_000, height: 2_000))
+        let panel = ScreenWindow(number: 98, ownerPID: ivy, bounds: CGRect(x: 0, y: 0, width: 360, height: 60))
+        let dialog = ScreenWindow(number: 20, ownerPID: other, bounds: CGRect(x: 100, y: 100, width: 200, height: 200))
+        let point = CGPoint(x: 150, y: 150)
+
+        #expect(ScreenWindow.owner(at: point, in: [highlight, app], ignoring: [99]) == target)
+        #expect(ScreenWindow.owner(at: point, in: [highlight, app], ignoring: []) == ivy)
+        #expect(ScreenWindow.owner(at: CGPoint(x: 20, y: 20), in: [panel, app], ignoring: [99]) == ivy)
+        #expect(ScreenWindow.owner(at: point, in: [dialog, app], ignoring: [99]) == other)
+        #expect(ScreenWindow.owner(at: CGPoint(x: 350, y: 500), in: [dialog, app], ignoring: []) == target)
+        #expect(ScreenWindow.owner(at: CGPoint(x: 900, y: 900), in: [app], ignoring: []) == nil)
+    }
+
+    @Test("Before pointer input the app hides its highlight and the hit-test looks past exactly its windows")
+    func highlightHiddenBeforePointerInput() async throws {
+        let rig = Rig()
+        let hidden = OSAllocatedUnfairLock(initialState: 0)
+        rig.session.setBeforePointerInputHandler { hidden.withLock { $0 += 1 } }
+        rig.session.setClickThroughWindowNumbers([99])
+        let key = try await rig.approved(FunctionCall(name: "ui_key", args: ["key": AnyCodable("return")]))
+        _ = try await rig.run(key)
+        #expect(hidden.withLock { $0 } == 0) // keystrokes don't need it
+
+        let click = try await rig.approved(FunctionCall(name: "ui_click", args: ["x": AnyCodable(100.0), "y": AnyCodable(100.0)]))
+        let result = try await rig.run(click)
+        #expect(!result.isError, "\(result.output)")
+        #expect(hidden.withLock { $0 } == 1)
+        #expect(rig.session.clickThroughWindowNumbers == [99])
+    }
+
     // MARK: Finding I: Ivy's events carry a tag
 
-    @Test("Events Ivy posts are tagged as Ivy's own")
+    @Test("Events Ivy posts carry this launch's random tag")
     func eventsAreTagged() throws {
         let event = try #require(CGEvent(source: nil))
         #expect(SystemComputerInputDriver.tag(event).getIntegerValueField(.eventSourceUserData) == SystemComputerInputDriver.syntheticEventTag)
+        #expect(SystemComputerInputDriver.syntheticEventTag != 0)
+        #expect(SystemComputerInputDriver.syntheticEventTag != 0x4956_5953_594E) // the old published constant
+        #expect(SystemComputerInputDriver.makeEventTag() != SystemComputerInputDriver.makeEventTag())
     }
 }
 
@@ -617,10 +682,41 @@ struct DesktopScopePinningTests {
         #expect(review.lines.contains("App: Calculator (bundle id com.apple.calculator)"))
     }
 
+    @Test("Resolution prefers running apps, takes an installed app only for a bundle-id-like identifier, and refuses menu-bar apps")
+    func resolutionOrder() {
+        let running = [ScopeResolution.Candidate(bundleID: "com.apple.mail", name: "Mail", isRegular: true),
+                       ScopeResolution.Candidate(bundleID: "com.example.menubar", name: "Clipper", isRegular: false)]
+        let everythingInstalled: (String) -> Bool? = { _ in true }
+        #expect(ScopeResolution.resolve("Mail", running: running, installedIsRegular: everythingInstalled) == .bundle("com.apple.mail"))
+        #expect(ScopeResolution.resolve("Preview", running: running, installedIsRegular: everythingInstalled) == .unknown)
+        #expect(ScopeResolution.resolve("com.apple.Preview", running: running, installedIsRegular: everythingInstalled) == .bundle("com.apple.Preview"))
+        #expect(ScopeResolution.resolve("com.example.agent", running: running, installedIsRegular: { _ in false }) == .background("com.example.agent"))
+        #expect(ScopeResolution.resolve("Clipper", running: running, installedIsRegular: { _ in nil }) == .background("com.example.menubar"))
+        #expect(ScopeResolution.resolve("com.apple.MAIL", running: running, installedIsRegular: { _ in nil }) == .bundle("com.apple.mail"))
+    }
+
+    @Test("A task proposed before desktop control was wired can't be approved; nothing starts")
+    func unpinnedTaskIsRefused() async {
+        let session = ComputerControlSession()
+        let observation = MockDesktopObservationProvider()
+        let apps = MockRunningApplications()
+        let dispatcher = ToolDispatcher(registry: ToolRegistry(tools: ComputerControlTools.all(
+            session: session, driver: MockComputerInputDriver(), observationProvider: observation, apps: apps)))
+        let tasks = TaskEngine(planner: ModelTaskPlanner(provider: Phase21Provider([])), dispatcher: dispatcher, denyPendingConfirmation: {})
+        await tasks.startAdaptiveDesktop(goal: "Add", scope: ComputerControlScope(bundleIdentifier: "Calculator"))
+        tasks.setCoordinator(ComputerControlCoordinator(session: session, decisionProvider: MockComputerDecisionProvider(),
+                                                        dispatcher: dispatcher, observationProvider: observation, apps: apps))
+        tasks.approvePlan()
+        #expect(tasks.run?.phase == .finished(.failed))
+        #expect(tasks.run?.report?.contains("wasn't confirmed") == true)
+        #expect(session.state.isActive == false)
+    }
+
     @Test("Unknown, ambiguous and prohibited-by-resolution names are rejected before any card", arguments: [
         ("Nope", ScopeResolution.unknown, "couldn't find an app called 'Nope'"),
         ("Notes", .ambiguous(["com.apple.Notes", "com.example.notes"]), "More than one app is called 'Notes' (com.apple.Notes, com.example.notes)"),
         ("Keychain Access", .bundle("com.apple.keychainaccess"), "Control of 'com.apple.keychainaccess' is prohibited"),
+        ("Clipper", .background("com.example.menubar"), "'com.example.menubar' runs in the menu bar or the background"),
     ])
     func rejected(name: String, resolution: ScopeResolution, message: String) async {
         let tasks = engine(MockRunningApplications(resolutions: [name: resolution]))

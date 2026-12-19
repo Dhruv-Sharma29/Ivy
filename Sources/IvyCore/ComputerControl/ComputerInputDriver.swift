@@ -110,7 +110,12 @@ public final class SystemComputerInputDriver: ComputerInputDriving, Sendable {
     private let permissionChecker: @Sendable () -> Bool
 
     /// Stamped into every event Ivy posts (`eventSourceUserData`), so the takeover monitor can tell them from the user's.
-    public static let syntheticEventTag: Int64 = 0x4956_5953_594E // "IVYSYN"
+    /// Random per launch, so another process can't forge it from a published constant; the driver and the monitor
+    /// both read this one value.
+    public static let syntheticEventTag = makeEventTag()
+
+    /// A random nonzero tag (zero is what untagged events carry).
+    static func makeEventTag() -> Int64 { Int64.random(in: 1...Int64.max) }
 
     #if os(macOS)
     /// Tags an event as Ivy's own.

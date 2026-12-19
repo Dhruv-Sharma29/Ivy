@@ -143,6 +143,24 @@ struct ComputerControlPanelTests {
         #expect(!SystemPhysicalTakeoverMonitor.isTakeover(eventUserData: 0, secondsSinceSyntheticInput: 0.05))
     }
 
+    @Test("The target highlight is registered as click-through and taken off screen before pointer input")
+    func highlightHiddenBeforePointerInput() async throws {
+        try #require(NSScreen.main != nil, "needs a display for the overlay window")
+        let session = makeSession()
+        let controller = ComputerControlPanelController(session: session, takeoverMonitor: MockPhysicalTakeoverMonitor())
+        controller.update(status: "Clicking 4", targetPoint: CGPoint(x: 70, y: 70))
+        #expect(controller.isHighlightVisible)
+        #expect(session.clickThroughWindowNumbers.count == 1)
+
+        await session.prepareForPointerInput()
+        #expect(!controller.isHighlightVisible)
+        #expect(session.clickThroughWindowNumbers.isEmpty)
+        // A status update while the click is being posted must not bring the highlight back.
+        controller.update(status: "Clicking 4")
+        #expect(!controller.isHighlightVisible)
+        controller.hide()
+    }
+
     @Test("SwiftUI panel view renders active and paused states")
     func panelViewRendering() {
         var pauseCalled = false

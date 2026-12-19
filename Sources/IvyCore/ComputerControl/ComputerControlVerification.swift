@@ -87,16 +87,19 @@ public enum ComputerActionVerifier {
         return frame.flatMap { $0.isEmpty ? nil : $0 }
     }
 
-    /// Same control: role and title equal and the frame within `maxDisplacement`.
-    static func sameControl(_ a: UIElementSnapshot?, _ b: UIElementSnapshot?) -> Bool {
-        guard let a, let b else { return a == nil && b == nil }
-        return a.role == b.role && a.title == b.title && !movedMaterially(a.frame, b.frame)
-    }
-
-    /// Why keyboard input approved against `original` could reach a different control, if it could.
+    /// Why keyboard input approved against `original` could reach a different control, if it could. Compares the app's
+    /// reported focus (not the tree walk, whose first element is the window). Focus known at approval and unknown
+    /// now fails closed.
     public static func verifyFocusUnchanged(original: DesktopObservation, fresh: DesktopObservation) -> String? {
-        sameControl(original.elements.first(where: \.isFocused), fresh.elements.first(where: \.isFocused))
-            ? nil : "The focused control changed since this was approved."
+        switch (original.focused, fresh.focused) {
+        case (nil, nil):
+            return nil
+        case let (before?, after?) where before.role == after.role && before.title == after.title
+            && before.identifier == after.identifier && !movedMaterially(before.frame, after.frame):
+            return nil
+        default:
+            return "The focused control changed since this was approved."
+        }
     }
 
     static func movedMaterially(_ a: CGRect, _ b: CGRect) -> Bool {
