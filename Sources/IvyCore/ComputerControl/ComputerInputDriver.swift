@@ -498,6 +498,8 @@ public final class MockComputerInputDriver: ComputerInputDriving, @unchecked Sen
         public var shouldFailNext: ComputerInputError? = nil
         /// The process each keyboard event was addressed to (nil: the frontmost app).
         public var keyboardTargets: [Int32?] = []
+        /// Runs after each typed piece is recorded: what the user does while Ivy is typing.
+        public var afterType: (@Sendable () -> Void)? = nil
     }
 
     private let state: OSAllocatedUnfairLock<State>
@@ -618,10 +620,16 @@ public final class MockComputerInputDriver: ComputerInputDriving, @unchecked Sen
         try checkFailureAndAuthorization()
         try ComputerActionValidator.validateText(text)
 
-        state.withLock { s in
+        let after = state.withLock { s in
             s.recordedEvents.append(.type(text: text))
             s.keyboardTargets.append(pid)
+            return s.afterType
         }
+        after?()
+    }
+
+    public func setAfterType(_ hook: (@Sendable () -> Void)?) {
+        state.withLock { $0.afterType = hook }
     }
 
     public func pressKey(key: String, modifiers: [String], to pid: Int32?) async throws {

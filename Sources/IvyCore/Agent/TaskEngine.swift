@@ -284,6 +284,14 @@ public final class TaskEngine: ObservableObject {
         startAdaptiveLoop()
     }
 
+    /// The control panel's Pause, or a physical takeover of Ivy's input: pause the session and deny an approval card
+    /// that is waiting, so the loop stops at a resumable pause (Retry continues) instead of hanging on the card.
+    public func pauseDesktop(_ reason: ComputerControlPauseReason) {
+        guard let current = run, current.isActive, current.plan.mode == .adaptiveDesktop, let coordinator else { return }
+        coordinator.pause(reason: reason)
+        if case .running = current.phase { denyPendingConfirmation() }
+    }
+
     /// Stops everything: the running tool is cancelled (a shell command and its children are killed), a card
     /// waiting for approval is denied, and the remaining steps are marked cancelled. Completed steps aren't undone.
     public func cancel() {
@@ -579,6 +587,11 @@ public final class TaskEngine: ObservableObject {
     }
 
     private func pauseRun(_ pause: TaskPause) {
+        if run?.plan.mode == .adaptiveDesktop {
+            // Step and kind only: a step's reason can quote the model or the screen.
+            let kind = switch pause { case .stepFailed(let id, _): "step=\(id)"; case .budget: "budget"; case .permission(let p): "permission=\(p)" }
+            print("[DESKTOP] task paused \(kind) app=\(run?.plan.scope?.bundleIdentifier ?? "none")")
+        }
         stopClock()
         run?.phase = .paused(pause)
         persist()

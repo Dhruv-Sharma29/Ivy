@@ -202,6 +202,9 @@ public final class ComputerControlPanelController: ObservableObject {
     /// continues the paused task. Without them the buttons act on the session alone.
     public var onStop: (@MainActor () -> Void)?
     public var onResume: (@MainActor () -> Void)?
+    /// Set by the app so Pause and a takeover pause the whole task (denying a waiting approval card), which Resume
+    /// can then continue. Without it they pause the session alone.
+    public var onPause: (@MainActor (ComputerControlPauseReason) -> Void)?
 
     public init(
         session: ComputerControlSession,
@@ -243,7 +246,11 @@ public final class ComputerControlPanelController: ObservableObject {
         window.orderFrontRegardless()
 
         // Start physical takeover monitoring
+        // Armed for the whole session, but only counted while Ivy is posting an approved action's input: clicks in
+        // other apps while a card waits, or while Ivy observes and decides, are the user's and pause nothing.
+        let session = session
         takeoverMonitor.startMonitoring { [weak self] reason in
+            guard session.isDeliveringInput else { return }
             Task { @MainActor [weak self] in
                 self?.handleTakeover(reason: reason)
             }
@@ -307,7 +314,12 @@ public final class ComputerControlPanelController: ObservableObject {
     }
 
     public func handleTakeover(reason: ComputerControlPauseReason) {
-        pause(reason: reason)
+        requestPause(reason)
+    }
+
+    /// The panel's Pause and a takeover: pause the task when the app routed it there.
+    func requestPause(_ reason: ComputerControlPauseReason) {
+        if let onPause { onPause(reason) } else { pause(reason: reason) }
     }
 
     private func makePanelRootView() -> some View {
@@ -318,7 +330,7 @@ public final class ComputerControlPanelController: ObservableObject {
             maxSteps: feedbackState.maxSteps,
             isPaused: feedbackState.isPaused,
             pauseReason: feedbackState.pauseReason,
-            onPause: { [weak self] in self?.pause(reason: .userRequested) },
+            onPause: { [weak self] in self?.requestPause(.userRequested) },
             onResume: { [weak self] in self?.requestResume() },
             onStop: { [weak self] in self?.requestStop() }
         )

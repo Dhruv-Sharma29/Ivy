@@ -25,6 +25,7 @@ struct IvyApp: App {
         let controlPanel = ComputerControlPanelController(session: environment.computerControl.session)
         controlPanel.onStop = { [weak tasks = environment.tasks] in tasks?.cancel() }
         controlPanel.onResume = { [weak tasks = environment.tasks] in tasks?.resolvePause(.retry) }
+        controlPanel.onPause = { [weak tasks = environment.tasks] reason in tasks?.pauseDesktop(reason) }
         environment.attachComputerControlFeedback(controlPanel)
         if let icon = IvyLogoImage.appIcon { NSApplication.shared.applicationIconImage = icon }
         self._brain = ObservedObject(wrappedValue: environment.brain)

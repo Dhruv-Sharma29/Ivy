@@ -316,6 +316,41 @@ struct ComputerControlRealAppTests {
         #expect(rig.driver.recordedEvents.isEmpty)
     }
 
+    @Test("A pause while Ivy is typing stops the rest of the text and says how much went in")
+    func pauseMidTypingStops() async throws {
+        let rig = Rig()
+        let session = rig.session
+        rig.driver.setAfterType { session.pause(reason: .userTakeover) }
+        let type = try await rig.approved(FunctionCall(name: "ui_type", args: ["text": AnyCodable(String(repeating: "7", count: 45))]))
+        let result = try await rig.run(type)
+        #expect(result.isError)
+        #expect(result.output.contains("Typed 20 of 45 characters, then stopped: Paused"), "\(result.output)")
+        #expect(rig.driver.recordedEvents.filter { if case .type = $0 { true } else { false } }.count == 1)
+    }
+
+    @Test("A password field is recognised by its subrole, which is where AppKit reports it", arguments: [
+        ("AXTextField", "AXSecureTextField", true), ("AXSecureTextField", nil, true),
+        ("AXTextField", nil, false), ("AXTextField", "AXSearchField", false),
+    ] as [(String, String?, Bool)])
+    func secureFieldBySubrole(role: String, subrole: String?, secure: Bool) {
+        #expect(SystemAccessibilityTreeTraverser.isSecureField(role: role, subrole: subrole) == secure)
+    }
+
+    @Test("Keystrokes are refused while a password field has focus, even when focus didn't change")
+    func keyboardRefusedInPasswordField() async throws {
+        let password = FocusedControl(role: SystemAccessibilityTreeTraverser.secureFieldRole, frame: Self.field.frame, identifier: "pw")
+        let rig = Rig(elements: [Self.focusedWindow, Self.four])
+        rig.observation.setDefaultFocused(password)
+        for call in [FunctionCall(name: "ui_key", args: ["key": AnyCodable("return")]),
+                     FunctionCall(name: "ui_type", args: ["text": AnyCodable("hunter2")])] {
+            let result = try await rig.run(try await rig.approved(call))
+            #expect(result.isError, "\(call.name)")
+            #expect(result.output.contains("password field"), "\(call.name)")
+            _ = rig.session.resume()
+        }
+        #expect(rig.driver.recordedEvents.isEmpty)
+    }
+
     // MARK: Finding D: an approval basis belongs to one call and is used once
 
     @Test("A call with no approval, another call's approval, or an approval already used sends nothing")
@@ -724,5 +759,78 @@ struct DesktopScopePinningTests {
         guard case .rejected(let reason) = result else { Issue.record("Expected a rejection, got \(result)"); return }
         #expect(reason.contains(message))
         #expect(tasks.run == nil)
+    }
+}
+
+/// Real-app run 1: the takeover monitor paused a task whose first card was still waiting, and Resume then did nothing.
+@MainActor
+@Suite("Desktop pauses around approval")
+struct DesktopPauseTests {
+    /// Holds each risky card open until the test answers it, the way a user reading it does.
+    private final class WaitingGate: SafetyGateProtocol, Sendable {
+        private let pending = OSAllocatedUnfairLock<CheckedContinuation<SafetyDecision, Never>?>(initialState: nil)
+        var isWaiting: Bool { pending.withLock { $0 != nil } }
+        func evaluate(tool: any IvyTool, call: FunctionCall) async -> SafetyDecision {
+            guard tool.safetyClassification != .safe else { return .approve }
+            return await withCheckedContinuation { continuation in pending.withLock { $0 = continuation } }
+        }
+        func answer(_ decision: SafetyDecision) {
+            pending.withLock { pending in
+                pending?.resume(returning: decision)
+                pending = nil
+            }
+        }
+    }
+
+    @Test("Physical input counts as a takeover only while an approved action's input is being posted")
+    nonisolated func takeoverWindow() async throws {
+        let now = OSAllocatedUnfairLock(initialState: Date(timeIntervalSince1970: 1_000))
+        let session = ComputerControlSession(clock: { now.withLock { $0 } })
+        _ = session.start(goal: "Add", scope: ComputerControlScope(bundleIdentifier: "com.apple.calculator", isAuthorized: true))
+        #expect(!session.isDeliveringInput) // waiting for a card, observing, deciding
+
+        let during = OSAllocatedUnfairLock(initialState: false)
+        try await InputPreflight.offline(session).synthetic { during.withLock { $0 = session.isDeliveringInput } }
+        #expect(during.withLock { $0 })
+        #expect(session.isDeliveringInput) // the grace just after input ends
+        now.withLock { $0 += ComputerControlSession.takeoverGrace + 0.01 }
+        #expect(!session.isDeliveringInput)
+    }
+
+    @Test("Pausing while an approval card waits denies the card; the task pauses with that reason and Resume continues")
+    func pauseWhileCardWaits() async throws {
+        let session = ComputerControlSession()
+        let observation = MockDesktopObservationProvider()
+        let apps = MockRunningApplications()
+        let driver = MockComputerInputDriver()
+        let gate = WaitingGate()
+        let dispatcher = ToolDispatcher(registry: ToolRegistry(tools: ComputerControlTools.all(
+            session: session, driver: driver, observationProvider: observation, apps: apps)), safetyGate: gate,
+                                        permissions: MockPermissionManager())
+        let decider = MockComputerDecisionProvider()
+        let click = FunctionCall(name: "ui_click", args: ["x": AnyCodable(100.0), "y": AnyCodable(100.0)])
+        [ComputerDecision.action(click, explanation: nil), .action(click, explanation: nil), .finish(summary: "4")].forEach(decider.enqueue)
+        let coordinator = ComputerControlCoordinator(session: session, decisionProvider: decider, dispatcher: dispatcher,
+                                                     observationProvider: observation, driver: driver, apps: apps)
+        let tasks = TaskEngine(planner: ModelTaskPlanner(provider: Phase21Provider([])), dispatcher: dispatcher,
+                               denyPendingConfirmation: { gate.answer(.reject(reason: "Denied")) }, coordinator: coordinator)
+
+        await tasks.startAdaptiveDesktop(goal: "Add 2 and 2", scope: ComputerControlScope(bundleIdentifier: "com.apple.calculator"))
+        tasks.approvePlan()
+        #expect(await waitUntil { gate.isWaiting })
+
+        tasks.pauseDesktop(.userTakeover) // the panel's Pause, or a takeover, with the card still up
+        #expect(await waitUntil { if case .paused = tasks.run?.phase { true } else { false } })
+        guard case .paused(.stepFailed(_, let reason))? = tasks.run?.phase else { Issue.record("Expected a step pause"); return }
+        #expect(reason.contains(ComputerControlPauseReason.userTakeover.rawValue))
+        #expect(!gate.isWaiting)
+        #expect(driver.recordedEvents.isEmpty)
+
+        tasks.resolvePause(.retry) // the panel's Resume
+        #expect(await waitUntil { gate.isWaiting })
+        gate.answer(.approve)
+        #expect(await waitUntil { tasks.run?.isActive == false })
+        #expect(tasks.run?.phase == .finished(.succeeded))
+        #expect(driver.recordedEvents.contains(.click(point: CGPoint(x: 100, y: 100), button: .left, clickCount: 1)))
     }
 }

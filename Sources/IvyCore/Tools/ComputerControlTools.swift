@@ -59,17 +59,17 @@ public struct InputPreflight: Sendable {
 
     /// Clears an approved call for input. `keyboard` actions without an element also need the same focused control.
     func run(_ arguments: [String: AnyCodable], elementID: String?, keyboard: Bool) async throws -> ClearedTarget {
-        guard let scope = session.currentScope else { throw refusal(nil, "Computer control session is not active.") }
+        guard let scope = session.currentScope else { throw refusal(nil, "Computer control session is not active.", code: "inactive") }
         // Taken whether or not this attempt goes ahead: one approval, one action.
         guard let basis = session.takeApprovalBasis(for: arguments[Self.approvalIDKey]?.stringValue) else {
-            throw refusal(.staleTarget, "This action wasn't checked against the screen before approval. Nothing was sent.")
+            throw refusal(.staleTarget, "This action wasn't checked against the screen before approval. Nothing was sent.", code: "no-approval")
         }
         let name = await apps.displayName(scope.bundleIdentifier)
         guard let app = await apps.runningApplication(scope.bundleIdentifier) else {
-            throw refusal(.focusLost, "\(name) isn't open. Open \(name) first, then choose Retry. Nothing was sent.")
+            throw refusal(.focusLost, "\(name) isn't open. Open \(name) first, then choose Retry. Nothing was sent.", code: "not-running")
         }
         guard app.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
-            throw refusal(.scopeReviewRequired, "Ivy can't control its own windows. Nothing was sent.")
+            throw refusal(.scopeReviewRequired, "Ivy can't control its own windows. Nothing was sent.", code: "self")
         }
         if await apps.frontmostProcessIdentifier() != app.processIdentifier {
             _ = await apps.activate(app.processIdentifier)
@@ -78,17 +78,20 @@ public struct InputPreflight: Sendable {
         do {
             fresh = try await observationProvider.observe(session: session, scope: scope)
         } catch {
-            throw refusal(.staleTarget, "Couldn't re-check \(name) after approval: \(error.localizedDescription) Nothing was sent.")
+            throw refusal(.staleTarget, "Couldn't re-check \(name) after approval: \(error.localizedDescription) Nothing was sent.", code: "reobserve-failed")
         }
         if let why = ComputerActionVerifier.verifyWindowUnchanged(original: basis, fresh: fresh) {
-            throw refusal(.staleTarget, "\(why) Nothing was sent.")
+            throw refusal(.staleTarget, "\(why) Nothing was sent.", code: "window-changed")
         }
         if let elementID,
            case .failure(let why) = ComputerActionVerifier.verifyTargetFreshness(elementID: elementID, original: basis, fresh: fresh) {
-            throw refusal(.staleTarget, "The approved target changed: \(why.localizedDescription) Nothing was sent.")
+            throw refusal(.staleTarget, "The approved target changed: \(why.localizedDescription) Nothing was sent.", code: "target-changed")
+        }
+        if keyboard, fresh.focused?.role == SystemAccessibilityTreeTraverser.secureFieldRole {
+            throw refusal(nil, "The focused field in \(name) is a password field. Ivy never types into one. Nothing was sent.", code: "secure-field")
         }
         if keyboard, elementID == nil, let why = ComputerActionVerifier.verifyFocusUnchanged(original: basis, fresh: fresh) {
-            throw refusal(.staleTarget, "\(why) Nothing was sent.")
+            throw refusal(.staleTarget, "\(why) Nothing was sent.", code: "focus-changed")
         }
         let target = ClearedTarget(fresh: fresh, pid: app.processIdentifier, appName: name)
         try await ensureFront(target)
@@ -101,30 +104,38 @@ public struct InputPreflight: Sendable {
         await session.prepareForPointerInput()
         let clickThrough = session.clickThroughWindowNumbers
         guard let window = ComputerActionVerifier.windowFrame(of: target.fresh) else {
-            throw refusal(.staleTarget, "\(target.appName)'s window couldn't be located, so no pointer input was sent.")
+            throw refusal(.staleTarget, "\(target.appName)'s window couldn't be located, so no pointer input was sent.", code: "no-window")
         }
         for point in points {
             let at = "(\(Int(point.x)), \(Int(point.y)))"
             guard window.insetBy(dx: -1, dy: -1).contains(point) else {
-                throw refusal(nil, "\(at) is outside \(target.appName)'s window. Nothing was sent.")
+                throw refusal(nil, "\(at) is outside \(target.appName)'s window. Nothing was sent.", code: "outside-window")
             }
             guard await apps.processIdentifier(at: point, ignoringWindows: clickThrough) == target.pid else {
-                throw refusal(.staleTarget, "Something else is on top of \(target.appName) at \(at). Nothing was sent.")
+                throw refusal(.staleTarget, "Something else is on top of \(target.appName) at \(at). Nothing was sent.", code: "covered")
             }
         }
     }
 
     /// Events can only go to the app in front; checked right before input, and between parts of a long one.
     func ensureFront(_ target: ClearedTarget) async throws {
+        if case .paused(_, _, let reason) = session.state {
+            throw refusal(nil, "Paused: \(reason.rawValue).", code: "paused")
+        }
         guard await apps.frontmostProcessIdentifier() == target.pid else {
-            throw refusal(.focusLost, "\(target.appName) isn't in front, so input could land in another app.")
+            throw refusal(.focusLost, "\(target.appName) isn't in front, so input could land in another app.", code: "not-front")
         }
     }
 
-    /// Posts input with the takeover monitor told it is Ivy's own, before and after.
+    /// Posts input with the takeover monitor told it is Ivy's own, before and after. Only during this does the
+    /// user's own mouse or keyboard count as a takeover.
     func synthetic(_ input: () async throws -> Void) async throws {
         session.noteSyntheticInput()
-        defer { session.noteSyntheticInput() }
+        session.setDeliveringInput(true)
+        defer {
+            session.setDeliveringInput(false)
+            session.noteSyntheticInput()
+        }
         try await input()
     }
 
@@ -141,7 +152,9 @@ public struct InputPreflight: Sendable {
         return "element '\(id)' (\(clip(element.role))\(label))"
     }
 
-    private func refusal(_ reason: ComputerControlPauseReason?, _ message: String) -> InputRefusal {
+    /// `code` goes to the log with the app's bundle id; the message (which can name the app's controls) doesn't.
+    private func refusal(_ reason: ComputerControlPauseReason?, _ message: String, code: String) -> InputRefusal {
+        print("[DESKTOP] refused code=\(code) app=\(session.currentScope?.bundleIdentifier ?? "none")")
         if let reason { session.pause(reason: reason) }
         return InputRefusal(errorDescription: message)
     }

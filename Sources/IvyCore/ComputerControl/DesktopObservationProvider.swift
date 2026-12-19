@@ -294,10 +294,20 @@ public final class SystemAccessibilityTreeTraverser: AccessibilityTreeTraversing
         guard let point = Self.axValue(attribute(kAXPositionAttribute), .cgPoint, CGPoint.zero),
               let size = Self.axValue(attribute(kAXSizeAttribute), .cgSize, CGSize.zero) else { return nil }
         // A secure field's role and frame are compared; its value is never read.
-        return FocusedControl(role: (attribute(kAXRoleAttribute) as? String) ?? "AXUnknown",
+        let role = (attribute(kAXRoleAttribute) as? String) ?? "AXUnknown"
+        let secure = Self.isSecureField(role: role, subrole: attribute(kAXSubroleAttribute) as? String)
+        return FocusedControl(role: secure ? Self.secureFieldRole : role,
                               title: ((attribute(kAXTitleAttribute) ?? attribute(kAXDescriptionAttribute)) as? String).map(SecretRedactor.redact),
                               frame: CGRect(origin: point, size: size),
                               identifier: attribute(kAXIdentifierAttribute) as? String)
+    }
+
+    /// What a password field is reported as here. AppKit gives it role `AXTextField` and subrole `AXSecureTextField`,
+    /// so the subrole is what identifies it; the role is checked too for apps that report it there.
+    public static let secureFieldRole = kAXSecureTextFieldSubrole as String
+
+    public static func isSecureField(role: String?, subrole: String?) -> Bool {
+        role == secureFieldRole || subrole == secureFieldRole
     }
 
     /// Reads a CoreGraphics value out of an attribute, or nil when the app returned something that isn't an AXValue
@@ -325,7 +335,9 @@ public final class SystemAccessibilityTreeTraverser: AccessibilityTreeTraversing
         let role = (roleValue as? String) ?? "AXUnknown"
 
         // Sensitive field exclusion
-        if role == "AXSecureTextField" {
+        var subroleValue: AnyObject?
+        AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subroleValue)
+        if Self.isSecureField(role: role, subrole: subroleValue as? String) {
             // Secure passwords and tokens must not be read or exposed
             return
         }

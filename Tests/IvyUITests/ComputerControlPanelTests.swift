@@ -97,8 +97,10 @@ struct ComputerControlPanelTests {
         #expect(controller.feedbackState.stepCount == 3)
         #expect(controller.feedbackState.targetPoint == CGPoint(x: 70, y: 70))
 
-        // Physical takeover triggers pause
+        // Physical takeover while Ivy is posting an approved action's input triggers pause
+        session.setDeliveringInput(true)
         takeover.simulatePhysicalTakeover(reason: .userTakeover)
+        session.setDeliveringInput(false)
         for _ in 0..<30 {
             if controller.feedbackState.isPaused { break }
             try? await Task.sleep(nanoseconds: 10_000_000)
@@ -158,6 +160,28 @@ struct ComputerControlPanelTests {
         // A status update while the click is being posted must not bring the highlight back.
         controller.update(status: "Clicking 4")
         #expect(!controller.isHighlightVisible)
+        controller.hide()
+    }
+
+    @Test("Clicks and keys while no approved input is being posted never pause; during it they pause the task")
+    func takeoverOnlyDuringInput() async throws {
+        let session = makeSession()
+        let takeover = MockPhysicalTakeoverMonitor()
+        let controller = ComputerControlPanelController(session: session, takeoverMonitor: takeover)
+        let routed = OSAllocatedUnfairLock<[ComputerControlPauseReason]>(initialState: [])
+        controller.onPause = { reason in routed.withLock { $0.append(reason) } }
+        controller.show(initialStatus: "Waiting for approval")
+
+        takeover.simulatePhysicalTakeover(reason: .userTakeover) // e.g. the user takes a screenshot while the card waits
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(routed.withLock { $0 }.isEmpty)
+        #expect(session.state.isActive)
+
+        session.setDeliveringInput(true)
+        takeover.simulatePhysicalTakeover(reason: .userTakeover)
+        session.setDeliveringInput(false)
+        for _ in 0..<50 where routed.withLock({ $0 }).isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(routed.withLock { $0 } == [.userTakeover]) // to the task, so a waiting card is denied and Resume works
         controller.hide()
     }
 

@@ -405,6 +405,15 @@ public final class ComputerControlCoordinator: ObservableObject {
                     return permissionDenied()
                 }
 
+                // The panel's Pause (or a takeover) while the card waited denies the card: report that pause, not a decline.
+                if response.isCancelled || response.isSafetyRejection, case .paused(_, _, let reason) = session.state {
+                    let why = "Paused: \(reason.rawValue). Choose Retry to continue."
+                    taskStep.status = .failed(why)
+                    onStepUpdated(taskStep)
+                    feedbackController?.pause(reason: reason)
+                    return .paused(.stepFailed(stepID: stepID, reason: why))
+                }
+
                 if response.isCancelled || response.isSafetyRejection {
                     taskStep.status = .failed("Action declined by user.")
                     onStepUpdated(taskStep)

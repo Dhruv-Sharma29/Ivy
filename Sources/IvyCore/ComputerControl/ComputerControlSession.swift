@@ -50,6 +50,8 @@ public final class ComputerControlSession: @unchecked Sendable {
         var syntheticInputHandler: (@Sendable () -> Void)? = nil
         var beforePointerInput: (@Sendable () async -> Void)? = nil
         var clickThroughWindowNumbers: Set<Int> = []
+        var deliveringInput = false
+        var inputEndedAt: Date = .distantPast
     }
 
     public init(id: UUID = UUID(), clock: @escaping @Sendable () -> Date = { Date() }) {
@@ -114,6 +116,27 @@ public final class ComputerControlSession: @unchecked Sendable {
 
     public func setClickThroughWindowNumbers(_ numbers: Set<Int>) {
         lock.withLock { $0.clickThroughWindowNumbers = numbers }
+    }
+
+    /// How long after an approved action's input ends a physical event still counts as taking it over: covers the
+    /// delay before the global monitor sees an event the user made during the input.
+    public static let takeoverGrace: TimeInterval = 0.25
+
+    /// Set by the input tools for exactly the time an approved action's input is being posted.
+    public func setDeliveringInput(_ delivering: Bool) {
+        let now = clock()
+        lock.withLock { s in
+            if s.deliveringInput && !delivering { s.inputEndedAt = now }
+            s.deliveringInput = delivering
+        }
+    }
+
+    /// Whether the user's mouse or keyboard would be taking over Ivy's input right now. Clicks and keys while an
+    /// approval card waits, or while Ivy observes or decides, are the user's own business: what they change is
+    /// caught by the post-approval comparison, not by pausing.
+    public var isDeliveringInput: Bool {
+        let now = clock()
+        return lock.withLock { $0.deliveringInput || now.timeIntervalSince($0.inputEndedAt) <= Self.takeoverGrace }
     }
 
     /// Called by the input tools immediately before and after they post synthetic events.
@@ -202,12 +225,14 @@ public final class ComputerControlSession: @unchecked Sendable {
 
     /// Pauses the session (e.g. user takeover or window focus loss).
     public func pause(reason: ComputerControlPauseReason) {
-        lock.withLock { state in
-            if case .active(let goal, let scope, _) = state.state {
-                state.currentToken = nil
-                state.state = .paused(goal: goal, scope: scope, reason: reason)
-            }
+        let paused = lock.withLock { state -> ComputerControlScope? in
+            guard case .active(let goal, let scope, _) = state.state else { return nil }
+            state.currentToken = nil
+            state.state = .paused(goal: goal, scope: scope, reason: reason)
+            return scope
         }
+        // Evidence for real runs: a reason code and the app, never screen or typed text.
+        if let paused { print("[DESKTOP] paused reason=\(reason) app=\(paused.bundleIdentifier)") }
     }
 
     /// Resumes a paused session, issuing a fresh observation token.
