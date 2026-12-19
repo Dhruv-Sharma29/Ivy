@@ -36,6 +36,10 @@ public final class SystemPhysicalTakeoverMonitor: PhysicalTakeoverMonitoring, @u
         }
     }
 
+    /// Clicking and dragging in another app is a takeover; merely moving the pointer is not, since the user
+    /// moves it across other apps on the way to Ivy's own approval card (roadmap: typing/clicking/dragging).
+    static let takeoverMouseEvents: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .leftMouseDragged]
+
     public func startMonitoring(onTakeover: @escaping @Sendable (ComputerControlPauseReason) -> Void) {
         state.withLock { s in
             guard !s.isMonitoring else { return }
@@ -43,7 +47,7 @@ public final class SystemPhysicalTakeoverMonitor: PhysicalTakeoverMonitoring, @u
             s.onTakeover = onTakeover
 
             #if os(macOS)
-            let mouseMask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDown, .rightMouseDown]
+            let mouseMask = Self.takeoverMouseEvents
             let keyMask: NSEvent.EventTypeMask = [.keyDown]
 
             if let mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: mouseMask, handler: { [weak self] _ in

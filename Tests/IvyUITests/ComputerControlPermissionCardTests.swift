@@ -111,4 +111,29 @@ struct ComputerControlPermissionCardTests {
         controller.stop()
         #expect(!takeover.isMonitoring)
     }
+
+    @Test("The panel's Stop and Resume go to the task when routed; otherwise they act on the session")
+    func panelRouting() {
+        let session = ComputerControlSession()
+        _ = session.start(goal: "Add", scope: ComputerControlScope(bundleIdentifier: "com.apple.calculator", isAuthorized: true))
+        let controller = ComputerControlPanelController(session: session, takeoverMonitor: MockPhysicalTakeoverMonitor())
+        var routed: [String] = []
+        controller.onStop = { routed.append("stop") }
+        controller.onResume = { routed.append("resume") }
+        controller.requestResume()
+        controller.requestStop()
+        #expect(routed == ["resume", "stop"])
+        #expect(session.state.isActive) // routed: the task engine decides, not the panel
+
+        controller.onStop = nil
+        controller.requestStop()
+        #expect(!session.state.isActive)
+    }
+
+    @Test("Moving the pointer is not a takeover; clicking or dragging in another app is")
+    func takeoverEvents() {
+        let mask = SystemPhysicalTakeoverMonitor.takeoverMouseEvents
+        #expect(!mask.contains(.mouseMoved))
+        #expect(mask.contains(.leftMouseDown) && mask.contains(.rightMouseDown) && mask.contains(.leftMouseDragged))
+    }
 }

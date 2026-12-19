@@ -91,6 +91,20 @@ public final class ComputerControlCoordinator: ObservableObject {
         return .paused(.permission(.accessibility))
     }
 
+    /// Why the loop must stop now, if it must. Stop or a cancelled task ends it; a pause from outside the loop
+    /// (physical takeover, the panel's Pause) leaves the task paused and resumable, never cancelled.
+    private func interruption(_ isTaskCancelled: () -> Bool, stepID: String) -> ComputerControlRunResult? {
+        if isCancelled || isTaskCancelled() { return .cancelled }
+        switch session.state {
+        case .active:
+            return nil
+        case .paused(_, _, let reason):
+            return .paused(.stepFailed(stepID: stepID, reason: "Paused: \(reason.rawValue). Choose Retry to continue."))
+        case .idle, .requested, .completed, .cancelled, .failed:
+            return .cancelled
+        }
+    }
+
     /// Runs the sequential observe -> decide -> execute loop for the given goal and scope.
     public func runLoop(
         runID: UUID,
@@ -118,7 +132,10 @@ public final class ComputerControlCoordinator: ObservableObject {
 
         feedbackController?.updateStatus("Starting desktop session for \(scope.bundleIdentifier)...")
 
-        while !isCancelled && !isTaskCancelled() && session.state.isActive {
+        while true {
+            if let interrupted = interruption(isTaskCancelled, stepID: "\(stepCount)") {
+                return interrupted
+            }
             // Check budget constraints
             if stepCount >= budget.maxSteps {
                 session.pause(reason: .budgetExhausted)
@@ -150,8 +167,8 @@ public final class ComputerControlCoordinator: ObservableObject {
             totalToolCalls += 1
             let obsResponse = await dispatcher.dispatch(obsCall)
 
-            guard !isCancelled && !isTaskCancelled() && session.state.isActive else {
-                return .cancelled
+            if let interrupted = interruption(isTaskCancelled, stepID: "\(stepCount)") {
+                return interrupted
             }
 
             if obsResponse.isCancelled || obsResponse.isSafetyRejection {
@@ -196,8 +213,8 @@ public final class ComputerControlCoordinator: ObservableObject {
                 return .paused(.stepFailed(stepID: "\(stepCount)", reason: "Model decision invalid or rejected: \(error.localizedDescription)"))
             }
 
-            guard !isCancelled && !isTaskCancelled() && session.state.isActive else {
-                return .cancelled
+            if let interrupted = interruption(isTaskCancelled, stepID: "\(stepCount)") {
+                return interrupted
             }
 
             // 3. Process decision
@@ -251,21 +268,34 @@ public final class ComputerControlCoordinator: ObservableObject {
                 taskStep.status = .running
                 onStepCreated(taskStep)
 
-                // Verify target element freshness before dispatch
+                // The model chose this element from an earlier observation (and time passed while it decided):
+                // re-resolve it in a fresh one, and never act on a target that moved, vanished or changed app.
                 if let elementID = call.args["element_id"]?.stringValue {
-                    let freshness = ComputerActionVerifier.verifyTargetFreshness(
-                        elementID: elementID,
-                        original: observation,
-                        fresh: observation
-                    )
-                    if case .failure(let failure) = freshness {
+                    let reason: String
+                    do {
+                        let fresh = try await observationProvider.observe(session: session, scope: scope)
+                        switch ComputerActionVerifier.verifyTargetFreshness(elementID: elementID, original: observation, fresh: fresh) {
+                        case .success:
+                            reason = ""
+                        case .failure(.targetInvalidated(let why)):
+                            reason = why
+                        case .failure(let other):
+                            reason = "Target '\(elementID)' could not be confirmed: \(other.localizedDescription)"
+                        }
+                    } catch {
+                        reason = "Couldn't re-check the target: \(error.localizedDescription)"
+                    }
+                    if let interrupted = interruption(isTaskCancelled, stepID: stepID) {
+                        taskStep.status = .cancelled
+                        onStepUpdated(taskStep)
+                        return interrupted
+                    }
+                    if !reason.isEmpty {
                         session.pause(reason: .staleTarget)
                         feedbackController?.pause(reason: .staleTarget)
-                        if case .targetInvalidated(let reason) = failure {
-                            taskStep.status = .failed("Target element moved or invalidated: \(reason)")
-                            onStepUpdated(taskStep)
-                            return .paused(.stepFailed(stepID: stepID, reason: reason))
-                        }
+                        taskStep.status = .failed("Target changed before acting: \(reason)")
+                        onStepUpdated(taskStep)
+                        return .paused(.stepFailed(stepID: stepID, reason: reason))
                     }
                 }
 
@@ -436,9 +466,5 @@ public final class ComputerControlCoordinator: ObservableObject {
             }
         }
 
-        if isCancelled || isTaskCancelled() || !session.state.isActive {
-            return .cancelled
-        }
-        return .succeeded(summary: "Control loop ended.")
     }
 }

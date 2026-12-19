@@ -34,6 +34,26 @@ struct ComputerControlWiringTests {
         }
     }
 
+    /// Calculator's "4" key. From call `changesAfter + 1` on it has moved 120 points or, with `takeoverAt`, that
+    /// call first pauses the session the way a physical takeover does.
+    private final class ScriptedObservation: DesktopObservationProviding, Sendable {
+        private let calls = OSAllocatedUnfairLock(initialState: 0)
+        private let changesAfter: Int
+        private let takeoverAt: Int?
+        init(changesAfter: Int = .max, takeoverAt: Int? = nil) {
+            self.changesAfter = changesAfter
+            self.takeoverAt = takeoverAt
+        }
+        func observe(session: ComputerControlSession, scope: ComputerControlScope) async throws -> DesktopObservation {
+            let call = calls.withLock { count in count += 1; return count }
+            if call == takeoverAt { session.pause(reason: .userTakeover) }
+            let x: CGFloat = call > changesAfter ? 130 : 10
+            let key = UIElementSnapshot(id: "key_4", role: "AXButton", title: "4", frame: CGRect(x: x, y: 10, width: 20, height: 20))
+            let token = session.currentToken ?? ObservationToken(sessionID: session.id, revision: 0)
+            return DesktopObservation(sessionID: session.id, token: token, scope: scope, elements: [key])
+        }
+    }
+
     private static let calculator = ComputerControlScope(bundleIdentifier: "com.apple.calculator", isAuthorized: true)
     private static let finish = ModelTurnResponse(text: #"{"decision":"finish","summary":"Calculator shows 4"}"#)
     private static let ask = ModelTurnResponse(text: #"{"decision":"ask","reason":"Which numbers?"}"#)
@@ -51,9 +71,8 @@ struct ComputerControlWiringTests {
     private func desktopEngine(_ provider: Phase21Provider, session: ComputerControlSession, coordinated: Bool = true,
                                permissions: any PermissionManaging = MockPermissionManager(),
                                gate: any SafetyGateProtocol = DeclineRiskyGate(),
-                               driver: MockComputerInputDriver = MockComputerInputDriver()) -> (TaskEngine, ComputerControlCoordinator) {
-        let key = UIElementSnapshot(id: "key_4", role: "AXButton", title: "4", frame: CGRect(x: 10, y: 10, width: 20, height: 20))
-        let observation = MockDesktopObservationProvider(defaultElements: [key])
+                               driver: MockComputerInputDriver = MockComputerInputDriver(),
+                               observation: any DesktopObservationProviding = ScriptedObservation()) -> (TaskEngine, ComputerControlCoordinator) {
         let registry = ToolRegistry(tools: ComputerControlTools.all(session: session, driver: driver, observationProvider: observation))
         let dispatcher = ToolDispatcher(registry: registry, safetyGate: gate, permissions: permissions)
         let coordinator = ComputerControlCoordinator(session: session, decisionProvider: GeminiComputerDecisionProvider(provider: provider),
@@ -296,5 +315,63 @@ struct ComputerControlWiringTests {
             #expect(AppRouter.parse(try #require(URL(string: link))) == nil, "\(link)")
         }
         #expect(AppRouter.parse(try #require(URL(string: "ivy://new"))) != nil)
+    }
+
+    @Test("An element that moved after the model chose it is not clicked; an unchanged one is")
+    func staleTargetIsNotClicked() async throws {
+        let click = FunctionCall(name: "ui_click", args: ["element_id": AnyCodable("key_4")])
+        // Observations 1-2 (ui_observe, the decision's basis) see the key; the pre-dispatch re-check sees it moved.
+        let movedDriver = MockComputerInputDriver()
+        let (moved, _) = desktopEngine(Phase21Provider([ModelTurnResponse(functionCalls: [click])]), session: ComputerControlSession(),
+                                       gate: ApproveAllGate(), driver: movedDriver, observation: ScriptedObservation(changesAfter: 2))
+        await moved.startAdaptiveDesktop(goal: "Press 4", scope: Self.calculator)
+        moved.approvePlan()
+        try await waitUntil { isPaused(moved) }
+        #expect(movedDriver.recordedEvents.isEmpty)
+        let step = try #require(moved.run?.plan.steps.last)
+        guard case .failed(let why) = step.status else { Issue.record("Expected a failed step, got \(step.status)"); return }
+        #expect(why.hasPrefix("Target changed before acting"))
+        #expect(why.contains("moved materially"))
+
+        let steadyDriver = MockComputerInputDriver()
+        let (steady, _) = desktopEngine(Phase21Provider([ModelTurnResponse(functionCalls: [click]), Self.finish]), session: ComputerControlSession(),
+                                        gate: ApproveAllGate(), driver: steadyDriver)
+        await steady.startAdaptiveDesktop(goal: "Press 4", scope: Self.calculator)
+        steady.approvePlan()
+        try await waitUntil { steady.run?.isActive == false }
+        #expect(!steadyDriver.recordedEvents.isEmpty)
+    }
+
+    @Test("A physical takeover pauses the task instead of cancelling it; Retry continues")
+    func takeoverPausesAndResumes() async throws {
+        let provider = Phase21Provider([Self.finish, Self.finish])
+        let session = ComputerControlSession()
+        let (engine, _) = desktopEngine(provider, session: session, observation: ScriptedObservation(takeoverAt: 2))
+        await engine.startAdaptiveDesktop(goal: "Add", scope: Self.calculator)
+        engine.approvePlan()
+        try await waitUntil { isPaused(engine) }
+        guard case .paused(.stepFailed(_, let reason))? = engine.run?.phase else {
+            Issue.record("Expected a step pause, got \(String(describing: engine.run?.phase))"); return
+        }
+        #expect(reason.contains(ComputerControlPauseReason.userTakeover.rawValue))
+        #expect(engine.run?.report == nil)
+
+        engine.resolvePause(.retry)
+        try await waitUntil { engine.run?.isActive == false }
+        #expect(engine.run?.phase == .finished(.succeeded))
+    }
+
+    @Test("Declining the scope card observes, asks and sends nothing")
+    func scopeDenied() async {
+        let provider = Phase21Provider([Self.finish])
+        let session = ComputerControlSession()
+        let driver = MockComputerInputDriver()
+        let (engine, _) = desktopEngine(provider, session: session, gate: ApproveAllGate(), driver: driver)
+        await engine.startAdaptiveDesktop(goal: "Add", scope: Self.calculator)
+        engine.cancel()
+        #expect(engine.run?.phase == .finished(.cancelled))
+        #expect(session.state.isActive == false)
+        #expect(driver.recordedEvents.isEmpty)
+        #expect(await provider.requests.isEmpty)
     }
 }

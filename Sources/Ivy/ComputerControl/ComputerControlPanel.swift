@@ -198,6 +198,10 @@ public final class ComputerControlPanelController: ObservableObject {
     private let takeoverMonitor: PhysicalTakeoverMonitoring
     private var panelWindow: ComputerControlFloatingPanel?
     private var highlightWindow: TargetHighlightOverlayPanel?
+    /// Set by the app so the panel's Stop ends the whole task (denying any open approval card) and its Resume
+    /// continues the paused task. Without them the buttons act on the session alone.
+    public var onStop: (@MainActor () -> Void)?
+    public var onResume: (@MainActor () -> Void)?
 
     public init(
         session: ComputerControlSession,
@@ -285,6 +289,16 @@ public final class ComputerControlPanelController: ObservableObject {
         panelWindow = nil
     }
 
+    /// The panel's Stop button: ends the whole task when the app routed it there.
+    func requestStop() {
+        if let onStop { onStop() } else { stop(reason: "Stopped from control panel") }
+    }
+
+    /// The panel's Resume button: continues the paused task when the app routed it there.
+    func requestResume() {
+        if let onResume { onResume() } else { resume() }
+    }
+
     public func handleTakeover(reason: ComputerControlPauseReason) {
         pause(reason: reason)
     }
@@ -298,8 +312,8 @@ public final class ComputerControlPanelController: ObservableObject {
             isPaused: feedbackState.isPaused,
             pauseReason: feedbackState.pauseReason,
             onPause: { [weak self] in self?.pause(reason: .userRequested) },
-            onResume: { [weak self] in self?.resume() },
-            onStop: { [weak self] in self?.stop(reason: "Stopped from control panel") }
+            onResume: { [weak self] in self?.requestResume() },
+            onStop: { [weak self] in self?.requestStop() }
         )
     }
 
