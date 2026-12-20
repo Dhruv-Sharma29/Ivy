@@ -18,7 +18,7 @@ when it controls an app. Both carry the identity, so the rest of the interface s
 |---|---|---|---|
 | 1 | **Presence** | Companion (restyled, same character) | Shows Ivy's state at a glance (idle, listening, thinking, speaking, acting, needs approval), with live captions and compact approvals beside it |
 | 2 | **Summon** | Command bar, Home "start something", quick-chat bar, menu-bar popover | One shortcut: hold ⌃⌥Space to talk, or tap it to type. You can attach the screen from here |
-| 3 | **Activity** | Home, Chat, Library, Tasks, sidebar | One window. The current task and any pending approval sit at the top, with one searchable timeline of past conversations and tasks below |
+| 3 | **Activity** | Home, Chat, Library, Tasks, sidebar | One window. The current task and any pending approval head the timeline, with past conversations and tasks below; an approval opens as the window's native sheet |
 | 4 | **Trust** | Permissions, Privacy & Data, Personalization › Memory, Settings › Trust grants | What Ivy may do without asking, what it remembers, macOS permission status, and your data |
 | 5 | **Settings** | Nine panes | One short page with about 11 items |
 
@@ -32,7 +32,7 @@ There is no popover. The dead `IvyPopoverView` (722 lines, never constructed) is
 
 - A pending approval cannot be missed. All three surfaces show it at once:
   - Presence turns amber and shows the compact card.
-  - Activity pins the full card at the top of the window.
+  - Activity shows it as its native approval sheet (modal, full request, ⌘Return scoped to the sheet), and "Now" in the timeline says an approval is waiting.
   - The Activity window comes forward when the approval was not started from another app.
 - An approval is never auto-dismissed. It ends only on a click (or ⌘Return), Cancel, Stop, or the existing
   stale-card rules in `IvyCore`.
@@ -109,15 +109,15 @@ The companion character, its sprite sheets and its moods stay exactly as they ar
 ### 3. Activity
 
 ```
-┌ Activity ─────────────────────────────────────────────────────────────┐
-│ [search conversations and tasks]          │  ⚠ Approval waiting        │
-│ NOW                                       │  ┌ full card, pinned ─────┐ │
+┌ Ivy ──────────────────────────────────────────────────────────────────┐
+│ [search conversations and tasks]          │  conversation / task detail │
+│ NOW                                       │  …                          │
+│  ⚠ Approval waiting                       │  ┌ approval sheet ────────┐ │
 │  ● Task: tidy Downloads (step 2/4)        │  │ Run Shell Command      │ │
-│ TODAY                                     │  │ …detail…  [Cancel][Do it]│
-│  ○ What needs my reply today?             │  └────────────────────────┘ │
-│  ○ Morning briefing                       │  conversation / task detail │
-│ YESTERDAY                                 │  …                          │
-│  ○ …                                      │  [ composer ]               │
+│ TODAY                                     │  │ …full request…         │ │
+│  ○ What needs my reply today?             │  │      [Cancel] [Do it]  │ │
+│  ○ Morning briefing                       │  └────────────────────────┘ │
+│ YESTERDAY                                 │  [ composer ]               │
 └───────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -126,7 +126,7 @@ The companion character, its sprite sheets and its moods stay exactly as they ar
     followed by day groups. Conversations and tasks are mixed, each marked with a symbol.
   - The detail pane shows the selected conversation (messages, composer, attachments) or the selected task
     (plan, steps, report).
-  - The pinned approval card always sits at the top of the detail pane, whatever is selected.
+  - An approval opens as the window's native sheet (today's `ConfirmationSheetView`), whatever is selected. The sheet is kept because it is modal, shows the whole request and scopes ⌘Return; a pinned card would need new safety work to match it.
 - Library features (pin, archive, export, search) move into the timeline's context menu and toolbar.
 - Home's "start something" goes away. Summon and the composer cover it.
 - Window: minimum 720×480, resizable, with full screen supported. Every command is also in the menu bar.
