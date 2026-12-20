@@ -40,6 +40,8 @@ public protocol ComputerControlFeedbackManaging: AnyObject {
     func updateStatus(_ status: String)
     func updateTarget(element: UIElementSnapshot?, point: CGPoint?)
     func clearTarget()
+    /// Ivy's input for an approved action was just sent (the cursor marks a click or typing).
+    func didSendInput(_ kind: ComputerControlActionKind)
     func pause(reason: ComputerControlPauseReason)
     func resume()
     func stop()
@@ -51,6 +53,7 @@ public final class MockComputerControlFeedbackManager: ComputerControlFeedbackMa
     public private(set) var statusUpdates: [String] = []
     public private(set) var targetUpdates: [(element: UIElementSnapshot?, point: CGPoint?)] = []
     public private(set) var clearTargetCount = 0
+    public private(set) var sentInputs: [ComputerControlActionKind] = []
     public private(set) var pauseCount = 0
     public private(set) var resumeCount = 0
     public private(set) var stopCount = 0
@@ -67,6 +70,10 @@ public final class MockComputerControlFeedbackManager: ComputerControlFeedbackMa
 
     public func clearTarget() {
         clearTargetCount += 1
+    }
+
+    public func didSendInput(_ kind: ComputerControlActionKind) {
+        sentInputs.append(kind)
     }
 
     public func pause(reason: ComputerControlPauseReason) {

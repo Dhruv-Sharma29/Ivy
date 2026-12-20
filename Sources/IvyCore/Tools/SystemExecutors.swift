@@ -187,7 +187,8 @@ public struct SystemScreenCapturer: ScreenCapturing {
         guard let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) ?? content.displays.first else {
             throw ToolError.executionFailed("no display is available to capture.")
         }
-        let filter = SCContentFilter(display: display, excludingWindows: [])
+        let overlays = content.windows.filter { CaptureExclusion.contains($0.windowID) }
+        let filter = SCContentFilter(display: display, excludingWindows: overlays)
         let configuration = SCStreamConfiguration()
         configuration.width = Int(filter.contentRect.width * CGFloat(filter.pointPixelScale))
         configuration.height = Int(filter.contentRect.height * CGFloat(filter.pointPixelScale))

@@ -204,6 +204,8 @@ public final class ComputerControlPanelController: ObservableObject {
     static let doubleEscapeWindow: TimeInterval = 0.6
     private var panelWindow: ComputerControlFloatingPanel?
     private var highlightWindow: TargetHighlightOverlayPanel?
+    /// Ivy's own leaf pointer, at each action's target from before its approval card until the input is sent.
+    let cursor: LeafCursorController
     /// Set by the app so the panel's Stop ends the whole task (denying any open approval card) and its Resume
     /// continues the paused task. Without them the buttons act on the session alone.
     public var onStop: (@MainActor () -> Void)?
@@ -215,11 +217,13 @@ public final class ComputerControlPanelController: ObservableObject {
     public init(
         session: ComputerControlSession,
         takeoverMonitor: PhysicalTakeoverMonitoring = SystemPhysicalTakeoverMonitor(),
-        stopHotkey: GlobalHotkeyManaging = SystemGlobalHotkeyManager()
+        stopHotkey: GlobalHotkeyManaging = SystemGlobalHotkeyManager(),
+        cursor: LeafCursorController = LeafCursorController()
     ) {
         self.session = session
         self.takeoverMonitor = takeoverMonitor
         self.stopHotkey = stopHotkey
+        self.cursor = cursor
         // Ivy's own clicks and keystrokes reach the global monitor too; without this they read as a takeover.
         session.setSyntheticInputHandler { takeoverMonitor.notifySyntheticEvent() }
         self.feedbackState = ComputerControlFeedbackState(
@@ -326,6 +330,7 @@ public final class ComputerControlPanelController: ObservableObject {
         feedbackState.isPaused = true
         feedbackState.pauseReason = reason
         panelWindow?.contentView = NSHostingView(rootView: makePanelRootView())
+        cursor.pause()
         hideHighlight()
     }
 
@@ -351,6 +356,7 @@ public final class ComputerControlPanelController: ObservableObject {
     public func hide() {
         takeoverMonitor.stopMonitoring()
         disarmStopKeys()
+        cursor.hide()
         hideHighlight()
         panelWindow?.orderOut(nil)
         panelWindow = nil
@@ -421,13 +427,18 @@ public final class ComputerControlPanelController: ObservableObject {
         if !window.isVisible {
             window.orderFrontRegardless()
         }
-        session.setClickThroughWindowNumbers([window.windowNumber])
+        syncClickThrough()
     }
 
     private func hideHighlight() {
         highlightWindow?.orderOut(nil)
         highlightWindow = nil
-        session.setClickThroughWindowNumbers([])
+        syncClickThrough()
+    }
+
+    /// Ivy's overlays that clicks pass through, so the hit-test looks past them: the highlight and the leaf cursor.
+    private func syncClickThrough() {
+        session.setClickThroughWindowNumbers(Set([highlightWindow?.windowNumber, cursor.windowNumber].compactMap { $0 }))
     }
 }
 
@@ -442,6 +453,10 @@ extension ComputerControlPanelController: ComputerControlFeedbackManaging {
     }
 
     public func updateTarget(element: UIElementSnapshot?, point: CGPoint?) {
+        // Only an approved, running session shows the leaf; it stays on the target while the approval card waits.
+        if let point, session.state.isActive {
+            cursor.move(to: point)
+        }
         update(status: feedbackState.statusText, targetFrame: element?.frame, targetPoint: point)
     }
 
@@ -449,6 +464,10 @@ extension ComputerControlPanelController: ComputerControlFeedbackManaging {
         feedbackState.targetFrame = nil
         feedbackState.targetPoint = nil
         hideHighlight()
+    }
+
+    public func didSendInput(_ kind: ComputerControlActionKind) {
+        cursor.mark(kind)
     }
 
     public func stop() {

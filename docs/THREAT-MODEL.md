@@ -79,6 +79,7 @@ Desktop sessions add five more checks:
   - Text that matches a keyword list is wrapped in a tag; `]` is escaped and the closing tag survives truncation (`:200-218`).
   - A scope's window title is tagged when the scope has one (`ComputerDecisionProvider.swift:277-280`). Production scopes are built from a bundle ID alone, so in practice the window's title reaches the model as the root element's title, flattened and keyword-checked like any other element.
   - Every action still faces the validator, the pinned scope, a card and the preflight.
+  - Ivy's leaf cursor is excluded from captures (`sharingType = .none`, `CaptureExclusion` in the screenshot filter) and is never in the scoped app's accessibility tree, so it can't confuse the model or be used to spoof a target (`LeafCursorController.swift`, `SystemExecutors.swift`; test "The overlay is click-through, never key or main, on every space, and kept out of captures and hit-tests").
   - Tests: "Instructions in screen text cannot widen the scope or skip approval, even when the model obeys them"; "A long flagged value keeps its closing tag; a ']' inside can't close it; the window title is tagged on one line" (which also covers a role carrying a forged element line).
 - **Residual.** See Known limits. An injected action that looks plausible on its card (for example "click Send") depends on the user noticing.
 

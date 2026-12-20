@@ -150,6 +150,11 @@ its own card. macOS asks for Accessibility the first time. Stop with the floatin
 Escape pressed twice, or ⌃⌥⌘. (Control-Option-Command-Period). A physical click or key press while Ivy is
 sending input pauses the task.
 
+While a session runs, a small Ivy leaf shows where Ivy is about to act. It moves to each target before the
+card appears, pulses on a click and settles while typing. It is separate from your pointer, ignores clicks, and
+is left out of everything Ivy captures. It disappears when you pause, take over or stop, and when the task ends.
+With Reduce Motion on it stays still and jumps between targets.
+
 This is wired into the app and covered by offline tests only. It has not been accepted on real apps yet. The
 steps are in the [hardware checklist](verification/hardware-checklist.md). Voice can't start it.
 

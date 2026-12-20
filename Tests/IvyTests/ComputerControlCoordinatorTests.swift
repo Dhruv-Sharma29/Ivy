@@ -269,6 +269,37 @@ struct ComputerControlCoordinatorTests {
         #expect(harness.feedbackManager.targetUpdates.first?.element?.id == "btn_1")
     }
 
+    @Test("A screenshot-pixel target reaches the panel as a global point, and sent input is reported by kind")
+    @MainActor
+    func pixelTargetAndSentInputReachPanel() async throws {
+        let harness = Harness()
+        harness.observationProvider.setDefaultVisualMetadata(ScreenshotMetadata(
+            screenshotID: UUID(), dimensions: CGSize(width: 2_000, height: 1_600),
+            transform: ScreenshotCoordinateTransform(windowFrame: CGRect(x: 100, y: 100, width: 1_000, height: 800),
+                                                     imageSize: CGSize(width: 2_000, height: 1_600), scaleFactor: 2)))
+        _ = harness.session.start(goal: "Click the canvas", scope: harness.scope)
+        harness.decisionProvider.enqueue(.action(
+            FunctionCall(name: "ui_click", args: ["pixel_x": AnyCodable(600.0), "pixel_y": AnyCodable(400.0)]), explanation: "Click"))
+        harness.decisionProvider.enqueue(.action(FunctionCall(name: "ui_scroll", args: ["delta_y": AnyCodable(-3.0)]), explanation: "Scroll"))
+        harness.decisionProvider.enqueue(.finish(summary: "Done"))
+
+        let result = await harness.coordinator.runLoop(
+            runID: UUID(), goal: "Click the canvas", scope: harness.scope, budget: TaskBudget(maxSteps: 5, maxToolCalls: 10),
+            onStepCreated: { _ in }, onStepUpdated: { _ in }, onToolCallDispatched: {}, isTaskCancelled: { false })
+
+        #expect(result == .succeeded(summary: "Done"))
+        #expect(harness.feedbackManager.targetUpdates.map(\.point) == [CGPoint(x: 400, y: 300)])
+        #expect(harness.feedbackManager.sentInputs == [.click, .scroll])
+    }
+
+    @Test("Ivy's overlay windows are listed for exclusion from screen captures")
+    func captureExclusionRegistry() {
+        let id = CGWindowID(UInt32.random(in: 1_000_000...2_000_000))
+        #expect(!CaptureExclusion.contains(id))
+        CaptureExclusion.exclude(id)
+        #expect(CaptureExclusion.contains(id))
+    }
+
     // MARK: - 4. Budgets and All Primitive Calls Tracked Tests
 
     @Test("Step limit budget pause is enforced")

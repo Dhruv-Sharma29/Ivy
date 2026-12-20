@@ -366,6 +366,7 @@ public final class ComputerControlCoordinator: ObservableObject {
                             let globalPt = try visual.transform.pixelToGlobalPoint(pixelPoint: CGPoint(x: px, y: py))
                             finalArgs["x"] = AnyCodable(globalPt.x)
                             finalArgs["y"] = AnyCodable(globalPt.y)
+                            feedbackController?.updateTarget(element: nil, point: globalPt)
                         } catch {
                             session.pause(reason: .staleTarget)
                             feedbackController?.pause(reason: .staleTarget)
@@ -423,6 +424,9 @@ public final class ComputerControlCoordinator: ObservableObject {
                 }
 
                 if response.isSuccess {
+                    if let kind = ComputerControlActionKind(rawValue: call.name) {
+                        feedbackController?.didSendInput(kind)
+                    }
                     // Result verification: observe post-action state
                     var postObs: DesktopObservation? = nil
                     do {
