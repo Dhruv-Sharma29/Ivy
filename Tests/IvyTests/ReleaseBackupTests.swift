@@ -77,9 +77,9 @@ struct ReleaseBackupTests {
         #expect(!FileManager.default.fileExists(atPath: fixture.directory.appendingPathComponent("Backups/1.0").path))
         let settings = TemporarySettingsStore()
         var edited = settings.load()
-        edited.pushToTalkEnabled = false
+        edited.wakeWordEnabled = true
         try settings.save(edited)
-        #expect(settings.load().pushToTalkEnabled == false)
+        #expect(settings.load().wakeWordEnabled)
         let history = TemporaryConversationStore()
         var conversation = Conversation()
         #expect(throws: ConversationStoreError.self) { try history.update(conversation) }
@@ -131,7 +131,7 @@ struct ReleaseBackupTests {
         let environment = IvyAppEnvironment.production(credentials: FixedCredentialProvider([:]), prepareBackup: { throw CocoaError(.fileWriteOutOfSpace) })
         #expect(environment.brain.storageNotice?.contains("Existing data is untouched") == true)
         #expect(environment.conversationStore is TemporaryConversationStore)
-        #expect(environment.brain.persistsHistory == false && environment.settings.settings.pushToTalkEnabled == false)
+        #expect(environment.brain.persistsHistory == false)
         #expect(environment.needsOnboarding == false)
         #expect(environment.liveCoordinator.state == .idle)
         await environment.shutdown()

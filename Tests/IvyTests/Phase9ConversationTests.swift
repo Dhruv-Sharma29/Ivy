@@ -814,15 +814,13 @@ struct Phase9ExportTests {
 @Suite("Phase 9 - Environment wiring")
 @MainActor
 struct Phase9EnvironmentTests {
-    @Test("new settings default on, survive older saved settings, and reach the brain")
+    @Test("titles are always on, voice transcripts follow saved history, and both reach the brain")
     func settings() throws {
-        #expect(IvySettings.defaults.saveVoiceTranscripts && IvySettings.defaults.autoTitleConversations)
-        let old = try JSONDecoder().decode(IvySettings.self, from: Data(#"{"wakeWordEnabled":true}"#.utf8))
-        #expect(old.saveVoiceTranscripts && old.autoTitleConversations && old.wakeWordEnabled)
+        let old = try JSONDecoder().decode(IvySettings.self, from: Data(#"{"wakeWordEnabled":true,"saveVoiceTranscripts":true,"autoTitleConversations":false}"#.utf8))
+        #expect(old.wakeWordEnabled && old.persistConversationHistory)
 
         var custom = IvySettings.defaults
-        custom.saveVoiceTranscripts = false
-        custom.autoTitleConversations = false
+        custom.persistConversationHistory = false
         let session = MockGeminiLiveSession()
         let env = IvyAppEnvironment(settingsStore: InMemorySettingsStore(custom), credentials: FixedCredentialProvider([.geminiAPIKey: "k"]),
                                     conversationStore: InMemoryConversationStore(), geminiClient: Phase9Client(),
@@ -830,9 +828,8 @@ struct Phase9EnvironmentTests {
             GeminiLiveVoiceCoordinator(session: session, audioCapture: MockAudioCapture(), audioPlayer: MockLiveAudioPlayer(autoDrain: true),
                                        wakeWordDetector: MockWakeWordDetector())
         }
-        #expect(!env.brain.savesVoiceTranscripts && !env.brain.autoTitles)
-        env.settings.settings.saveVoiceTranscripts = true
-        env.settings.settings.autoTitleConversations = true
+        #expect(!env.brain.savesVoiceTranscripts && env.brain.autoTitles)
+        env.settings.settings.persistConversationHistory = true
         #expect(env.brain.savesVoiceTranscripts && env.brain.autoTitles)
 
         // The coordinator's transcripts are routed to the brain the library manages.

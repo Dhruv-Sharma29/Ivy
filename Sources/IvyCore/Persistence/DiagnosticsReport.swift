@@ -29,20 +29,15 @@ public enum DiagnosticsReport {
         lines.append("")
         lines.append("Settings")
         lines.append("  persistConversationHistory: \(settings.persistConversationHistory)")
-        lines.append("  restoreLastConversation: \(settings.restoreLastConversation)")
-        lines.append("  echoCancellation: \(settings.echoCancellation)")
-        lines.append("  pushToTalkEnabled: \(settings.pushToTalkEnabled)")
-        lines.append("  showLiveTranscript: \(settings.showLiveTranscript)")
+        lines.append("  pushToTalkShortcut: \(settings.pushToTalkShortcut.rawValue)")
         lines.append("  wakeWordEnabled: \(settings.wakeWordEnabled)")
-        lines.append("  voicePatience: \(settings.voicePatience.rawValue)")
-        lines.append("  pauseWakeWordWhenLocked: \(settings.pauseWakeWordWhenLocked)")
         if let wakeStats {
             lines.append("")
             lines.append("\"Hey Ivy\" this launch: fired \(wakeStats.fired), no request heard after \(wakeStats.unanswered) (likely false triggers)")
         }
         lines.append("")
         lines.append("Credentials (source only, never the value)")
-        for key in CredentialKey.allCases {
+        for key in CredentialKey.current {
             lines.append("  \(key.displayName): \(describe(credentials.source(for: key)))")
         }
         lines.append("")

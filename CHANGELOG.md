@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- UI v2 settings cut. Settings keep the voice shortcut, "Hey Ivy", Open at login, the Morning briefing and
+  its time, quiet hours, answer length, Show Ivy on screen, Save conversations, apps never shown to Ivy and
+  the Gemini key. The rest are fixed: echo cancellation (hands-free), pausing "Hey Ivy" while locked,
+  automatic titles, reopening the last conversation, push to talk, masking secrets in images and the idle
+  companion are on; text-only vision, keeping image text and the lone-"Ivy" interrupt are off; pause
+  tolerance and speaking pace are normal; voice transcripts follow Save conversations. The Proactive master
+  switch and reminder toggle fold into the Morning briefing routine. Calendar heads-ups are fixed: 10 minutes
+  before each event in the briefing's calendars, on whenever any are named, held during quiet hours.
+  Finished tasks no longer post a notification (they show in Ivy). Old settings files still load (a v1.1
+  fixture test checks every field).
+- ElevenLabs Read Aloud is removed: the message button, the notification's "Read to me", its key in
+  onboarding and settings, the three voice sliders and `IvyCore/Speech`. Live voice still speaks with Gemini.
+  Launch deletes any stored ElevenLabs key from the Keychain.
+
 - Push-to-talk now defaults to ⌃⌥Space (⌃⌥⌘Space stays available). macOS 27 uses ⌘⇧Space for Apple
   Intelligence, so a saved ⌘⇧Space choice falls back to the new default.
 

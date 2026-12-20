@@ -27,7 +27,7 @@ public final class SystemProactiveDeliverer: NSObject, ProactiveDelivering, UNUs
             UNNotificationAction(identifier: action.rawValue, title: title, options: foreground ? [.foreground] : [])
         }
         let standard = [action(.open, "Open in Ivy", foreground: true), action(.snooze, "Snooze 10 min"), action(.done, "Done"), action(.stop, "Stop these")]
-        let briefing = [action(.read, "Read to me"), action(.open, "Open in Ivy", foreground: true), action(.stop, "Stop these")]
+        let briefing = [action(.open, "Open in Ivy", foreground: true), action(.stop, "Stop these")]
         let center = UNUserNotificationCenter.current()
         center.setNotificationCategories([
             UNNotificationCategory(identifier: Self.category, actions: standard, intentIdentifiers: []),
@@ -36,7 +36,8 @@ public final class SystemProactiveDeliverer: NSObject, ProactiveDelivering, UNUs
         center.delegate = self
     }
 
-    /// Asks for notification permission. Called when the user turns Proactive Ivy on, never at launch.
+    /// Asks for notification permission. Called before the first notification (something the owner asked for,
+    /// switched on or started), never at launch.
     @discardableResult
     public func requestAuthorization() async -> Bool {
         guard isBundled else { return false }
@@ -51,6 +52,9 @@ public final class SystemProactiveDeliverer: NSObject, ProactiveDelivering, UNUs
     public func deliver(_ notification: ProactiveNotification) async throws {
         guard isBundled else {
             throw ToolError.executionFailed("notifications need Ivy.app (scripts/run-ivy-app.sh), not `swift run`.")
+        }
+        if await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined {
+            await requestAuthorization()
         }
         let content = UNMutableNotificationContent()
         content.title = notification.title

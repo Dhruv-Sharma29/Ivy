@@ -64,14 +64,13 @@ struct ToolCardView: View {
 struct ChatFeedView: View {
     let messages: [ChatMessage]
     @ObservedObject var activity: ToolActivity
-    @ObservedObject var voice: VoicePlaybackManager
     var onApplyDiff: ((String) -> Void)?
 
     var body: some View {
         ForEach(ChatFeedTimeline.items(messages: messages, records: activity.records)) { item in
             switch item {
             case .message(let message):
-                MessageRowView(message: message, voiceManager: voice, onApplyDiff: onApplyDiff)
+                MessageRowView(message: message, onApplyDiff: onApplyDiff)
             case .tool(let execution): ToolCardView(execution: execution)
             }
         }

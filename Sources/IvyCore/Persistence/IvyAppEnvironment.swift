@@ -53,10 +53,7 @@ public final class IvyAppEnvironment {
     private var personalizationSubscription: AnyCancellable?
     /// Reminders, follow-ups, heads-ups and the briefing. Does nothing until the user turns on Proactive Ivy.
     public let proactive: ProactiveEngine
-    /// Asks macOS for notification permission; run when the user turns Proactive Ivy on, never at launch.
-    public var requestNotificationAccess: (() -> Void)?
     private let loginItem: LoginItemManaging?
-    public let voiceManager: VoicePlaybackManager
     public let liveCoordinator: GeminiLiveVoiceCoordinator
     /// Idle "Hey Ivy" wake-up; only listens when the user has turned it on in settings.
     public let wakeWord: WakeWordController
@@ -66,8 +63,6 @@ public final class IvyAppEnvironment {
 
     private var settingsSubscription: AnyCancellable?
     private var systemObservers: [(NotificationCenter, NSObjectProtocol)] = []
-    /// Read by the speech synthesizer off the main actor for every read-aloud request.
-    private let ttsVoice: OSAllocatedUnfairLock<ElevenLabsVoiceSettings>
 
     public init(
         settingsStore: SettingsStore,
@@ -75,7 +70,6 @@ public final class IvyAppEnvironment {
         conversationStore: ConversationStore,
         geminiClient: GeminiClientProtocol = URLSessionGeminiClient(),
         modelProvider: (any ModelProvider)? = nil,
-        voiceManager: VoicePlaybackManager? = nil,
         wakeWordListener: WakeWordListening = SystemWakeWordListener(),
         proactiveStore: ProactiveStore = InMemoryProactiveStore(),
         proactiveDeliverer: ProactiveDelivering = UnavailableProactiveDeliverer(),
@@ -140,11 +134,10 @@ public final class IvyAppEnvironment {
         self.memory = memory
         brain.memory = memory
         brain.persistsHistory = settings.settings.persistConversationHistory
-        brain.autoTitles = settings.settings.autoTitleConversations
-        brain.savesVoiceTranscripts = settings.settings.saveVoiceTranscripts
-        if settings.settings.restoreLastConversation {
-            brain.restoreLatestConversation()
-        }
+        brain.autoTitles = true
+        // Voice transcripts are saved exactly when history is.
+        brain.savesVoiceTranscripts = settings.settings.persistConversationHistory
+        brain.restoreLatestConversation()
         brain.collectStorageNotices()
         self.brain = brain
         self.library = ConversationLibrary(store: conversationStore, brain: brain)
@@ -196,36 +189,24 @@ public final class IvyAppEnvironment {
         let proactive = ProactiveEngine(store: proactiveStore, deliverer: proactiveDeliverer, signals: proactiveSignals,
                                         settings: readSettings, now: now, routines: routines)
         proactiveRelay.engine = proactive
-        proactiveRelay.setAcceptingTriggers(settings.settings.proactiveEnabled)
         self.proactive = proactive
         self.loginItem = loginItem
         proactive.composeBriefing = { [weak brain] data in await brain?.composeBriefing(from: data) }
         proactive.onBriefing = { [weak brain] text in brain?.appendProactiveMessage(text) }
-        proactive.onStopKind = { [weak settings, weak routines] kind in
+        proactive.onStopKind = { [weak routines] kind in
             switch kind {
-            case .calendarHeadsUp: settings?.settings.proactiveCalendar = false
+            case .calendarHeadsUp: break // fixed on while calendars are named; removing them in Proactive settings stops them
             case .briefing: routines?.setEnabled(Routine.morningBriefingID, false)
             case .reminder, .followUp, .watch: break // these are backed by a trigger, which is removed instead
-            case .taskUpdate: break // one notification per task the user started; nothing recurring to stop
+            case .taskUpdate: break // no longer sent; an old notification has nothing to stop
             }
         }
 
         // 4/5. Voice + Live infrastructure, created idle.
-        let ttsVoice = OSAllocatedUnfairLock(initialState: settings.settings.ttsVoiceSettings)
-        self.ttsVoice = ttsVoice
-        let voice = voiceManager ?? VoicePlaybackManager(credentials: credentials, voiceSettings: { ttsVoice.withLock { $0 } })
-        self.voiceManager = voice
-        tasks.onFinished = { [weak brain, weak proactive] run in
+        // A finished task is shown in the app (its report, the task history); it posts no notification.
+        tasks.onFinished = { [weak brain] run in
             if run.origin != .taskWorkspace, let report = run.report { brain?.appendProactiveMessage(report) }
-            let summary: String
-            switch run.phase {
-            case .finished(.succeeded): summary = "done"
-            case .finished(.cancelled): summary = "stopped"
-            default: summary = "stopped with problems"
-            }
-            Task { @MainActor in await proactive?.notifyTaskFinished(goal: run.goal, summary: summary) }
         }
-        proactive.onRead = { [weak voice] text in voice?.togglePlayback(for: ChatMessage(role: .model, text: text)) }
         self.liveCoordinator = makeLiveCoordinator(credentials, settings.settings)
         liveCoordinator.toolDispatcher.activity.destination = brain.toolDispatcher.activity
         // Voice sessions become part of the written conversation (text only).
@@ -241,7 +222,6 @@ public final class IvyAppEnvironment {
                 tasks?.cancel()
             }
         }
-        liveCoordinator.loneIvyInterrupts = settings.settings.loneIvyBargeIn
         // Rebuilt at every voice session start, so profile, memory and voice-style changes reach the next session.
         liveCoordinator.systemInstructionProvider = { [weak settings, weak personalization, weak memory] in
             let voice = settings?.settings ?? .defaults
@@ -249,7 +229,7 @@ public final class IvyAppEnvironment {
                                                    region: .current, memory: memory?.facts ?? [])
             // The same language the profile's "Language" fact reports (SystemRegionalPreferences.current).
             return LiveVoiceStyle.instruction(base: ScreenPointingGuidance.appending(to: prompt),
-                                              length: voice.voiceResponseLength, pace: voice.voiceSpeakingPace,
+                                              length: voice.voiceResponseLength, pace: .normal,
                                               languageIdentifier: Locale.preferredLanguages.first ?? Locale.autoupdatingCurrent.identifier)
         }
         // An open voice session keeps the instruction it started with, so an edit or delete ends it: the next
@@ -291,7 +271,7 @@ public final class IvyAppEnvironment {
             }
         }
 
-        updatePushToTalkShortcut(enabled: settings.settings.pushToTalkEnabled, shortcut: settings.settings.pushToTalkShortcut)
+        updatePushToTalkShortcut(settings.settings.pushToTalkShortcut)
 
         personalizationSubscription = personalization.$profile.sink { [weak brain] profile in
             brain?.personalization = profile
@@ -304,16 +284,10 @@ public final class IvyAppEnvironment {
         }
 
         var previous = settings.settings
-        settingsSubscription = settings.$settings.sink { [weak self, weak brain, weak wakeWord, weak liveCoordinator, weak proactive] new in
+        settingsSubscription = settings.$settings.sink { [weak self, weak brain, weak wakeWord] new in
             defer { previous = new }
-            if new.pushToTalkEnabled != previous.pushToTalkEnabled || new.pushToTalkShortcut != previous.pushToTalkShortcut {
-                self?.updatePushToTalkShortcut(enabled: new.pushToTalkEnabled, shortcut: new.pushToTalkShortcut)
-            }
-            proactiveRelay.setAcceptingTriggers(new.proactiveEnabled)
-            if new.proactiveEnabled, !previous.proactiveEnabled {
-                self?.requestNotificationAccess?()
-                // Anything already due is noticed now, not at the next timer check.
-                Task { @MainActor [weak proactive] in await proactive?.tick() }
+            if new.pushToTalkShortcut != previous.pushToTalkShortcut {
+                self?.updatePushToTalkShortcut(new.pushToTalkShortcut)
             }
             if new.launchAtLogin != previous.launchAtLogin {
                 do {
@@ -322,14 +296,8 @@ public final class IvyAppEnvironment {
                     print("[LOGIN] couldn't change the login item: \(error.localizedDescription)")
                 }
             }
-            ttsVoice.withLock { $0 = new.ttsVoiceSettings }
-            liveCoordinator?.loneIvyInterrupts = new.loneIvyBargeIn
-            if !new.pauseWakeWordWhenLocked {
-                wakeWord?.setSuspended(false, reason: "lock")
-            }
             brain?.persistsHistory = new.persistConversationHistory
-            brain?.autoTitles = new.autoTitleConversations
-            brain?.savesVoiceTranscripts = new.saveVoiceTranscripts
+            brain?.savesVoiceTranscripts = new.persistConversationHistory
             wakeWord?.setEnabled(new.wakeWordEnabled)
         }
     }
@@ -340,12 +308,8 @@ public final class IvyAppEnvironment {
         computerControl.feedbackController = feedback
     }
 
-    private func updatePushToTalkShortcut(enabled: Bool, shortcut: PushToTalkShortcut) {
+    private func updatePushToTalkShortcut(_ shortcut: PushToTalkShortcut) {
         liveCoordinator.unregisterHotkey()
-        if !enabled {
-            pushToTalkShortcutStatus.error = nil
-            return
-        }
         do {
             try liveCoordinator.registerHotkey(shortcut: shortcut.hotkey)
             pushToTalkShortcutStatus.error = nil
@@ -382,6 +346,18 @@ public final class IvyAppEnvironment {
         ] + (mailReader.map { [MailInboxTool(reader: $0)] } ?? []))
     }
 
+    /// One-way cleanup of a removed feature's secret (the ElevenLabs key, UI v2): its Keychain copy is deleted at
+    /// launch. A missing item is fine; an environment variable is left alone and never read.
+    static func removeRetiredCredentials(from credentials: CredentialProvider) {
+        for key in CredentialKey.retired {
+            do {
+                try credentials.remove(key)
+            } catch {
+                print("[CREDENTIALS] couldn't remove the retired \(key.displayName): \(error.localizedDescription)")
+            }
+        }
+    }
+
     /// The app target supplies the on-screen overlay that draws `point_at` highlights.
     public static func production(annotationPresenter: AnnotationPresenting = NoAnnotationPresenter(),
                                   credentials: CredentialProvider = KeychainCredentialProvider(),
@@ -389,14 +365,11 @@ public final class IvyAppEnvironment {
         do { try prepareBackup() }
         catch {
             // No existing store is opened: loading itself can migrate or quarantine data.
-            var settings = IvySettings.defaults
-            settings.persistConversationHistory = false
-            settings.restoreLastConversation = false
-            settings.pushToTalkEnabled = false
-            settings.onboardingCompleted = true
+            // No push-to-talk: the convenience coordinator has no hotkey manager.
+            let settings = IvySettings(persistConversationHistory: false, onboardingCompleted: true)
             let environment = IvyAppEnvironment(settingsStore: TemporarySettingsStore(settings),
-                credentials: credentials, conversationStore: TemporaryConversationStore()) { credentials, settings in
-                GeminiLiveVoiceCoordinator(credentials: credentials, echoCancellation: settings.echoCancellation)
+                credentials: credentials, conversationStore: TemporaryConversationStore()) { credentials, _ in
+                GeminiLiveVoiceCoordinator(credentials: credentials)
             }
             environment.brain.reportStorageNotice("The upgrade backup failed. Existing data is untouched; this session uses temporary history and settings. Quit Ivy, resolve the backup error and reopen to retry. " + error.localizedDescription)
             return environment
@@ -428,16 +401,15 @@ public final class IvyAppEnvironment {
             commandBarHotkey: SystemGlobalHotkeyManager(),
             loginItem: SystemLoginItem(),
             trust: TrustStore(directory: TrustStore.defaultDirectory)
-        ) { credentials, settings in
+        ) { credentials, _ in
             GeminiLiveVoiceCoordinator(
                 credentials: credentials,
-                echoCancellation: settings.echoCancellation,
                 // The system instruction (same composed prompt as chat) is set at each session start: see init.
                 hotkeyManager: SystemGlobalHotkeyManager(exclusive: true),
                 // Always on: spoken commands ("Hey Ivy, goodbye") are read from the transcript. Whether
-                // transcripts are *saved* is the brain's decision (`saveVoiceTranscripts`).
+                // transcripts are *saved* is the brain's decision (it follows "Save conversations").
                 transcribesAudio: true,
-                silenceDurationMs: settings.voicePatience.silenceDurationMs,
+                silenceDurationMs: VoicePatience.normal.silenceDurationMs,
                 toolRegistry: toolRegistry(relay: relay, memory: memory, byVoice: true, workspace: workspaceScope,
                                            geometry: geometry, presenter: annotations,
                                            mailReader: GeminiModelProvider(client: URLSessionGeminiClient(), credentials: credentials))
@@ -447,17 +419,16 @@ public final class IvyAppEnvironment {
             environment?.proactive.handle(action, triggerID: trigger, kind: kind, body: body)
         }
         deliverer.activate()
-        environment.requestNotificationAccess = { Task { await deliverer.requestAuthorization() } }
+        removeRetiredCredentials(from: credentials)
         return environment
     }
 
     /// Sleep ends a Live session cleanly (a pending approval is denied, never executed) and releases the
     /// microphone; waking resumes "Hey Ivy" if it is enabled but never restarts a Live session by itself.
-    /// A locked screen pauses "Hey Ivy" unless the user turned that off.
+    /// A locked screen pauses "Hey Ivy".
     public func handle(_ event: SystemEvent) async {
         switch event {
         case .willSleep:
-            voiceManager.stop()
             wakeWord.setSuspended(true, reason: "sleep")
             await liveCoordinator.stopSession()
         case .didWake:
@@ -467,9 +438,7 @@ public final class IvyAppEnvironment {
         case .clockChanged:
             await proactive.tick()
         case .screenLocked:
-            if settings.settings.pauseWakeWordWhenLocked {
-                wakeWord.setSuspended(true, reason: "lock")
-            }
+            wakeWord.setSuspended(true, reason: "lock")
         case .screenUnlocked:
             wakeWord.setSuspended(false, reason: "lock")
         }
@@ -515,7 +484,7 @@ public final class IvyAppEnvironment {
         onScreenHelp?()
     }
 
-    /// Quit path: denies any pending approval, saves the conversation, stops playback, and tears down
+    /// Quit path: denies any pending approval, saves the conversation, and tears down
     /// Live (mic tap, socket, audio queue, hotkey) so nothing stale survives into the next launch.
     public func shutdown() async {
         tasks.cancel()
@@ -525,7 +494,6 @@ public final class IvyAppEnvironment {
         attachments.clear()
         proactive.stop()
         await wakeWord.shutdown()
-        voiceManager.stop()
         await liveCoordinator.shutdown()
     }
 }

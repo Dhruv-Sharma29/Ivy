@@ -128,16 +128,3 @@ public struct FixedCredentialProvider: CredentialProvider {
         throw KeychainError.accessDenied
     }
 }
-
-/// Bridges the credential provider into the ElevenLabs synthesizer's key lookup.
-public struct CredentialElevenLabsKeyProvider: ElevenLabsKeyProvider {
-    private let credentials: CredentialProvider
-
-    public init(credentials: CredentialProvider) {
-        self.credentials = credentials
-    }
-
-    public func getAPIKey() -> String? {
-        credentials.credential(for: .elevenLabsAPIKey)
-    }
-}

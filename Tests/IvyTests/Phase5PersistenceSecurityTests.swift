@@ -153,14 +153,6 @@ struct Phase5CredentialTests {
         #expect(!brain.messages.contains { $0.text.contains(geminiSecret) })
     }
 
-    @Test("ElevenLabs and Live read their keys through the provider")
-    @MainActor
-    func voiceUsesProvider() {
-        let credentials = FixedCredentialProvider([.elevenLabsAPIKey: elevenSecret])
-        let manager = VoicePlaybackManager(credentials: credentials)
-        #expect((manager.synthesizer as? ElevenLabsSpeechSynthesizer)?.keyProvider.getAPIKey() == elevenSecret)
-        #expect(CredentialElevenLabsKeyProvider(credentials: FixedCredentialProvider([:])).getAPIKey() == nil)
-    }
 }
 
 // MARK: - 5C Settings
@@ -183,8 +175,8 @@ struct Phase5SettingsTests {
         let (d, name) = freshDefaults(); defer { d.removePersistentDomain(forName: name) }
         let store = UserDefaultsSettingsStore(defaults: d)
         var s = IvySettings.defaults
-        s.echoCancellation = false
-        s.restoreLastConversation = false
+        s.wakeWordEnabled = true
+        s.quietHoursEnabled = false
         try store.save(s)
         #expect(store.load() == s)
     }
@@ -202,11 +194,11 @@ struct Phase5SettingsTests {
     @Test("invalid or missing individual fields fall back per-field")
     func partial() {
         let (d, name) = freshDefaults(); defer { d.removePersistentDomain(forName: name) }
-        let json = #"{"echoCancellation": false, "pushToTalkEnabled": "yes", "futureSetting": 3}"#
+        let json = #"{"wakeWordEnabled": true, "launchAtLogin": "yes", "futureSetting": 3}"#
         d.set(Data(json.utf8), forKey: UserDefaultsSettingsStore.storageKey)
         let loaded = UserDefaultsSettingsStore(defaults: d).load()
-        #expect(loaded.echoCancellation == false)
-        #expect(loaded.pushToTalkEnabled == IvySettings.defaults.pushToTalkEnabled)
+        #expect(loaded.wakeWordEnabled)
+        #expect(loaded.launchAtLogin == IvySettings.defaults.launchAtLogin)
         #expect(loaded.persistConversationHistory == IvySettings.defaults.persistConversationHistory)
     }
 
@@ -215,9 +207,9 @@ struct Phase5SettingsTests {
     func modelPersists() {
         let store = InMemorySettingsStore()
         let model = SettingsModel(store: store)
-        model.settings.showLiveTranscript = false
-        #expect(store.saved?.showLiveTranscript == false)
-        #expect(SettingsModel(store: store).settings.showLiveTranscript == false)
+        model.settings.wakeWordEnabled = true
+        #expect(store.saved?.wakeWordEnabled == true)
+        #expect(SettingsModel(store: store).settings.wakeWordEnabled)
     }
 
     @Test("settings storage never contains credentials")
@@ -343,8 +335,7 @@ struct Phase5StartupTests {
             settingsStore: InMemorySettingsStore(settings),
             credentials: credentials,
             conversationStore: conversations,
-            geminiClient: client,
-            voiceManager: VoicePlaybackManager(synthesizer: MockSpeechSynthesizer(), player: MockAudioPlayer())
+            geminiClient: client
         ) { _, _ in
             GeminiLiveVoiceCoordinator(session: session, audioCapture: capture, audioPlayer: MockLiveAudioPlayer(),
                                        wakeWordDetector: MockWakeWordDetector(), hotkeyManager: hotkey)
@@ -360,38 +351,32 @@ struct Phase5StartupTests {
         #expect(env.liveCoordinator.state == .idle)
         #expect(capture.startCaptureCallCount == 0)
         #expect(!session.isConnected)
-        #expect(env.voiceManager.state == .idle)
         #expect(client.receivedKeys.isEmpty)
         #expect(hotkey.isRegistered)
         #expect(env.brain.messages.isEmpty)
     }
 
-    @Test("push-to-talk respects the persisted setting")
-    func hotkeySetting() {
-        var s = IvySettings.defaults
-        s.pushToTalkEnabled = false
-        let (_, _, _, hotkey) = environment(settings: s)
-        #expect(!hotkey.isRegistered)
+    @Test("push to talk is always registered, even when a v1.1 file turned it off")
+    func hotkeySetting() throws {
+        let old = try JSONDecoder().decode(IvySettings.self, from: Data(#"{"pushToTalkEnabled":false}"#.utf8))
+        let (env, _, _, hotkey) = environment(settings: old)
+        withExtendedLifetime(env) { #expect(hotkey.isRegistered) }
     }
 
     @Test("removed Pointer preferences are ignored without changing retained settings")
     func removedPointerSettingsCompatibility() throws {
         let old = Data(#"{"floatingPointerEnabled":true,"floatingPointerColor":"red","screenQuestionEnabled":true,"screenQuestionShortcut":"pushToTalk","pushToTalkEnabled":true,"companionEnabled":false,"visionMaskSecrets":false}"#.utf8)
         let decoded = try JSONDecoder().decode(IvySettings.self, from: old)
-        #expect(decoded.pushToTalkEnabled && !decoded.companionEnabled && !decoded.visionMaskSecrets)
+        #expect(!decoded.companionEnabled && decoded.visionPolicy.maskSecrets)
         let roundTrip = try JSONSerialization.jsonObject(with: JSONEncoder().encode(decoded)) as? [String: Any]
         #expect(roundTrip?["floatingPointerEnabled"] == nil && roundTrip?["floatingPointerColor"] == nil)
         #expect(roundTrip?["screenQuestionEnabled"] == nil && roundTrip?["screenQuestionShortcut"] == nil)
         #expect(try JSONDecoder().decode(IvySettings.self, from: JSONEncoder().encode(decoded)) == decoded)
     }
 
-    @Test("push-to-talk setting changes register globally without restarting")
+    @Test("push to talk registers at launch and works; other setting changes keep the handler")
     func hotkeySettingChangesImmediately() async throws {
-        var preferences = IvySettings.defaults
-        preferences.pushToTalkEnabled = false
-        let (env, capture, _, hotkey) = environment(settings: preferences)
-        #expect(!hotkey.isRegistered)
-        env.settings.settings.pushToTalkEnabled = true
+        let (env, capture, _, hotkey) = environment()
         #expect(hotkey.isRegistered && hotkey.registrationCount == 1)
         hotkey.simulateKeyDown()
         for _ in 0..<100 {
@@ -399,32 +384,20 @@ struct Phase5StartupTests {
             try await Task.sleep(for: .milliseconds(5))
         }
         #expect(capture.isCapturing)
-        env.settings.settings.pushToTalkEnabled = false
-        #expect(!hotkey.isRegistered)
-        for _ in 0..<100 {
-            if !capture.isCapturing && env.liveCoordinator.state == .idle { break }
-            try await Task.sleep(for: .milliseconds(5))
-        }
-        #expect(!capture.isCapturing && env.liveCoordinator.state == .idle)
-        env.settings.settings.pushToTalkEnabled = true
-        #expect(hotkey.isRegistered && hotkey.registrationCount == 2)
+        hotkey.simulateKeyUp()
         env.settings.settings.companionEnabled.toggle()
-        #expect(hotkey.registrationCount == 2, "Other settings must not replace the registered handler")
+        #expect(hotkey.registrationCount == 1, "Other settings must not replace the registered handler")
         await env.shutdown()
     }
 
-    @Test("a failed push-to-talk registration can be retried with the setting")
+    @Test("a failed push-to-talk registration is shown and retried by choosing a shortcut")
     func hotkeySettingRetriesRegistration() async {
-        var preferences = IvySettings.defaults
-        preferences.pushToTalkEnabled = false
-        let (env, _, _, hotkey) = environment(settings: preferences)
+        let (env, _, _, hotkey) = environment()
         hotkey.setMockErrorOnRegister(.registrationFailed(-9878))
-        env.settings.settings.pushToTalkEnabled = true
+        env.settings.settings.pushToTalkShortcut = .controlOptionCommandSpace
         #expect(!hotkey.isRegistered && env.hotkeyError != nil)
-        env.settings.settings.pushToTalkEnabled = false
-        #expect(env.hotkeyError == nil)
         hotkey.setMockErrorOnRegister(nil)
-        env.settings.settings.pushToTalkEnabled = true
+        env.settings.settings.pushToTalkShortcut = .controlOptionSpace
         #expect(hotkey.isRegistered && env.hotkeyError == nil)
         await env.shutdown()
     }
@@ -443,11 +416,8 @@ struct Phase5StartupTests {
         #expect(HotkeyShortcut.defaultPushToTalk == HotkeyShortcut(keyCode: 49, modifiers: [.control, .option]),
                 "⌃⌥Space: macOS 27 gives ⌘⇧Space to Apple Intelligence")
         #expect(PushToTalkShortcut.controlOptionCommandSpace.label == "⌃⌥⌘Space")
-        env.settings.settings.pushToTalkEnabled = false
         env.settings.settings.pushToTalkShortcut = .controlOptionSpace
-        #expect(!hotkey.isRegistered && hotkey.registrationCount == 2)
-        env.settings.settings.pushToTalkEnabled = true
-        #expect(hotkey.registeredShortcut == .defaultPushToTalk)
+        #expect(hotkey.registrationCount == 3 && hotkey.registeredShortcut == .defaultPushToTalk)
         await env.shutdown()
     }
 
@@ -480,19 +450,18 @@ struct Phase5StartupTests {
     @Test("missing, unknown and wrongly typed shortcut choices recover to the default")
     func shortcutChoiceCompatibility() throws {
         // "commandShiftSpace" was the default until macOS 27 gave ⌘⇧Space to Apple Intelligence.
-        for text in ["{}", #"{"pushToTalkShortcut":"retired","pushToTalkEnabled":false}"#,
-                     #"{"pushToTalkShortcut":"commandShiftSpace","pushToTalkEnabled":false}"#,
-                     #"{"pushToTalkShortcut":3,"pushToTalkEnabled":false}"#] {
+        for text in ["{}", #"{"pushToTalkShortcut":"retired"}"#,
+                     #"{"pushToTalkShortcut":"commandShiftSpace"}"#,
+                     #"{"pushToTalkShortcut":3}"#] {
             let decoded = try JSONDecoder().decode(IvySettings.self, from: Data(text.utf8))
             #expect(decoded.pushToTalkShortcut == .controlOptionSpace)
-            if text != "{}" { #expect(!decoded.pushToTalkEnabled) }
         }
         #expect(HotkeyError.registrationFailed(-9878).localizedDescription.contains("choose another"))
         #expect(HotkeyError.registrationFailed(-9878).localizedDescription.contains("already registered"))
         #expect(HotkeyError.registrationFailed(-42).localizedDescription.contains("-42"))
     }
 
-    @Test("the latest conversation is restored when enabled, and not otherwise")
+    @Test("the latest conversation is always restored, even when a v1.1 file turned that off")
     func restore() throws {
         let store = InMemoryConversationStore()
         let old = Conversation(id: UUID(), createdAt: Date(timeIntervalSince1970: 1), chatMessages: [ChatMessage(role: .user, text: "old", timestamp: Date(timeIntervalSince1970: 1))])
@@ -507,10 +476,9 @@ struct Phase5StartupTests {
         #expect(env.brain.messages.map(\.text) == ["hello", "What now?"])
         #expect(env.brain.conversationID == latest.id)
 
-        var s = IvySettings.defaults
-        s.restoreLastConversation = false
-        let (fresh, _, _, _) = environment(settings: s, conversations: store)
-        #expect(fresh.brain.messages.isEmpty)
+        let v11 = try JSONDecoder().decode(IvySettings.self, from: Data(#"{"restoreLastConversation":false}"#.utf8))
+        let (restored, _, _, _) = environment(settings: v11, conversations: store)
+        #expect(restored.brain.conversationID == latest.id)
     }
 
     @Test("a missing credential is flagged and nothing auto-starts")
@@ -532,8 +500,7 @@ struct Phase5StartupTests {
         let env = IvyAppEnvironment(
             settingsStore: UserDefaultsSettingsStore(defaults: defaults),
             credentials: FixedCredentialProvider([:]),
-            conversationStore: FileConversationStore(directory: dir),
-            voiceManager: VoicePlaybackManager(synthesizer: MockSpeechSynthesizer(), player: MockAudioPlayer())
+            conversationStore: FileConversationStore(directory: dir)
         ) { _, _ in
             GeminiLiveVoiceCoordinator(session: MockGeminiLiveSession(), audioCapture: MockAudioCapture(), audioPlayer: MockLiveAudioPlayer(), wakeWordDetector: MockWakeWordDetector())
         }

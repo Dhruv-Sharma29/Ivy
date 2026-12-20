@@ -18,9 +18,6 @@ struct KeysSection: View {
             SettingsCard(title: "Gemini", symbol: "sparkles", subtitle: "Connect chat and live voice conversations.") {
                 CredentialRow(key: .geminiAPIKey, credentials: credentials, onChange: onChange)
             }
-            SettingsCard(title: "ElevenLabs", symbol: "speaker.wave.2", subtitle: "Optional. Connect a voice for reading replies aloud.") {
-                CredentialRow(key: .elevenLabsAPIKey, credentials: credentials, onChange: onChange)
-            }
             Text("Keys go straight to the macOS Keychain. Ivy never shows them again.")
                 .font(.callout).foregroundStyle(.secondary)
         }
@@ -32,13 +29,7 @@ struct HistorySettingsSection: View {
 
     var body: some View {
         SettingsCard(title: "Conversation history", symbol: "clock.arrow.circlepath") {
-            SettingsToggle(title: "Save conversations", detail: "Keep your chats on this Mac.", isOn: $settings.settings.persistConversationHistory)
-            Divider()
-            SettingsToggle(title: "Continue where you left off", detail: "Open your last conversation when Ivy starts.", isOn: $settings.settings.restoreLastConversation)
-            Divider()
-            SettingsToggle(title: "Automatic conversation titles", detail: "Uses one extra Gemini request per conversation.", isOn: $settings.settings.autoTitleConversations)
-            Divider()
-            SettingsToggle(title: "Save voice transcripts", detail: "Add voice conversations to your chat history.", isOn: $settings.settings.saveVoiceTranscripts)
+            SettingsToggle(title: "Save conversations", detail: "Keep your chats, and what was said by voice, on this Mac.", isOn: $settings.settings.persistConversationHistory)
         }
     }
 }
@@ -50,21 +41,18 @@ struct GeneralSettingsSection: View {
     var body: some View {
         VStack(spacing: 18) {
             SettingsCard(title: "On-screen companion", symbol: "leaf") {
-                SettingsToggle(title: "Show the Ivy companion", detail: "An animated pixel-art Ivy appears while listening, speaking or working. Respects Reduce Motion.", isOn: $settings.settings.companionEnabled)
-                Divider()
-                SettingsToggle(title: "Keep visible when idle", isOn: $settings.settings.companionShowWhileIdle)
-                    .disabled(!settings.settings.companionEnabled)
+                SettingsToggle(title: "Show the Ivy companion", detail: "An animated pixel-art Ivy stays on screen and reacts while listening, speaking or working. Respects Reduce Motion.", isOn: $settings.settings.companionEnabled)
             }
             SettingsCard(title: "Keyboard shortcuts", symbol: "command", subtitle: "Command bar changes take effect after restarting Ivy.") {
-                SettingsToggle(title: "Push to talk", detail: "Hold the shortcut to speak; release to send. Changes apply immediately.", isOn: $settings.settings.pushToTalkEnabled)
                 Picker("Voice shortcut", selection: $settings.settings.pushToTalkShortcut) {
                     ForEach(PushToTalkShortcut.allCases, id: \.self) { shortcut in
                         Text(shortcut.label).tag(shortcut)
                     }
                 }
-                .disabled(!settings.settings.pushToTalkEnabled)
+                Text("Hold the shortcut to speak; release to send. Changes apply immediately.")
+                    .font(.callout).foregroundStyle(.secondary)
                 if let shortcutStatus {
-                    PushToTalkRegistrationView(status: shortcutStatus, enabled: settings.settings.pushToTalkEnabled)
+                    PushToTalkRegistrationView(status: shortcutStatus)
                 }
                 Divider()
                 SettingsToggle(title: "Quick command bar", detail: "Press ⌃⌥⌘K to open a quick prompt.", isOn: $settings.settings.commandBarHotkeyEnabled)
@@ -73,89 +61,48 @@ struct GeneralSettingsSection: View {
     }
 }
 
-/// Observes registration independently so a failed toggle is visible immediately.
+/// Observes registration independently so a failed shortcut change is visible immediately.
 struct PushToTalkRegistrationView: View {
     @ObservedObject var status: PushToTalkShortcutStatus
-    let enabled: Bool
 
     var body: some View {
-        if enabled {
-            if let error = status.error {
-                Label(error, systemImage: "exclamationmark.triangle")
-                    .font(.callout).foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("ivy.ptt.registration-error")
-            } else {
-                Label("Global shortcut registered", systemImage: "checkmark.circle")
-                    .font(.callout).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("ivy.ptt.registered")
-            }
+        if let error = status.error {
+            Label(error, systemImage: "exclamationmark.triangle")
+                .font(.callout).foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("ivy.ptt.registration-error")
+        } else {
+            Label("Global shortcut registered", systemImage: "checkmark.circle")
+                .font(.callout).foregroundStyle(.secondary)
+                .accessibilityIdentifier("ivy.ptt.registered")
         }
     }
 }
 
-/// Live speaking style, wake phrase and read-aloud controls use separate, consistently aligned groups.
+/// Live speaking style and wake phrase controls use separate, consistently aligned groups.
 struct VoiceSettingsSection: View {
     @ObservedObject var settings: SettingsModel
     @ObservedObject var wakeWord: WakeWordController
-    var onPreviewVoice: (() -> Void)?
 
     var body: some View {
         VStack(spacing: 18) {
             SettingsCard(title: "Live conversation", symbol: "waveform", subtitle: "Choose how Ivy speaks during a voice session.") {
-                SettingsToggle(title: "Show live transcript", detail: "See your conversation as you speak.", isOn: $settings.settings.showLiveTranscript)
-                Divider()
-                SettingsChoiceCards(title: "Pause tolerance", detail: "How long Ivy waits when you pause.",
-                    selection: $settings.settings.voicePatience,
-                    options: [(.short, "Short", "Quick turns"), (.normal, "Normal", "Natural pauses"), (.long, "Long", "More time to think")])
                 SettingsChoiceCards(title: "Answer length", detail: "How much detail to include in a reply.",
                     selection: $settings.settings.voiceResponseLength,
                     options: [(.brief, "Brief", "Just the essentials"), (.normal, "Normal", "Enough context"), (.detailed, "Detailed", "More explanation")])
-                SettingsChoiceCards(title: "Speaking pace", detail: "The rhythm of Ivy’s spoken replies.",
-                    selection: $settings.settings.voiceSpeakingPace,
-                    options: [(.slow, "Slow", "Unhurried"), (.normal, "Normal", "Natural rhythm"), (.fast, "Fast", "Quicker delivery")])
                 Text("Speaking preferences take effect after restarting Ivy.")
                     .font(.callout).foregroundStyle(.secondary)
             }
             SettingsCard(title: "Hey Ivy", symbol: "ear", subtitle: "Hands-free access with an on-device wake phrase.") {
-                SettingsToggle(title: "Wake with “Hey Ivy”", detail: "Keeps the microphone open. Wake detection stays on this Mac.", isOn: $settings.settings.wakeWordEnabled)
-                Divider()
-                SettingsToggle(title: "Pause when your Mac is locked", isOn: $settings.settings.pauseWakeWordWhenLocked)
-                Divider()
-                SettingsToggle(title: "Reduce audio echo", detail: "Helps Ivy hear you during playback. Restart Ivy to apply.", isOn: $settings.settings.echoCancellation)
+                SettingsToggle(title: "Wake with “Hey Ivy”", detail: "Keeps the microphone open, except while your Mac is locked. Wake detection stays on this Mac.", isOn: $settings.settings.wakeWordEnabled)
                 if let wakeStatus {
                     Label(wakeStatus.text, systemImage: "mic")
                         .font(.callout).foregroundStyle(wakeStatus.color)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            SettingsCard(title: "Read aloud", symbol: "speaker.wave.2", subtitle: "Fine-tune the voice used to read chat replies.") {
-                slider("Reading speed", $settings.settings.ttsSpeed, ElevenLabsVoiceSettings.speedRange)
-                slider("Voice consistency", $settings.settings.ttsStability, 0...1)
-                slider("Expressiveness", $settings.settings.ttsStyle, 0...1)
-                Text("Higher consistency sounds steadier. More expressiveness adds emphasis.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                if let onPreviewVoice {
-                    Button(action: onPreviewVoice) { Label("Preview voice", systemImage: "play.fill") }
-                        .ivyGlassButtonStyle()
-                        .controlSize(.regular)
-                }
-            }
         }
         .font(.body)
-    }
-
-    private func slider(_ label: String, _ value: Binding<Double>, _ range: ClosedRange<Double>) -> some View {
-        SettingsControlRow(title: label) {
-            HStack(spacing: 12) {
-                Slider(value: value, in: range).accessibilityLabel(label)
-                Text(value.wrappedValue.formatted(.number.precision(.fractionLength(2))))
-                    .font(.callout).monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .frame(width: 44, alignment: .trailing)
-                    .accessibilityHidden(true)
-            }
-        }
     }
 
     private var wakeStatus: (text: String, color: Color)? {
@@ -176,12 +123,8 @@ struct VisionSettingsSection: View {
         VStack(spacing: 18) {
             SettingsCard(title: "Screen sharing", symbol: "rectangle.dashed", subtitle: "Ivy only captures your screen when you ask.") {
                 SettingsToggle(title: "Screen-help shortcut", detail: "Press ⌃⌥⌘S. Restart Ivy after changing this shortcut.", isOn: $settings.settings.screenHelpHotkeyEnabled)
-                Divider()
-                SettingsToggle(title: "Share text only", detail: "Send recognized text instead of image pixels.", isOn: $settings.settings.visionTextOnly)
-                Divider()
-                SettingsToggle(title: "Hide keys and tokens", detail: "Mask text that looks like a secret before sharing.", isOn: $settings.settings.visionMaskSecrets)
-                Divider()
-                SettingsToggle(title: "Save recognized text", detail: "Keep text from images in conversation history.", isOn: $settings.settings.visionKeepTextFromImages)
+                Text("Text that looks like a key or token is always masked before sharing.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             SettingsCard(title: "Excluded apps", symbol: "eye.slash", subtitle: "Never capture while any of these apps is in front.") {
                 TextField("App names, separated by commas", text: Binding(

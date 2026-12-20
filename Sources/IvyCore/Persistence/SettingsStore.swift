@@ -3,236 +3,138 @@ import Combine
 import os
 
 /// Non-secret user preferences. Credentials never go here — they live in the Keychain.
+///
+/// UI v2 cut the settings to the ones the owner changes. A field the cut fixed or removed is no longer a property:
+/// its key in an older file is skipped when decoding, and the code that used it behaves as the fixed value says
+/// (docs/design/UI-V2.md, "5. Settings"). Echo cancellation, pausing "Hey Ivy" while locked, automatic titles,
+/// reopening the last conversation, the live transcript, push to talk, masking secrets in images, the idle companion
+/// are always on; voice transcripts are saved when history is; text-only vision, keeping image text, the lone-"Ivy"
+/// interrupt are off; pause tolerance and speaking pace are normal; the Dock, corner and read-aloud settings are gone.
 public struct IvySettings: Codable, Equatable, Sendable {
-    /// Save conversations to disk so they survive a restart.
+    /// Save conversations to disk so they survive a restart. Voice transcripts follow it.
     public var persistConversationHistory: Bool
-    /// On launch, reopen the most recent saved conversation.
-    public var restoreLastConversation: Bool
-    /// Echo cancellation for Live, so "Hey Ivy" is heard over Ivy's own voice on speakers. Applies at launch.
-    public var echoCancellation: Bool
-    /// Enable the global push-to-talk shortcut; changes apply immediately.
-    public var pushToTalkEnabled: Bool
     public var pushToTalkShortcut: PushToTalkShortcut
-    /// Show the live transcript line in the voice bar.
-    public var showLiveTranscript: Bool
     /// "Hey Ivy" wakes Ivy while idle (like "Hey Siri"). Keeps the mic open with on-device recognition, so opt-in.
     public var wakeWordEnabled: Bool
-    /// Add what was said in Live voice sessions to the conversation as text. No audio is ever stored.
-    public var saveVoiceTranscripts: Bool
-    /// Let Ivy name new conversations. Costs one extra Gemini request per conversation.
-    public var autoTitleConversations: Bool
-    /// How long a pause Ivy waits through before answering in Live. Applies at launch.
-    public var voicePatience: VoicePatience
-    /// Spoken-style hints for Live (the voice itself is always Tavi). Apply at launch.
+    /// Spoken-style hint for Live (the voice itself is always Tavi). Applies at launch.
     public var voiceResponseLength: VoiceResponseLength
-    public var voiceSpeakingPace: VoiceSpeakingPace
-    /// ElevenLabs read-aloud voice settings.
-    public var ttsSpeed: Double
-    public var ttsStability: Double
-    public var ttsStyle: Double
-    /// Stop listening for "Hey Ivy" while the screen is locked.
-    public var pauseWakeWordWhenLocked: Bool
-    /// Experimental: a lone "Ivy" (no "hey") interrupts while you are audibly speaking.
-    public var loneIvyBargeIn: Bool
-    /// Master switch for everything Ivy does on its own initiative. Off unless the user turns it on.
-    public var proactiveEnabled: Bool
-    /// Reminders, follow-ups and "tell me when…" watches.
-    public var proactiveReminders: Bool
-    /// Heads-up before calendar events (only calendars named in `headsUpCalendars`).
-    public var proactiveCalendar: Bool
+    /// The v1.1 daily briefing. Read once, to seed the Morning briefing routine when there is no routine file yet;
+    /// the routine's own on/off, time and steps decide after that. The old "Proactive Ivy" master switch and calendar
+    /// heads-up fold into it: a briefing that was on behind a master switch that was off seeds switched off.
     public var proactiveBriefing: Bool
+    /// Minutes after midnight, local time.
+    public var briefingMinutes: Int
+    /// The seeded routine starts with "Today's calendar" (v1.1: calendar heads-up was on).
+    public var briefingIncludesCalendar: Bool
+    /// Calendars "Today's calendar" reads and heads-ups (10 minutes before) watch; only these, and only each event's
+    /// title and start time. Heads-ups are on whenever this isn't empty.
+    public var headsUpCalendars: [String]
     /// No notifications during quiet hours; they are held for one digest afterwards.
     public var quietHoursEnabled: Bool
     /// Minutes after midnight, local time.
     public var quietStartMinutes: Int
     public var quietEndMinutes: Int
-    public var briefingMinutes: Int
-    public var headsUpMinutes: Int
-    public var headsUpCalendars: [String]
     public var launchAtLogin: Bool
-    /// Legacy preference retained for decoding older settings. Ivy now always stays in the Dock.
-    public var alwaysShowInDock: Bool
-    /// Vision (Phase 14): send recognised text only, never pixels.
-    public var visionTextOnly: Bool
-    /// Black out key/token-looking text in images before they are sent.
-    public var visionMaskSecrets: Bool
-    /// Let saved history keep the text recognised in an image (never the image).
-    public var visionKeepTextFromImages: Bool
     /// Screen capture refuses while one of these apps is frontmost.
     public var visionExcludedApps: [String]
     /// Register the "What am I looking at?" hotkey (⌃⌥⌘S) at launch.
     public var screenHelpHotkeyEnabled: Bool
-    /// The on-screen companion (Phase 17b): appears while Ivy is listening, speaking, working or needs approval.
+    /// The on-screen companion: shown while Ivy is listening, speaking, working, needs approval, and when idle.
     public var companionEnabled: Bool
-    /// Keep the companion on screen when nothing is happening.
-    public var companionShowWhileIdle: Bool
-    public var companionCorner: CompanionCorner
-    /// Free placement takes precedence over the legacy default corner after the first drag.
+    /// Where the owner last dropped the companion; saved silently. Without one it sits bottom right.
     public var companionPlacement: CompanionPlacement?
     /// Register the command bar hotkey (⌃⌥⌘K) at launch.
     public var commandBarHotkeyEnabled: Bool
     /// The first-run introduction has been finished or skipped (Phase 17c). Existing users are marked done.
     public var onboardingCompleted: Bool
 
+    /// Text only and keeping image text are off, and secrets are always masked.
     public var visionPolicy: VisionPolicy {
-        VisionPolicy(textOnly: visionTextOnly, maskSecrets: visionMaskSecrets,
-                     keepTextInHistory: visionKeepTextFromImages, excludedApps: visionExcludedApps)
+        VisionPolicy(textOnly: false, maskSecrets: true, keepTextInHistory: false, excludedApps: visionExcludedApps)
     }
 
-    public var ttsVoiceSettings: ElevenLabsVoiceSettings {
-        ElevenLabsVoiceSettings(speed: ttsSpeed, stability: ttsStability, style: ttsStyle)
-    }
-
-    public static let defaults = IvySettings(
-        persistConversationHistory: true,
-        restoreLastConversation: true,
-        echoCancellation: true,
-        pushToTalkEnabled: true,
-        showLiveTranscript: true,
-        wakeWordEnabled: false,
-        saveVoiceTranscripts: true,
-        autoTitleConversations: true
-    )
+    public static let defaults = IvySettings()
 
     public init(
-        persistConversationHistory: Bool,
-        restoreLastConversation: Bool,
-        echoCancellation: Bool,
-        pushToTalkEnabled: Bool,
-        showLiveTranscript: Bool,
+        persistConversationHistory: Bool = true,
         pushToTalkShortcut: PushToTalkShortcut = .controlOptionSpace,
         wakeWordEnabled: Bool = false,
-        saveVoiceTranscripts: Bool = true,
-        autoTitleConversations: Bool = true,
-        voicePatience: VoicePatience = .normal,
         voiceResponseLength: VoiceResponseLength = .normal,
-        voiceSpeakingPace: VoiceSpeakingPace = .normal,
-        ttsSpeed: Double = ElevenLabsVoiceSettings.defaultSpeed,
-        ttsStability: Double = ElevenLabsVoiceSettings.defaultStability,
-        ttsStyle: Double = ElevenLabsVoiceSettings.defaultStyle,
-        pauseWakeWordWhenLocked: Bool = true,
-        loneIvyBargeIn: Bool = false,
-        proactiveEnabled: Bool = false,
-        proactiveReminders: Bool = true,
-        proactiveCalendar: Bool = false,
         proactiveBriefing: Bool = false,
+        briefingMinutes: Int = 8 * 60 + 30,
+        briefingIncludesCalendar: Bool = false,
+        headsUpCalendars: [String] = [],
         quietHoursEnabled: Bool = true,
         quietStartMinutes: Int = 22 * 60,
         quietEndMinutes: Int = 8 * 60,
-        briefingMinutes: Int = 8 * 60 + 30,
-        headsUpMinutes: Int = 10,
-        headsUpCalendars: [String] = [],
         launchAtLogin: Bool = false,
-        alwaysShowInDock: Bool = false,
-        visionTextOnly: Bool = false,
-        visionMaskSecrets: Bool = true,
-        visionKeepTextFromImages: Bool = false,
         visionExcludedApps: [String] = VisionPolicy.defaultExcludedApps,
         screenHelpHotkeyEnabled: Bool = true,
         companionEnabled: Bool = true,
-        companionShowWhileIdle: Bool = false,
-        companionCorner: CompanionCorner = .bottomRight,
         companionPlacement: CompanionPlacement? = nil,
         commandBarHotkeyEnabled: Bool = true,
         onboardingCompleted: Bool = false
     ) {
         self.persistConversationHistory = persistConversationHistory
-        self.restoreLastConversation = restoreLastConversation
-        self.echoCancellation = echoCancellation
-        self.pushToTalkEnabled = pushToTalkEnabled
         self.pushToTalkShortcut = pushToTalkShortcut
-        self.showLiveTranscript = showLiveTranscript
         self.wakeWordEnabled = wakeWordEnabled
-        self.saveVoiceTranscripts = saveVoiceTranscripts
-        self.autoTitleConversations = autoTitleConversations
-        self.voicePatience = voicePatience
         self.voiceResponseLength = voiceResponseLength
-        self.voiceSpeakingPace = voiceSpeakingPace
-        self.ttsSpeed = ttsSpeed
-        self.ttsStability = ttsStability
-        self.ttsStyle = ttsStyle
-        self.pauseWakeWordWhenLocked = pauseWakeWordWhenLocked
-        self.loneIvyBargeIn = loneIvyBargeIn
-        self.proactiveEnabled = proactiveEnabled
-        self.proactiveReminders = proactiveReminders
-        self.proactiveCalendar = proactiveCalendar
         self.proactiveBriefing = proactiveBriefing
+        self.briefingMinutes = briefingMinutes
+        self.briefingIncludesCalendar = briefingIncludesCalendar
+        self.headsUpCalendars = headsUpCalendars
         self.quietHoursEnabled = quietHoursEnabled
         self.quietStartMinutes = quietStartMinutes
         self.quietEndMinutes = quietEndMinutes
-        self.briefingMinutes = briefingMinutes
-        self.headsUpMinutes = headsUpMinutes
-        self.headsUpCalendars = headsUpCalendars
         self.launchAtLogin = launchAtLogin
-        self.alwaysShowInDock = alwaysShowInDock
-        self.visionTextOnly = visionTextOnly
-        self.visionMaskSecrets = visionMaskSecrets
-        self.visionKeepTextFromImages = visionKeepTextFromImages
         self.visionExcludedApps = visionExcludedApps
         self.screenHelpHotkeyEnabled = screenHelpHotkeyEnabled
         self.companionEnabled = companionEnabled
-        self.companionShowWhileIdle = companionShowWhileIdle
-        self.companionCorner = companionCorner
         self.companionPlacement = companionPlacement
         self.commandBarHotkeyEnabled = commandBarHotkeyEnabled
         self.onboardingCompleted = onboardingCompleted
     }
 
+    /// v1.1 keys that only seed the Morning briefing routine.
+    private enum LegacyKeys: String, CodingKey {
+        case proactiveEnabled, proactiveCalendar
+    }
+
     /// Missing or wrongly-typed fields fall back to their defaults individually, so an older or
-    /// partially corrupt blob never throws away the settings that are still valid.
+    /// partially corrupt blob never throws away the settings that are still valid. Keys of fixed or
+    /// removed settings are skipped.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        let legacy = try decoder.container(keyedBy: LegacyKeys.self)
         let d = IvySettings.defaults
-        func value(_ key: CodingKeys, _ fallback: Bool) -> Bool {
-            (try? c.decodeIfPresent(Bool.self, forKey: key)) ?? fallback
-        }
-        persistConversationHistory = value(.persistConversationHistory, d.persistConversationHistory)
-        restoreLastConversation = value(.restoreLastConversation, d.restoreLastConversation)
-        echoCancellation = value(.echoCancellation, d.echoCancellation)
-        pushToTalkEnabled = value(.pushToTalkEnabled, d.pushToTalkEnabled)
-        showLiveTranscript = value(.showLiveTranscript, d.showLiveTranscript)
-        wakeWordEnabled = value(.wakeWordEnabled, d.wakeWordEnabled)
-        saveVoiceTranscripts = value(.saveVoiceTranscripts, d.saveVoiceTranscripts)
-        autoTitleConversations = value(.autoTitleConversations, d.autoTitleConversations)
         func other<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
             (try? c.decodeIfPresent(T.self, forKey: key)) ?? fallback
         }
-        pushToTalkShortcut = other(.pushToTalkShortcut, d.pushToTalkShortcut)
-        voicePatience = other(.voicePatience, d.voicePatience)
-        voiceResponseLength = other(.voiceResponseLength, d.voiceResponseLength)
-        voiceSpeakingPace = other(.voiceSpeakingPace, d.voiceSpeakingPace)
-        ttsSpeed = other(.ttsSpeed, d.ttsSpeed)
-        ttsStability = other(.ttsStability, d.ttsStability)
-        ttsStyle = other(.ttsStyle, d.ttsStyle)
-        pauseWakeWordWhenLocked = value(.pauseWakeWordWhenLocked, d.pauseWakeWordWhenLocked)
-        loneIvyBargeIn = value(.loneIvyBargeIn, d.loneIvyBargeIn)
-        proactiveEnabled = value(.proactiveEnabled, d.proactiveEnabled)
-        proactiveReminders = value(.proactiveReminders, d.proactiveReminders)
-        proactiveCalendar = value(.proactiveCalendar, d.proactiveCalendar)
-        proactiveBriefing = value(.proactiveBriefing, d.proactiveBriefing)
-        quietHoursEnabled = value(.quietHoursEnabled, d.quietHoursEnabled)
         func minutes(_ key: CodingKeys, _ fallback: Int) -> Int {
             let stored: Int = other(key, fallback)
             return (0..<1440).contains(stored) ? stored : fallback
         }
+        persistConversationHistory = other(.persistConversationHistory, d.persistConversationHistory)
+        pushToTalkShortcut = other(.pushToTalkShortcut, d.pushToTalkShortcut)
+        wakeWordEnabled = other(.wakeWordEnabled, d.wakeWordEnabled)
+        voiceResponseLength = other(.voiceResponseLength, d.voiceResponseLength)
+        // Files written since UI v2 have no master switch: only a v1.1 "off" folds the briefing off.
+        let proactiveWasOn = (try? legacy.decodeIfPresent(Bool.self, forKey: .proactiveEnabled)) ?? true
+        proactiveBriefing = other(.proactiveBriefing, d.proactiveBriefing) && proactiveWasOn
+        briefingMinutes = minutes(.briefingMinutes, d.briefingMinutes)
+        briefingIncludesCalendar = (try? c.decodeIfPresent(Bool.self, forKey: .briefingIncludesCalendar))
+            ?? (try? legacy.decodeIfPresent(Bool.self, forKey: .proactiveCalendar)) ?? d.briefingIncludesCalendar
+        headsUpCalendars = other(.headsUpCalendars, d.headsUpCalendars)
+        quietHoursEnabled = other(.quietHoursEnabled, d.quietHoursEnabled)
         quietStartMinutes = minutes(.quietStartMinutes, d.quietStartMinutes)
         quietEndMinutes = minutes(.quietEndMinutes, d.quietEndMinutes)
-        briefingMinutes = minutes(.briefingMinutes, d.briefingMinutes)
-        headsUpMinutes = min(120, max(1, other(.headsUpMinutes, d.headsUpMinutes)))
-        headsUpCalendars = other(.headsUpCalendars, d.headsUpCalendars)
-        launchAtLogin = value(.launchAtLogin, d.launchAtLogin)
-        alwaysShowInDock = value(.alwaysShowInDock, d.alwaysShowInDock)
-        visionTextOnly = value(.visionTextOnly, d.visionTextOnly)
-        visionMaskSecrets = value(.visionMaskSecrets, d.visionMaskSecrets)
-        visionKeepTextFromImages = value(.visionKeepTextFromImages, d.visionKeepTextFromImages)
+        launchAtLogin = other(.launchAtLogin, d.launchAtLogin)
         visionExcludedApps = other(.visionExcludedApps, d.visionExcludedApps)
-        screenHelpHotkeyEnabled = value(.screenHelpHotkeyEnabled, d.screenHelpHotkeyEnabled)
-        companionEnabled = value(.companionEnabled, d.companionEnabled)
-        companionShowWhileIdle = value(.companionShowWhileIdle, d.companionShowWhileIdle)
-        companionCorner = other(.companionCorner, d.companionCorner)
+        screenHelpHotkeyEnabled = other(.screenHelpHotkeyEnabled, d.screenHelpHotkeyEnabled)
+        companionEnabled = other(.companionEnabled, d.companionEnabled)
         companionPlacement = try? c.decodeIfPresent(CompanionPlacement.self, forKey: .companionPlacement)
-        commandBarHotkeyEnabled = value(.commandBarHotkeyEnabled, d.commandBarHotkeyEnabled)
-        onboardingCompleted = value(.onboardingCompleted, d.onboardingCompleted)
+        commandBarHotkeyEnabled = other(.commandBarHotkeyEnabled, d.commandBarHotkeyEnabled)
+        onboardingCompleted = other(.onboardingCompleted, d.onboardingCompleted)
     }
 }
 

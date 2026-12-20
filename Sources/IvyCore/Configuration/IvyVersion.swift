@@ -19,7 +19,7 @@ public enum IvyVersion: Sendable {
         "v\(marketingVersion) (\(buildNumber))"
     }
 
-    /// Complete user-agent string for outbound network requests (Gemini, ElevenLabs).
+    /// Complete user-agent string for outbound network requests (Gemini).
     public static var userAgent: String {
         "Ivy/\(marketingVersion) (\(bundleIdentifier); build \(buildNumber)) macOS"
     }

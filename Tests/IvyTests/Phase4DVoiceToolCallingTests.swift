@@ -888,18 +888,8 @@ struct Phase4DVoiceToolCallingTests {
     }
 
     // =========================================================================
-    // MARK: - 9. ElevenLabs & Live Voice Configuration Preserved
+    // MARK: - 9. Live Voice Configuration Preserved
     // =========================================================================
-
-    @Test("25. ElevenLabs TTS and synthesizer remain completely intact and independent")
-    func testElevenLabsTTSUntouched() {
-        let keyProvider = StaticElevenLabsKeyProvider(key: "test_key")
-        let config = ElevenLabsConfiguration(voiceID: "test_voice")
-        let synthesizer = ElevenLabsSpeechSynthesizer(configuration: config, keyProvider: keyProvider)
-
-        #expect(synthesizer.keyProvider.getAPIKey() == "test_key")
-        #expect(synthesizer.configuration.voiceID == "test_voice")
-    }
 
     @Test("26. Gemini Live voice name remains strictly configured as Tavi")
     func testLiveVoiceNameStrictlyTavi() {

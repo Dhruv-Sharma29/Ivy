@@ -156,13 +156,12 @@ struct Phase17bWiringTests {
         await coordinator.stopSession()
     }
 
-    @Test("companion on by default (it only shows while active), not while idle; shortcuts don't collide")
+    @Test("companion on by default; the removed corner setting decodes and is dropped; shortcuts don't collide")
     func defaults() throws {
         let d = IvySettings.defaults
-        #expect(d.companionEnabled && !d.companionShowWhileIdle && d.companionCorner == .bottomRight && d.commandBarHotkeyEnabled)
-        var s = d
-        s.companionCorner = .topLeft
-        #expect(try JSONDecoder().decode(IvySettings.self, from: JSONEncoder().encode(s)).companionCorner == .topLeft)
+        #expect(d.companionEnabled && d.commandBarHotkeyEnabled)
+        let old = try JSONDecoder().decode(IvySettings.self, from: Data(#"{"companionCorner":"topLeft","companionShowWhileIdle":false}"#.utf8))
+        #expect(old == d)
         let shortcuts = [HotkeyShortcut.defaultPushToTalk, .defaultScreenHelp, .defaultCommandBar]
         #expect(Set(shortcuts).count == 3)
     }

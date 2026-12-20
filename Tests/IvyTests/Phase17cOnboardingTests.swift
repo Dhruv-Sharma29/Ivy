@@ -101,7 +101,7 @@ struct Phase17cOnboardingTests {
         expected.onboardingCompleted = true
         #expect(settings.settings == expected)
         #expect(personalization.profile.isDefault)
-        #expect(!model.wakeWordEnabled && !model.proactiveEnabled)
+        #expect(!model.wakeWordEnabled)
 
         model.restart()
         model.setWakeWord(true)

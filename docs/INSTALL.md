@@ -16,8 +16,7 @@ published. To run the current code, build it from source (see the [README](../RE
    the background.
 2. Download `Ivy-1.0.0.dmg` from the release page, open it, and drag **Ivy** onto **Applications**.
 3. Open Ivy from Applications. macOS blocks it the first time (see the next section).
-4. Save your Gemini API key in Ivy's settings. An ElevenLabs key is optional and only used for Read Aloud.
-   Keys go to the macOS Keychain.
+4. Save your Gemini API key in Ivy's settings. It goes to the macOS Keychain.
 
 ## "Apple could not verify…"
 

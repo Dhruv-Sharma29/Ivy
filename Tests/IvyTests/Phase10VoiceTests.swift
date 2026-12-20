@@ -163,25 +163,6 @@ private final class PreRollWakeListener: WakeWordListening, @unchecked Sendable 
     }
 }
 
-private final class Phase10URLProtocol: URLProtocol, @unchecked Sendable {
-    static let bodies = OSAllocatedUnfairLock(initialState: [Data]())
-
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func stopLoading() {}
-
-    override func startLoading() {
-        Self.bodies.withLock { $0.append(request.extractBodyData() ?? Data()) }
-        guard let url = request.url, let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil) else {
-            client?.urlProtocol(self, didFailWithError: URLError(.badURL))
-            return
-        }
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data([0x49, 0x44, 0x33]))
-        client?.urlProtocolDidFinishLoading(self)
-    }
-}
-
 @MainActor
 private func makeCoordinator(
     dispatcher: ToolDispatcher? = nil, autoDrain: Bool = true, wakeSilenceTimeout: Duration = .seconds(30)
@@ -475,53 +456,21 @@ struct Phase10LevelTests {
 @Suite("Phase 10.5 - Voice settings", .serialized)
 @MainActor
 struct Phase10VoiceSettingsTests {
-    private func synthesizer(_ settings: @escaping @Sendable () -> ElevenLabsVoiceSettings) -> ElevenLabsSpeechSynthesizer {
-        let config = URLSessionConfiguration.ephemeral
-        config.protocolClasses = [Phase10URLProtocol.self]
-        return ElevenLabsSpeechSynthesizer(keyProvider: StaticElevenLabsKeyProvider(key: "test-key"),
-                                           session: URLSession(configuration: config), voiceSettings: settings)
-    }
-
-    @Test("untouched settings send no voice_settings; changed ones are sent, clamped, and picked up per request")
-    func ttsPayload() async throws {
-        Phase10URLProtocol.bodies.withLock { $0 = [] }
-        let box = OSAllocatedUnfairLock(initialState: ElevenLabsVoiceSettings())
-        let tts = synthesizer { box.withLock { $0 } }
-
-        _ = try await tts.synthesize(text: "one")
-        box.withLock { $0 = ElevenLabsVoiceSettings(speed: 5, stability: 0.8, style: -1) }
-        _ = try await tts.synthesize(text: "two")
-
-        let bodies = try Phase10URLProtocol.bodies.withLock { $0 }.map { try #require(try JSONSerialization.jsonObject(with: $0) as? [String: Any]) }
-        #expect(bodies.count == 2)
-        #expect(bodies[0]["voice_settings"] == nil)
-        #expect(bodies[0]["text"] as? String == "one")
-        #expect(bodies[0]["model_id"] as? String == "eleven_turbo_v2_5")
-        let sent = try #require(bodies[1]["voice_settings"] as? [String: Double])
-        #expect(sent == ["speed": 1.2, "stability": 0.8, "style": 0])
-    }
-
-    @Test("new settings persist, and an older or damaged blob falls back field by field")
+    @Test("answer length persists; an older or damaged blob falls back field by field, and fixed voice settings are ignored")
     func settingsPersist() throws {
         var s = IvySettings.defaults
-        #expect(s.voicePatience == .normal && s.ttsVoiceSettings.isDefault && s.pauseWakeWordWhenLocked && !s.loneIvyBargeIn)
-        s.voicePatience = .long
         s.voiceResponseLength = .brief
-        s.voiceSpeakingPace = .fast
-        s.ttsSpeed = 0.9
-        s.ttsStability = 0.3
-        s.ttsStyle = 0.4
-        s.pauseWakeWordWhenLocked = false
         let suite = "ivy-tests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         try UserDefaultsSettingsStore(defaults: defaults).save(s)
         #expect(UserDefaultsSettingsStore(defaults: defaults).load() == s)
 
-        let damaged = #"{"voicePatience":"forever","ttsSpeed":"fast","voiceSpeakingPace":"slow","wakeWordEnabled":true}"#
+        let damaged = #"{"voicePatience":"long","ttsSpeed":"fast","voiceSpeakingPace":"slow","voiceResponseLength":"forever","wakeWordEnabled":true}"#
         let decoded = try JSONDecoder().decode(IvySettings.self, from: Data(damaged.utf8))
-        #expect(decoded.voicePatience == .normal && decoded.ttsSpeed == 1.0)
-        #expect(decoded.voiceSpeakingPace == .slow && decoded.wakeWordEnabled)
+        var expected = IvySettings.defaults
+        expected.wakeWordEnabled = true
+        #expect(decoded == expected)
     }
 
     @Test("length and pace only add text to the instruction; the Live voice is still Tavi")
@@ -563,7 +512,6 @@ struct Phase10PowerTests {
     private var wakeOn: IvySettings {
         var s = IvySettings.defaults
         s.wakeWordEnabled = true
-        s.pushToTalkEnabled = false
         return s
     }
 
@@ -597,7 +545,7 @@ struct Phase10PowerTests {
         await env.shutdown()
     }
 
-    @Test("a locked screen pauses \"Hey Ivy\" and unlocking resumes it; the setting turns that off")
+    @Test("a locked screen always pauses \"Hey Ivy\" and unlocking resumes it")
     func screenLock() async {
         let (env, _, listener) = make(wakeOn)
         #expect(await waitUntil { listener.isListening })
@@ -616,22 +564,11 @@ struct Phase10PowerTests {
         await env.handle(.screenUnlocked)
         #expect(await waitUntil { listener.isListening })
         await env.shutdown()
-
-        var keepListening = wakeOn
-        keepListening.pauseWakeWordWhenLocked = false
-        let (env2, _, listener2) = make(keepListening)
-        #expect(await waitUntil { listener2.isListening })
-        await env2.handle(.screenLocked)
-        await env2.wakeWord.waitUntilSettled()
-        #expect(listener2.isListening)
-        await env2.shutdown()
     }
 
     @Test("with \"Hey Ivy\" off, waking the Mac opens no microphone")
     func wakeWithSettingOff() async {
-        var off = IvySettings.defaults
-        off.pushToTalkEnabled = false
-        let (env, _, listener) = make(off)
+        let (env, _, listener) = make(.defaults)
         await env.handle(.willSleep)
         await env.handle(.didWake)
         await env.wakeWord.waitUntilSettled()

@@ -703,13 +703,6 @@ struct Phase4BInterruptionHotfixTests {
         #expect(client.voiceName == "en-us-tavi")
     }
 
-    @Test("24. ElevenLabs tests remain passing")
-    func test24_elevenLabsTestsRemainPassing() {
-        let config = ElevenLabsConfiguration()
-        #expect(config.voiceID == "EXAVITQu4vr4xnSDxMaL") // Sarah default
-        #expect(config.modelID == "eleven_turbo_v2_5")
-    }
-
     @Test("25. Tool/SafetyGate tests remain passing")
     func test25_toolSafetyGateTestsRemainPassing() {
         let policy = SafetyPolicy()

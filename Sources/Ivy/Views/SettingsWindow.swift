@@ -104,9 +104,7 @@ struct SettingsWindowView: View {
                 }
             }
         case .voice:
-            VoiceSettingsSection(settings: settings, wakeWord: wakeWord) {
-                environment.voiceManager.togglePlayback(for: ChatMessage(role: .model, text: "This is how I sound when I read to you."))
-            }
+            VoiceSettingsSection(settings: settings, wakeWord: wakeWord)
         case .personalization:
             PersonalizationPanel(model: environment.personalization)
             MemorySection(memory: environment.memory, personalization: environment.personalization) {
@@ -141,7 +139,7 @@ struct SettingsWindowView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Ivy").font(.title2.weight(.semibold))
                     Text(IvyVersion.displayVersion).foregroundStyle(.secondary)
-                    Text("Gemini for thinking. ElevenLabs for reading aloud. Built for your Mac.")
+                    Text("Gemini for thinking and talking. Built for your Mac.")
                         .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -190,12 +188,12 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var detail: String {
         switch self {
         case .general: "Your companion and keyboard shortcuts."
-        case .voice: "Live conversations, Hey Ivy, and reading aloud."
+        case .voice: "Live conversations and Hey Ivy."
         case .personalization: "Choose how Ivy responds and what it remembers."
         case .screen: "Choose what to share when you show Ivy your screen."
         case .proactive: "Reminders and suggestions, on your terms."
         case .privacy: "Control saved history and export diagnostics."
-        case .keys: "Connect Gemini and ElevenLabs securely through the macOS Keychain."
+        case .keys: "Connect Gemini securely through the macOS Keychain."
         case .permissions: "Review microphone, speech recognition, calendar, contacts, reminders and automation access."
         case .about: "Your native Mac assistant."
         }

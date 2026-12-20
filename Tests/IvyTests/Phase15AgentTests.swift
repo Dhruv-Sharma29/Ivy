@@ -432,7 +432,7 @@ struct Phase15IntegrationTests {
     }
 
     @MainActor
-    @Test("the app's tasks use the brain's dispatcher, and a finished task's report joins the conversation")
+    @Test("the app's tasks use the brain's dispatcher, and a finished task's report joins the conversation without a notification")
     func environment() async {
         let planner = ScriptedPlanner([plan(step("1", "open_app", ["name": "Notes"])), plan(step("1", "open_app", ["name": "Notes"]))])
         let env = IvyAppEnvironment(
@@ -454,6 +454,8 @@ struct Phase15IntegrationTests {
         env.tasks.cancel()
         #expect(env.tasks.run?.origin == .taskWorkspace && workspace.thread.count == 1)
         #expect(env.brain.messages == ordinaryChat, "Task-panel reports cannot leak into an unrelated chat")
+        for _ in 0..<20 { await Task.yield() }
+        #expect(!env.proactive.activity.contains { $0.kind == .taskUpdate }, "a finished task posts no notification")
     }
 
     @Test("a cancelled shell command is killed and reported as stopped")

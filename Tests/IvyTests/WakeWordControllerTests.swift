@@ -190,7 +190,6 @@ struct WakeWordControllerTests {
             settingsStore: InMemorySettingsStore(saved),
             credentials: FixedCredentialProvider([:]),
             conversationStore: InMemoryConversationStore(),
-            voiceManager: VoicePlaybackManager(synthesizer: MockSpeechSynthesizer(), player: MockAudioPlayer()),
             wakeWordListener: listener
         ) { _, _ in
             GeminiLiveVoiceCoordinator(session: MockGeminiLiveSession(), audioCapture: MockAudioCapture(),

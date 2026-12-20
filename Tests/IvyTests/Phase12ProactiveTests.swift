@@ -60,7 +60,7 @@ private func oct1(_ hour: Int, _ minute: Int = 0) -> Date {
     utc.date(from: DateComponents(year: 2026, month: 10, day: 1, hour: hour, minute: minute))!
 }
 
-/// One engine wired to fakes, with Proactive Ivy switched on (quiet hours 22:00–08:00 as by default).
+/// One engine wired to fakes (quiet hours 22:00–08:00 as by default).
 @MainActor
 private final class Harness {
     let clock: VirtualClock
@@ -76,7 +76,6 @@ private final class Harness {
         deliverer = RecordingDeliverer(clock: clock)
         self.store = store
         var s = IvySettings.defaults
-        s.proactiveEnabled = true
         configure(&s)
         settings = s
         engine = ProactiveEngine(store: store, deliverer: deliverer, signals: signals,
@@ -118,15 +117,14 @@ private struct SeededGenerator: RandomNumberGenerator {
 @MainActor
 @Suite("Phase 12 - Opt-in and gatekeeper")
 struct Phase12GatekeeperTests {
-    @Test("off by default: nothing can be added and nothing fires")
-    func offByDefault() async throws {
-        #expect(IvySettings.defaults.proactiveEnabled == false)
-        let h = Harness { $0.proactiveEnabled = false }
-        #expect(throws: ProactiveError.disabled) {
-            try h.engine.add(ProactiveTrigger(kind: .reminder, schedule: .at(oct1(11)), message: "x", createdBy: .user, createdAt: oct1(11)))
-        }
+    @Test("no master switch: a v1.1 file with Proactive Ivy or reminders off no longer blocks a reminder the owner asked for")
+    func noMasterSwitch() async throws {
+        let old = try JSONDecoder().decode(IvySettings.self, from: Data(#"{"proactiveEnabled":false,"proactiveReminders":false}"#.utf8))
+        let h = Harness { $0 = old }
+        try h.remind("Stretch", at: oct1(12, 1))
+        h.clock.set(oct1(12, 2))
         await h.engine.tick()
-        #expect(h.deliverer.notifications.isEmpty)
+        #expect(h.bodies == ["Stretch"])
     }
 
     @Test("a reminder fires once at its time, not before, and says why it appeared")
@@ -197,16 +195,6 @@ struct Phase12GatekeeperTests {
         try h.remind("Pay rent", at: oct1(11, 30))
         await h.engine.tick() // the first check after launch
         #expect(h.titles == ["While you were away (2)"])
-    }
-
-    @Test("a kind switched off is recorded but never shown")
-    func kindSwitchedOff() async throws {
-        let h = Harness { $0.proactiveReminders = false }
-        try h.remind("Hidden", at: oct1(12, 1))
-        h.clock.set(oct1(12, 2))
-        await h.engine.tick()
-        #expect(h.deliverer.notifications.isEmpty)
-        #expect(h.engine.activity.last?.outcome == .disabled)
     }
 
     @Test("a failed delivery is not lost: it goes out with the next digest")
@@ -366,29 +354,40 @@ struct Phase12SourcesTests {
         #expect(h.engine.triggers.first { $0.id == trigger.id }?.isEnabled == true)
     }
 
-    @Test("calendar heads-up: only named calendars, title and time only, once per event")
+    @Test("calendar heads-up: on whenever calendars are named, 10 minutes ahead, only named calendars, title and time only, once per event")
     func calendarHeadsUp() async throws {
-        let h = Harness {
-            $0.proactiveCalendar = true
-            $0.headsUpCalendars = ["Work"]
-        }
+        let h = Harness { $0.headsUpCalendars = ["Work"] }
         h.signals.setEvents([
             UpcomingEvent(id: "1", title: "Standup", start: oct1(12, 5), calendar: "work"),
             UpcomingEvent(id: "2", title: "Dentist", start: oct1(12, 6), calendar: "Home"),
+            UpcomingEvent(id: "3", title: "Review", start: oct1(12, 30), calendar: "Work"),
         ])
         await h.engine.tick()
         h.clock.advance(30)
         await h.engine.tick()
         #expect(h.bodies.count == 1)
         #expect(h.bodies.first?.hasPrefix("Standup starts at") == true)
+        #expect(!h.bodies.contains { $0.hasPrefix("Review") }, "12:30 is more than 10 minutes away")
+        h.clock.set(oct1(12, 21))
+        await h.engine.tick()
+        #expect(h.bodies.last?.hasPrefix("Review starts at") == true)
     }
 
     @Test("no calendars named means no heads-ups at all")
     func calendarHeadsUpNeedsAllowList() async throws {
-        let h = Harness { $0.proactiveCalendar = true }
+        let h = Harness()
         h.signals.setEvents([UpcomingEvent(id: "1", title: "Standup", start: oct1(12, 5), calendar: "Work")])
         await h.engine.tick()
         #expect(h.deliverer.notifications.isEmpty)
+    }
+
+    @Test("a heads-up during quiet hours is held for the digest")
+    func calendarHeadsUpQuietHours() async throws {
+        let h = Harness(at: oct1(23)) { $0.headsUpCalendars = ["Work"] }
+        h.signals.setEvents([UpcomingEvent(id: "1", title: "Late call", start: oct1(23, 5), calendar: "Work")])
+        await h.engine.tick()
+        #expect(h.deliverer.notifications.isEmpty)
+        #expect(h.engine.activity.last?.kind == .calendarHeadsUp && h.engine.activity.last?.outcome == .deferred)
     }
 
     @Test("briefing: once a day after its time, worded by one model call, plain list when that fails")
@@ -456,17 +455,13 @@ struct Phase12ActionTests {
         #expect(!h.engine.triggers.contains { $0.id == snoozed.id })
     }
 
-    @Test("stop on a heads-up or briefing switches that kind off; read hands the text to the voice")
-    func stopKindAndRead() {
+    @Test("stop on a notification without a trigger (a briefing) hands its kind to the app")
+    func stopKind() {
         let h = Harness()
         var stopped: [ProactiveTrigger.Kind] = []
-        var read: [String] = []
         h.engine.onStopKind = { stopped.append($0) }
-        h.engine.onRead = { read.append($0) }
-        h.engine.handle(.stop, triggerID: nil, kind: .calendarHeadsUp, body: "")
-        h.engine.handle(.read, triggerID: nil, kind: .briefing, body: "Your day")
-        #expect(stopped == [.calendarHeadsUp])
-        #expect(read == ["Your day"])
+        h.engine.handle(.stop, triggerID: nil, kind: .briefing, body: "")
+        #expect(stopped == [.briefing])
     }
 
     @Test("messages are redacted before they are stored or shown")
@@ -485,11 +480,10 @@ struct Phase12ActionTests {
 @MainActor
 @Suite("Phase 12 - schedule_followup")
 struct Phase12ToolTests {
-    private func setUp(accepting: Bool = true) -> (Harness, ProactiveRelay, ScheduleFollowUpTool) {
+    private func setUp() -> (Harness, ProactiveRelay, ScheduleFollowUpTool) {
         let h = Harness()
         let relay = ProactiveRelay()
         relay.engine = h.engine
-        relay.setAcceptingTriggers(accepting)
         return (h, relay, ScheduleFollowUpTool(scheduler: relay, calendar: { utc }))
     }
 
@@ -561,25 +555,6 @@ struct Phase12ToolTests {
         #expect(card.detail.contains("not sends"))
     }
 
-    @Test("with Proactive Ivy off the call is refused before any card is shown")
-    func refusedWhenOff() async {
-        let (h, relay, tool) = setUp(accepting: false)
-        let asked = OSAllocatedUnfairLock(initialState: 0)
-        let dispatcher = ToolDispatcher(
-            registry: ToolRegistry(tools: [tool]),
-            safetyGate: InteractiveSafetyGate(confirmationProvider: ClosureConfirmationProvider { _ in
-                asked.withLock { $0 += 1 }
-                return true
-            }),
-            permissions: MockPermissionManager())
-        let response = await dispatcher.dispatch(call(["message": "Stretch", "in_minutes": 20]))
-        #expect(response.isValidationError)
-        #expect(response.errorMessage?.contains("turned off") == true)
-        #expect(asked.withLock { $0 } == 0)
-        #expect(h.engine.triggers.isEmpty)
-        #expect(relay.isAcceptingTriggers == false)
-    }
-
     @Test("declining the card schedules nothing; words in the message cannot approve it")
     func declined() async {
         let (h, _, tool) = setUp()
@@ -597,29 +572,6 @@ struct Phase12ToolTests {
         let registry = IvyAppEnvironment.toolRegistry(relay: ProactiveRelay())
         #expect(registry.hasTool(named: "schedule_followup"))
     }
-
-    @Test("the master switch in settings decides whether schedule_followup is accepted, live")
-    func followsMasterSwitch() {
-        let relay = ProactiveRelay()
-        let env = IvyAppEnvironment(
-            settingsStore: InMemorySettingsStore(), credentials: FixedCredentialProvider([.geminiAPIKey: "k"]),
-            conversationStore: InMemoryConversationStore(), geminiClient: RecordingGeminiClient(),
-            wakeWordListener: Phase12SilentListener(), proactiveRelay: relay
-        ) { _, _ in
-            GeminiLiveVoiceCoordinator(session: MockGeminiLiveSession(), audioCapture: MockAudioCapture(), audioPlayer: MockLiveAudioPlayer(),
-                                       wakeWordDetector: MockWakeWordDetector())
-        }
-        #expect(relay.isAcceptingTriggers == false, "off at launch by default")
-        env.settings.settings.proactiveEnabled = true
-        #expect(relay.isAcceptingTriggers == true)
-        env.settings.settings.proactiveEnabled = false
-        #expect(relay.isAcceptingTriggers == false)
-    }
-}
-
-private final class Phase12SilentListener: WakeWordListening, @unchecked Sendable {
-    func start(onWake: @escaping @Sendable () -> Void) async throws {}
-    func stop() async {}
 }
 
 // MARK: - Storage

@@ -19,13 +19,12 @@ struct LayoutTests {
         let id = activity.begin(FunctionCall(name: "finder", args: ["action": "open", "path": "~/Documents/DBS MS"]),
             now: Date(timeIntervalSince1970: 1), requestMessageID: request.id)
         activity.complete(id, response: FunctionResponse(name: "finder", response: ["success": false, "error": "Folder not found."]))
-        let voice = VoicePlaybackManager(synthesizer: MockSpeechSynthesizer(), player: MockAudioPlayer())
         #expect(ChatFeedTimeline.items(messages: [request, reply], records: activity.records).map(\.id) ==
             ["message-\(request.id)", "tool-\(id)", "message-\(reply.id)"])
         for scheme in [ColorScheme.light, .dark] {
             try await snapshot(ScrollView {
                 LazyVStack(alignment: .leading, spacing: 24) {
-                    ChatFeedView(messages: [request, reply], activity: activity, voice: voice, onApplyDiff: nil)
+                    ChatFeedView(messages: [request, reply], activity: activity, onApplyDiff: nil)
                 }.padding(24)
             }.environment(\.ivyOpaqueSurfaces, true).background(IvyTheme.canvas), scheme: scheme,
                 size: NSSize(width: 720, height: 430), url: directory.appendingPathComponent("chat-order-\(scheme).png"))
@@ -70,7 +69,7 @@ struct LayoutTests {
         var chatNavigations = 0, taskNavigations = 0
         await environment.liveCoordinator.beginPushToTalk()
         #expect(environment.liveCoordinator.state.isLive)
-        let pane = ChatPaneView(brain: environment.brain, voiceManager: environment.voiceManager,
+        let pane = ChatPaneView(brain: environment.brain,
             liveVoiceCoordinator: environment.liveCoordinator, proactive: environment.proactive,
             attachments: environment.attachments, tasks: environment.tasks, destination: .tasks,
             promptRequest: WorkspacePrompt(text: "/agent "), onShowChat: { chatNavigations += 1 },
@@ -111,7 +110,6 @@ struct LayoutTests {
     func pushToTalkRegistrationFeedback() async throws {
         let status = PushToTalkShortcutStatus()
         let settings = SettingsModel(store: LayoutSettingsStore())
-        settings.settings.pushToTalkEnabled = true
         let directory = URL(fileURLWithPath: "/private/tmp/ivy-ui-review")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         for scheme in [ColorScheme.light, .dark] {
@@ -125,11 +123,6 @@ struct LayoutTests {
             try await snapshot(GeneralSettingsSection(settings: settings, shortcutStatus: status)
                 .environment(\.ivyOpaqueSurfaces, true).padding(20).background(IvyTheme.canvas), scheme: scheme,
                 size: NSSize(width: 580, height: 600), url: directory.appendingPathComponent("ptt-ready-\(scheme).png"))
-            settings.settings.pushToTalkEnabled = false
-            try await snapshot(GeneralSettingsSection(settings: settings, shortcutStatus: status)
-                .environment(\.ivyOpaqueSurfaces, true).padding(20).background(IvyTheme.canvas), scheme: scheme,
-                size: NSSize(width: 580, height: 600), url: directory.appendingPathComponent("ptt-off-\(scheme).png"))
-            settings.settings.pushToTalkEnabled = true
         }
     }
 
@@ -227,28 +220,10 @@ struct LayoutTests {
         #expect(environment.router.navigationError == nil)
         for scheme in [ColorScheme.light, .dark] {
             let name = scheme == .light ? "light" : "dark"
-            let reply = ChatMessage(role: .model, text: "Here is the answer, ready to copy or read aloud.")
-            let synthesizer = MockSpeechSynthesizer(delayDuration: 10)
-            let player = MockAudioPlayer()
-            player.playbackDuration = 10
-            let playback = VoicePlaybackManager(synthesizer: synthesizer, player: player)
-            playback.togglePlayback(for: reply)
-            #expect(playback.isSynthesizing(messageId: reply.id))
-            try await snapshot(MessageRowView(message: reply, voiceManager: playback).padding(16),
+            let reply = ChatMessage(role: .model, text: "Here is the answer, ready to copy.")
+            try await snapshot(MessageRowView(message: reply).padding(16),
                 scheme: scheme, size: NSSize(width: 460, height: 180),
-                url: directory.appendingPathComponent("reply-preparing-\(name).png"))
-            playback.togglePlayback(for: reply)
-            #expect(!playback.isPlaying(messageId: reply.id), "preparing audio remains cancellable")
-            await Task.yield()
-            synthesizer.delayDuration = 0
-            playback.togglePlayback(for: reply)
-            for _ in 0..<20 where !player.isPlaying { await Task.yield() }
-            #expect(player.isPlaying)
-            try await snapshot(MessageRowView(message: reply, voiceManager: playback).padding(16),
-                scheme: scheme, size: NSSize(width: 460, height: 180),
-                url: directory.appendingPathComponent("reply-playing-\(name).png"))
-            playback.stop()
-            #expect(!player.isPlaying)
+                url: directory.appendingPathComponent("reply-\(name).png"))
             for expanded in [false, true] {
                 let folder = ArchivedFolder(isExpanded: .constant(expanded)) {
                     Text("Archived fixture").padding(.vertical, 8)
@@ -273,7 +248,7 @@ struct LayoutTests {
                                scheme: scheme, size: NSSize(width: 350, height: 1050),
                                url: directory.appendingPathComponent("home-compact-\(name).png"))
             for destination in WorkspaceDestination.allCases where destination != .home && destination != .chat {
-                let page = ChatPaneView(brain: environment.brain, voiceManager: environment.voiceManager,
+                let page = ChatPaneView(brain: environment.brain,
                                        liveVoiceCoordinator: environment.liveCoordinator, proactive: environment.proactive,
                                        attachments: environment.attachments, tasks: environment.tasks,
                                        library: environment.library, destination: destination)
@@ -315,8 +290,6 @@ struct LayoutTests {
             try await snapshot(expanded, scheme: scheme, size: NSSize(width: 420, height: 160),
                                url: directory.appendingPathComponent("expanded-row-\(name).png"))
             for pane in SettingsPane.allCases {
-                environment.settings.settings.proactiveEnabled = pane == .proactive
-                environment.settings.settings.proactiveCalendar = pane == .proactive
                 // The briefing is a routine now: switching it on is what expands its section.
                 environment.proactive.routines.setEnabled(Routine.morningBriefingID, pane == .proactive)
                 let settings = SettingsWindowView(environment: environment, settings: environment.settings,
@@ -324,19 +297,18 @@ struct LayoutTests {
                 try await snapshot(settings, scheme: scheme, size: NSSize(width: 800, height: 600),
                                    url: directory.appendingPathComponent("settings-\(pane.id)-\(name).png"))
             }
-            let voice = VoiceSettingsSection(settings: environment.settings, wakeWord: environment.wakeWord, onPreviewVoice: {})
+            let voice = VoiceSettingsSection(settings: environment.settings, wakeWord: environment.wakeWord)
             try await snapshot(voice.padding(20).background(IvyTheme.canvas).tint(IvyTheme.ivy), scheme: scheme,
                                size: NSSize(width: 600, height: 1380), url: directory.appendingPathComponent("voice-full-\(name).png"))
             environment.brain.startNewConversation()
-            let empty = ChatPaneView(brain: environment.brain, voiceManager: environment.voiceManager,
+            let empty = ChatPaneView(brain: environment.brain,
                                      liveVoiceCoordinator: environment.liveCoordinator, proactive: environment.proactive,
                                      attachments: environment.attachments, tasks: environment.tasks)
             try await snapshot(empty, scheme: scheme, size: NSSize(width: 560, height: 650),
                                url: directory.appendingPathComponent("empty-\(name).png"))
             try await snapshot(empty.instructionsSheet, scheme: scheme, size: NSSize(width: 480, height: 340),
                                url: directory.appendingPathComponent("instructions-\(name).png"))
-            let errorReply = MessageRowView(message: ChatMessage(role: .model, text: "Open Settings and connect Gemini, then try again.", isError: true),
-                                            voiceManager: environment.voiceManager)
+            let errorReply = MessageRowView(message: ChatMessage(role: .model, text: "Open Settings and connect Gemini, then try again.", isError: true))
             try await snapshot(errorReply.padding(24), scheme: scheme, size: NSSize(width: 560, height: 180),
                                url: directory.appendingPathComponent("error-\(name).png"))
             environment.brain.load(conversation)
@@ -393,12 +365,12 @@ struct LayoutTests {
         }
         #expect(environment.tasks.run?.phase == .awaitingApproval, "rendering a plan never executes it")
         environment.tasks.cancel()
-        let approvalView = ChatPaneView(brain: approvalBrain, voiceManager: environment.voiceManager,
+        let approvalView = ChatPaneView(brain: approvalBrain,
                                        liveVoiceCoordinator: environment.liveCoordinator, proactive: environment.proactive,
                                        attachments: environment.attachments, tasks: environment.tasks)
         try await snapshot(approvalView, scheme: .light, size: NSSize(width: 680, height: 760),
                            url: directory.appendingPathComponent("pending-approval.png"), expectsApproval: true)
-        let homeApproval = ChatPaneView(brain: approvalBrain, voiceManager: environment.voiceManager,
+        let homeApproval = ChatPaneView(brain: approvalBrain,
             liveVoiceCoordinator: environment.liveCoordinator, proactive: environment.proactive,
             attachments: environment.attachments, tasks: environment.tasks, library: environment.library, destination: .home)
         try await snapshot(homeApproval, scheme: .dark, size: NSSize(width: 560, height: 480),
@@ -1016,7 +988,7 @@ struct LayoutTests {
             try await snapshot(AnnotationView(label: "Export menu", geometry: geometry).background(IvyTheme.canvas),
                 scheme: scheme, size: NSSize(width: 800, height: 600), url: directory.appendingPathComponent("release-pointer-\(scheme).png"))
             try await snapshot(ChatFeedView(messages: [ChatMessage(role: .user, text: "Read notes"), ChatMessage(role: .model, text: "Done.")],
-                activity: activity, voice: environment.voiceManager, onApplyDiff: nil),
+                activity: activity, onApplyDiff: nil),
                 scheme: scheme, size: NSSize(width: 600, height: 560), url: directory.appendingPathComponent("release-tool-timeline-\(scheme).png"))
         }
         session.text = "Give me a short answer"
@@ -1201,8 +1173,6 @@ private final class LayoutSettingsStore: SettingsStore, @unchecked Sendable {
     private let value = OSAllocatedUnfairLock(initialState: LayoutSettingsStore.defaults)
     private static var defaults: IvySettings {
         var settings = IvySettings.defaults
-        settings.restoreLastConversation = false
-        settings.pushToTalkEnabled = false
         settings.screenHelpHotkeyEnabled = false
         settings.commandBarHotkeyEnabled = false
         settings.onboardingCompleted = true

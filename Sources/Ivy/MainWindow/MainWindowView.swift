@@ -5,7 +5,6 @@ import IvyCore
 struct MainWindowView: View {
     @ObservedObject var brain: IvyBrain
     @ObservedObject var library: ConversationLibrary
-    @ObservedObject var voiceManager: VoicePlaybackManager
     @ObservedObject var liveVoiceCoordinator: GeminiLiveVoiceCoordinator
     @ObservedObject var proactive: ProactiveEngine
     @ObservedObject var attachments: AttachmentTray
@@ -21,13 +20,12 @@ struct MainWindowView: View {
     @State private var promptRequest: WorkspacePrompt?
     @State private var isNewTaskDraft = false
 
-    init(brain: IvyBrain, library: ConversationLibrary, voiceManager: VoicePlaybackManager,
+    init(brain: IvyBrain, library: ConversationLibrary,
          liveVoiceCoordinator: GeminiLiveVoiceCoordinator, proactive: ProactiveEngine,
          attachments: AttachmentTray, tasks: TaskEngine, workspaces: WorkspaceModel, router: AppRouter = AppRouter(),
          windowController: MainWindowController? = nil) {
         self.brain = brain
         self.library = library
-        self.voiceManager = voiceManager
         self.liveVoiceCoordinator = liveVoiceCoordinator
         self.proactive = proactive
         self.attachments = attachments
@@ -59,7 +57,7 @@ struct MainWindowView: View {
                             }, isNewTaskDraft: isNewTaskDraft)
                     .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 340)
             } detail: {
-                ChatPaneView(brain: brain, voiceManager: voiceManager, liveVoiceCoordinator: liveVoiceCoordinator,
+                ChatPaneView(brain: brain, liveVoiceCoordinator: liveVoiceCoordinator,
                              proactive: proactive, attachments: attachments, tasks: tasks,
                              library: library, destination: destination, selectedTaskID: selectedTaskID, promptRequest: promptRequest,
                              windowController: windowController,
@@ -84,7 +82,6 @@ struct MainWindowView: View {
 
 struct ChatPaneView: View {
     @ObservedObject var brain: IvyBrain
-    @ObservedObject var voiceManager: VoicePlaybackManager
     @ObservedObject var liveVoiceCoordinator: GeminiLiveVoiceCoordinator
     @ObservedObject var proactive: ProactiveEngine
     @ObservedObject var attachments: AttachmentTray
@@ -106,13 +103,13 @@ struct ChatPaneView: View {
     @State private var instructionsError: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(brain: IvyBrain, voiceManager: VoicePlaybackManager, liveVoiceCoordinator: GeminiLiveVoiceCoordinator,
+    init(brain: IvyBrain, liveVoiceCoordinator: GeminiLiveVoiceCoordinator,
          proactive: ProactiveEngine, attachments: AttachmentTray, tasks: TaskEngine,
          library: ConversationLibrary? = nil, showsHome: Bool = false, destination: WorkspaceDestination? = nil,
          selectedTaskID: UUID? = nil, promptRequest: WorkspacePrompt? = nil,
          windowController: MainWindowController? = nil,
          onShowChat: (() -> Void)? = nil, onShowTask: ((UUID?) -> Void)? = nil) {
-        self.brain = brain; self.voiceManager = voiceManager; self.liveVoiceCoordinator = liveVoiceCoordinator
+        self.brain = brain; self.liveVoiceCoordinator = liveVoiceCoordinator
         self.proactive = proactive; self.attachments = attachments; self.tasks = tasks
         self.library = library; self.showsHome = showsHome; self.destination = destination
         self.selectedTaskID = selectedTaskID; self.promptRequest = promptRequest
@@ -319,7 +316,7 @@ struct ChatPaneView: View {
                     }
                     LazyVStack(alignment: .leading, spacing: 28) {
                         ChatFeedView(messages: brain.messages, activity: brain.toolDispatcher.activity,
-                                     voice: voiceManager, onApplyDiff: { draft in
+                                     onApplyDiff: { draft in
                             inputText = DiffDraft.appending(draft, to: inputText)
                             onShowChat?()
                         })
@@ -468,7 +465,6 @@ struct ChatPaneView: View {
         if liveVoiceCoordinator.state.isLive {
             Task { await liveVoiceCoordinator.stopSession() }
         } else {
-            voiceManager.stop()
             Task { await liveVoiceCoordinator.startSession() }
         }
     }
@@ -497,13 +493,10 @@ enum ChatSheet: Identifiable {
     }
 }
 
-/// Native text treatments with copy and read-aloud actions that remain keyboard reachable.
+/// Native text treatments with a copy action that remains keyboard reachable.
 struct MessageRowView: View {
     let message: ChatMessage
-    @ObservedObject var voiceManager: VoicePlaybackManager
     var onApplyDiff: ((String) -> Void)? = nil
-    @State private var readClickCount = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 10) {
@@ -550,30 +543,6 @@ struct MessageRowView: View {
     private var actions: some View {
         HStack(spacing: 8) {
             MessageCopyButton(text: message.text)
-            if !message.isError {
-                let preparing = voiceManager.isSynthesizing(messageId: message.id)
-                let reading = voiceManager.isPlaying(messageId: message.id)
-                Button {
-                    readClickCount += 1
-                    voiceManager.togglePlayback(for: message)
-                } label: {
-                    HStack(spacing: 6) {
-                        if preparing {
-                            ProgressView().controlSize(.mini).frame(width: 14, height: 14)
-                        } else {
-                            Image(systemName: reading ? "stop.fill" : "speaker.wave.2")
-                                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
-                        }
-                        Text(preparing ? "Preparing…" : (reading ? "Stop Reading" : "Read Aloud"))
-                    }
-                }
-                .modifier(MessageActionFeedback(trigger: readClickCount))
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: reading)
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: preparing)
-                .help(preparing ? "Cancel preparing audio" : (reading ? "Stop reading this message" : "Read this message aloud"))
-                .accessibilityLabel(preparing ? "Cancel preparing audio" : (reading ? "Stop Reading" : "Read Aloud"))
-                .accessibilityValue(preparing ? "Preparing audio" : (reading ? "Playing" : ""))
-            }
         }
         .ivyGlassButtonStyle()
         .controlSize(.regular)

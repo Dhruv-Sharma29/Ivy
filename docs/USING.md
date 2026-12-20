@@ -18,8 +18,8 @@ the companion, and suggestions don't reopen the workspace. **Quit Ivy** stops th
 installing an update, because closing the workspace only switches to background work.
 
 The companion can be dragged anywhere on screen, including up to the top edge. It plays short idle
-animations (a phone, a laptop, clasped hands) when nothing is happening. Turn on the companion and "Keep
-visible when idle" in Settings › General, then leave Ivy ready: the first animation starts after a quiet
+animations (a phone, a laptop, clasped hands) when nothing is happening. With the companion on (Settings ›
+General) it stays on screen while idle; leave Ivy ready and the first animation starts after a quiet
 12 to 24 seconds. Real activity, dragging and Reduce Motion stop them.
 
 ## Chat
@@ -80,14 +80,15 @@ anything on its own.
 
 ## Voice
 
-Live voice uses Gemini Live with the Tavi voice. Push to talk is on by default (Settings › General). Hold
+Live voice uses Gemini Live with the Tavi voice. Push to talk is always on (pick the shortcut in Settings ›
+General). Hold
 ⌃⌥Space (or ⌃⌥⌘Space if you picked it in Settings) from any app, speak and release. Releasing submits the
 request and closes the push-to-talk microphone. You don't need to hold the keys while Ivy answers.
 
 Ivy keeps listening for about 0.3 seconds after you release, so you don't have to wait for your last word
 to finish before letting go. Anything you say while Ivy is still connecting is kept and sent first. Push to
-talk uses your microphone without echo cancellation, which keeps quiet speech louder; hands-free sessions still
-follow Settings › Reduce audio echo. With **Save voice transcripts** on, what Ivy heard appears in the chat,
+talk uses your microphone without echo cancellation, which keeps quiet speech louder; hands-free sessions always
+use it. With **Save conversations** on (Settings › Privacy & Data), what Ivy heard is saved in the chat too,
 so you can see whether a word was misheard. Ivy is told to expect your Mac's language and accent, to follow
 you when you mix languages (for example Hindi and English), and to ask when it isn't sure what you said.
 
@@ -163,10 +164,15 @@ steps are in the [hardware checklist](verification/hardware-checklist.md). Voice
 ### Routines
 
 The Morning briefing runs once a day at the time you pick, in Settings › Proactive. It reads the steps you
-picked: today's events from the calendars you chose (this step needs calendar heads-ups on), Apple reminders
-due today, and what is waiting for you. A briefing carried over from before routines existed starts with the
+picked: today's events from the calendars you named under it, Apple reminders due today, and what is waiting
+for you. A briefing carried over from before routines existed starts with the
 Apple Reminders step off. One model call with no tools then writes the summary. Anything risky waits under
 "Waiting for you" until you review it on a normal card.
+
+There is no separate "Let Ivy notify you" switch any more: reminders and watches you ask for, routines you
+switch on, and a heads-up 10 minutes before each event in the calendars you named notify you (held until quiet
+hours end). A finished task shows in Ivy only, without a notification. macOS asks for notification permission
+the first time Ivy has something to show.
 
 ### Memory
 

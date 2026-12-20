@@ -3,8 +3,7 @@ import Foundation
 /// One thing a routine gathers. A closed list: a saved file naming any other step can't be read (and is set
 /// aside), so a routine can never be made to do something the owner couldn't pick here.
 public enum RoutineStep: String, Codable, CaseIterable, Sendable {
-    /// Today's remaining events from the calendars the owner named, read locally (not a model tool). Needs calendar
-    /// heads-ups on, as the old briefing did.
+    /// Today's remaining events from the calendars the owner named, read locally (not a model tool).
     case calendarToday
     /// Apple Reminders due by the end of today or overdue: the `reminders` tool's `list`, through the tool dispatcher.
     case remindersDue
@@ -53,12 +52,13 @@ public struct Routine: Codable, Identifiable, Equatable, Sendable {
         self.history = history
     }
 
-    /// The briefing as the old settings described it, with the same contents: on/off and time carry over, every day;
-    /// the calendar only if heads-ups were on (the old gate), and Ivy's own items. Apple Reminders is new, so it starts
-    /// off. `lastRunDay` carries over too, so upgrading on a day the briefing already ran doesn't run it again.
+    /// The briefing as the old settings described it, with the same contents: on/off (folded with the old master
+    /// switch) and time carry over, every day; the calendar only if heads-ups were on (the old gate), and Ivy's own
+    /// items. Apple Reminders is new, so it starts off. `lastRunDay` carries over too, so upgrading on a day the
+    /// briefing already ran doesn't run it again.
     public static func morningBriefing(settings: IvySettings, lastRunDay: String?) -> Routine {
         Routine(id: morningBriefingID, name: "Morning briefing", isEnabled: settings.proactiveBriefing,
-                minutes: settings.briefingMinutes, steps: (settings.proactiveCalendar ? [.calendarToday] : []) + [.pending],
+                minutes: settings.briefingMinutes, steps: (settings.briefingIncludesCalendar ? [.calendarToday] : []) + [.pending],
                 lastRunDay: lastRunDay)
     }
 

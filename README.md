@@ -95,8 +95,7 @@ and exist only in source; no v1.1.0 release is published.
 1. Download `Ivy-1.0.0.dmg` from the release, open it and drag Ivy to Applications.
 2. Open Ivy. macOS blocks it because it is not notarized. Click **Done**, open **System Settings › Privacy &
    Security**, choose **Open Anyway** for Ivy, authenticate and confirm **Open**.
-3. Save a Gemini API key in Ivy's settings. An ElevenLabs key is optional (Read Aloud only). Keys are stored
-   in the macOS Keychain.
+3. Save a Gemini API key in Ivy's settings. The key is stored in the macOS Keychain.
 
 v1.0.0 has voice, push-to-talk and approval cards only. The companion, workspace, tasks, graduated trust,
 routines, memory, email and computer control need a source build (below).
@@ -133,7 +132,7 @@ AirPods or another Mac.
 `run-ivy-app.sh` replaces any running Ivy, so finish active work first. It signs with a local development
 identity when the Mac has one, and ad hoc otherwise. Logs go to `~/Library/Logs/Ivy.log`. Use this signed app
 for microphone, speech and permission testing; `swift run Ivy` works for development but turns off speech
-interruption, idle "Hey Ivy" and notifications. Save keys in Settings, or export `GEMINI_API_KEY` and `ELEVENLABS_API_KEY` in the launching
+interruption, idle "Hey Ivy" and notifications. Save the key in Settings, or export `GEMINI_API_KEY` in the launching
 shell. Never put real keys in source or tracked files. Packaging and notarization are in
 [docs/RELEASE.md](docs/RELEASE.md).
 

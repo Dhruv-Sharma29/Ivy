@@ -1,8 +1,8 @@
 import SwiftUI
 import IvyCore
 
-/// Proactive Ivy: the master switch, what may notify, when not to, the triggers Ivy is holding, and a log of
-/// everything it did on its own initiative. Off unless the user turns it on here.
+/// Proactive Ivy: the routines, when not to notify, the triggers Ivy is holding, and a log of everything it did on
+/// its own initiative. Ivy only notifies about what the owner asked for, started or switched on.
 struct ProactivePanel: View {
     @ObservedObject var settings: SettingsModel
     @ObservedObject var proactive: ProactiveEngine
@@ -12,13 +12,9 @@ struct ProactivePanel: View {
     var body: some View {
         SettingsCard(title: "Reminders & suggestions", symbol: "bell", subtitle: "Ivy can suggest and notify. Actions still require your approval.") {
         VStack(alignment: .leading, spacing: 18) {
-            SettingsToggle(title: "Let Ivy notify you", detail: "Receive reminders, calendar heads-ups and a morning briefing.", isOn: $settings.settings.proactiveEnabled)
-
-            if settings.settings.proactiveEnabled {
-                options
-                triggerList
-                activityList
-            }
+            options
+            triggerList
+            activityList
             if let errorText {
                 Text(errorText).font(.caption).foregroundStyle(.red)
             }
@@ -32,20 +28,14 @@ struct ProactivePanel: View {
 
     private var options: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Toggle("Reminders, follow-ups and \u{201C}tell me when\u{201D}", isOn: $settings.settings.proactiveReminders)
-            Toggle("Heads-up before calendar events", isOn: $settings.settings.proactiveCalendar)
-            if settings.settings.proactiveCalendar {
-                HStack {
-                    Stepper("\(settings.settings.headsUpMinutes) min before", value: $settings.settings.headsUpMinutes, in: 1...120)
-                }
-                TextField("Calendars to watch (comma-separated names)", text: $calendarsText)
-                    .textFieldStyle(.roundedBorder)
-                    .onSubmit(saveCalendars)
-                    .onChange(of: calendarsText) { saveCalendars() }
-                Text("Only these calendars, and only each event's title and start time. The briefing uses them too.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
             RoutineSection(routines: proactive.routines) { await proactive.runRoutineNow($0) }
+            // Until slice 3 places it: these calendars feed "Today's calendar" and the heads-ups.
+            TextField("Calendars to watch (comma-separated names)", text: $calendarsText)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit(saveCalendars)
+                .onChange(of: calendarsText) { saveCalendars() }
+            Text("A heads-up 10 minutes before each event, and the briefing's calendar step. Only these calendars, and only each event's title and start time.")
+                .font(.caption).foregroundStyle(.secondary)
             Toggle("Quiet hours (held for one digest afterwards)", isOn: $settings.settings.quietHoursEnabled)
             if settings.settings.quietHoursEnabled {
                 HStack {

@@ -21,7 +21,7 @@ Ivy's release target is **Hardened Runtime (`--options runtime`) with Developer 
 
 | Entitlement | Value | Rationale |
 |---|---|---|
-| `com.apple.security.network.client` | `true` | Outbound network connectivity for Gemini REST, Gemini Live WebSocket, and ElevenLabs TTS. |
+| `com.apple.security.network.client` | `true` | Outbound network connectivity for Gemini REST and the Gemini Live WebSocket. |
 | `com.apple.security.device.audio-input` | `true` | Microphone capture for real-time Gemini Live conversational streaming. |
 | `com.apple.security.personal-information.calendars` | `true` | EventKit calendar scheduling for the `calendar_event` tool. |
 | `com.apple.security.personal-information.addressbook` | `true` | Contact lookups for the `contacts` tool (Phase 11). |

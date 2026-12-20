@@ -579,6 +579,7 @@ struct Phase8DiagnosticsTests {
         #expect(report.contains(IvyVersion.displayVersion))
         #expect(report.contains("Microphone: denied"))
         #expect(report.contains("Gemini API key: environment variable"))
+        #expect(!report.contains("ElevenLabs"), "the retired key is not reported")
         #expect(report.contains("wakeWordEnabled: false"))
         #expect(report.contains("Crash/hang reports stored locally: 2"))
         #expect(report.contains("[VOICE] IDLE -> CONNECTING"))

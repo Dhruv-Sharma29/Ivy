@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <!-- Outbound network connectivity for Gemini REST, Gemini Live WebSocket, and ElevenLabs TTS -->
+    <!-- Outbound network connectivity for Gemini REST and the Gemini Live WebSocket -->
     <key>com.apple.security.network.client</key>
     <true/>
     <!-- Microphone audio capture for Gemini Live voice sessions -->

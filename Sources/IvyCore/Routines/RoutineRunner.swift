@@ -169,9 +169,7 @@ public final class RoutineRunner: ObservableObject {
                          ivyReminders: [String], heldNotifications: Int) async -> ([String], RoutineRun.Outcome) {
         switch step {
         case .calendarToday:
-            let settings = settings()
-            guard settings.proactiveCalendar else { return ([], .failed("Calendar heads-ups are off in Proactive settings.")) }
-            let names = Set(settings.headsUpCalendars.map { $0.lowercased() })
+            let names = Set(settings().headsUpCalendars.map { $0.lowercased() })
             guard !names.isEmpty else { return ([], .failed("No calendars are chosen in Proactive settings.")) }
             guard permissions.status(for: .calendar) == .authorized else {
                 return ([], .failed("Calendar access is off for Ivy (System Settings › Privacy & Security › Calendars)."))

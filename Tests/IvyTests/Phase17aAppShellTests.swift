@@ -88,16 +88,12 @@ struct Phase17aRouterTests {
         #expect(store.load(saved.id)?.messages.count == 1)
     }
 
-    @Test("legacy Dock preference remains readable without changing desktop app presence")
+    @Test("the removed Dock preference still decodes, is dropped, and never changes desktop app presence")
     func setting() throws {
-        #expect(IvySettings.defaults.alwaysShowInDock == false)
-        var s = IvySettings.defaults
-        s.alwaysShowInDock = true
-        let decoded = try JSONDecoder().decode(IvySettings.self, from: JSONEncoder().encode(s))
-        #expect(decoded.alwaysShowInDock)
+        let old = try JSONDecoder().decode(IvySettings.self, from: Data(#"{"alwaysShowInDock": true, "wakeWordEnabled": true}"#.utf8))
+        #expect(old.wakeWordEnabled)
+        #expect(!String(decoding: try JSONEncoder().encode(old), as: UTF8.self).contains("alwaysShowInDock"))
         #expect(AppRouter().presence == .regular)
-        let old = try JSONDecoder().decode(IvySettings.self, from: Data(#"{"pushToTalkEnabled": false}"#.utf8))
-        #expect(old.alwaysShowInDock == false && old.pushToTalkEnabled == false)
     }
 }
 

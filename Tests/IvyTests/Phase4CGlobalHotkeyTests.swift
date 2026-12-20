@@ -1667,13 +1667,6 @@ struct Phase4CGlobalHotkeyTests {
         #expect(client.voiceName == "en-us-tavi")
     }
 
-    @Test("54. Existing ElevenLabs TTS configuration remains functional")
-    func testExistingElevenLabsTTSConfigurationPreserved() {
-        let config = ElevenLabsConfiguration()
-        #expect(config.voiceID == "EXAVITQu4vr4xnSDxMaL") // Sarah default
-        #expect(config.modelID == "eleven_turbo_v2_5")
-    }
-
     @Test("55. Existing SafetyPolicy classifications remain strictly preserved")
     func testExistingSafetyPolicyPreserved() {
         let policy = SafetyPolicy()

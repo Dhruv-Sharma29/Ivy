@@ -1,13 +1,18 @@
 import Foundation
 import Security
 
-/// The only credentials Ivy stores. Every Keychain/environment identifier lives here, nowhere else.
+/// The only credentials Ivy stores (or once stored). Every Keychain/environment identifier lives here, nowhere else.
 public enum CredentialKey: String, CaseIterable, Sendable {
     case geminiAPIKey
     case elevenLabsAPIKey
 
     /// Keychain service shared by all Ivy credentials.
     public static let keychainService = "com.ivy.assistant.credentials"
+
+    /// Keys of removed features (ElevenLabs Read Aloud, UI v2). Never read or offered; launch deletes any stored copy.
+    public static let retired: [CredentialKey] = [.elevenLabsAPIKey]
+    /// The keys Ivy uses.
+    public static var current: [CredentialKey] { allCases.filter { !retired.contains($0) } }
 
     /// Keychain account name for this credential.
     public var account: String {

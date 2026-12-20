@@ -62,10 +62,9 @@ struct RoutineUITests {
 
     @Test("a briefing in the chat is plain text; a reply is not")
     func briefingRow() async throws {
-        let voice = VoicePlaybackManager(credentials: FixedCredentialProvider([:]))
         for proactive in [true, false] {
             let message = ChatMessage(role: .model, text: "[Details](https://x.example) **bold**", isProactive: proactive)
-            let window = try await host(MessageRowView(message: message, voiceManager: voice), size: NSSize(width: 500, height: 160))
+            let window = try await host(MessageRowView(message: message), size: NSSize(width: 500, height: 160))
             window.close()
         }
     }
@@ -74,8 +73,6 @@ struct RoutineUITests {
     func environmentWiring() async throws {
         _ = NSApplication.shared
         var settings = IvySettings.defaults
-        settings.restoreLastConversation = false
-        settings.pushToTalkEnabled = false
         settings.screenHelpHotkeyEnabled = false
         settings.commandBarHotkeyEnabled = false
         settings.onboardingCompleted = true

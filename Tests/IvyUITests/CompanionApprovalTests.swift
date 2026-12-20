@@ -163,10 +163,8 @@ struct CompanionApprovalTests {
         let current = try #require(host.rootView.presentation.approval)
         host.rootView.onConfirm(current, .deny)
         #expect(await secondWait.value == false)
-        try await waitFor { !panel.isVisible && host.rootView.presentation.approval == nil }
-        // An idle companion returns to its original frame after review.
-        environment.settings.settings.companionShowWhileIdle = true
-        try await waitFor { panel.frame.size == CompanionView.panelSize && panel.isVisible }
+        // The companion stays on screen while idle and returns to its original frame after review.
+        try await waitFor { host.rootView.presentation.approval == nil && panel.frame.size == CompanionView.panelSize && panel.isVisible }
         #expect(!panel.canBecomeKey)
         environment.settings.settings.companionEnabled = false
         try await waitFor { !panel.isVisible }
@@ -192,8 +190,6 @@ private final class ApprovalSettingsStore: SettingsStore, @unchecked Sendable {
     private let value = OSAllocatedUnfairLock(initialState: defaults)
     private static var defaults: IvySettings {
         var settings = IvySettings.defaults
-        settings.restoreLastConversation = false
-        settings.pushToTalkEnabled = false
         settings.screenHelpHotkeyEnabled = false
         settings.commandBarHotkeyEnabled = false
         settings.onboardingCompleted = true

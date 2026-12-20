@@ -46,7 +46,6 @@ struct OnboardingView: View {
     @ObservedObject var model: OnboardingModel
     let onClose: () -> Void
     @State private var geminiDraft = ""
-    @State private var elevenDraft = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -94,10 +93,9 @@ struct OnboardingView: View {
             Text("Change it any time in Settings › Personalization. It changes how I talk, never what I'm allowed to do.")
                 .font(.system(size: 12)).foregroundStyle(.secondary)
         case .keys:
-            Text("Paste a Gemini API key (required) and, if you want me to read replies aloud, an ElevenLabs key. They go straight to the macOS Keychain and are never shown again.")
+            Text("Paste a Gemini API key. It goes straight to the macOS Keychain and is never shown again.")
                 .font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             keyRow("Gemini API key", key: .geminiAPIKey, draft: $geminiDraft)
-            keyRow("ElevenLabs API key (optional)", key: .elevenLabsAPIKey, draft: $elevenDraft)
         case .voice:
             // Onboarding runs before any shortcut choice, so it names the default.
             Text("Hold \(IvySettings.defaults.pushToTalkShortcut.label) anywhere and talk; let go when you're done. Or press the mic in my window.")
@@ -116,8 +114,6 @@ struct OnboardingView: View {
                        isOn: model.wakeWordEnabled, set: model.setWakeWord)
             superpower("Screen help \u{2303}\u{2325}\u{2318}S", detail: "Shows me your front window only when you press it. Screenshots are never saved.",
                        isOn: model.screenHelpEnabled, set: model.setScreenHelp)
-            superpower("Proactive nudges", detail: "Reminders and heads-ups you ask for. I can notify; I can never act on my own.",
-                       isOn: model.proactiveEnabled, set: model.setProactive)
         case .done:
             Text("Find Ivy's mark in your menu bar. Open my window with \u{2318}O from there, or \u{2303}\u{2325}\u{2318}K for a quick question. Risky actions always ask you first.")
                 .font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)

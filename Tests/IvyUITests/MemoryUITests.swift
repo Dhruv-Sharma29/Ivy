@@ -131,8 +131,6 @@ struct MemoryUITests {
 private final class MemoryUISettingsStore: SettingsStore, @unchecked Sendable {
     private var value: IvySettings = {
         var settings = IvySettings.defaults
-        settings.restoreLastConversation = false
-        settings.pushToTalkEnabled = false
         settings.screenHelpHotkeyEnabled = false
         settings.commandBarHotkeyEnabled = false
         settings.onboardingCompleted = true

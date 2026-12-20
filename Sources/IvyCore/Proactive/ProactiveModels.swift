@@ -244,7 +244,7 @@ public struct ProactiveNotification: Equatable, Sendable {
 
 /// What the user can do from a notification. None of these runs a tool.
 public enum ProactiveAction: String, CaseIterable, Sendable {
-    case open, snooze, done, stop, read
+    case open, snooze, done, stop
 }
 
 public protocol ProactiveDelivering: Sendable {

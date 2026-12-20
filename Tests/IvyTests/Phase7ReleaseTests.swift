@@ -158,8 +158,7 @@ struct Phase7ShutdownLifecycleTests {
         let env = IvyAppEnvironment(
             settingsStore: InMemorySettingsStore(),
             credentials: FixedCredentialProvider([.geminiAPIKey: "fake_key"]),
-            conversationStore: InMemoryConversationStore(),
-            voiceManager: VoicePlaybackManager(synthesizer: MockSpeechSynthesizer(), player: MockAudioPlayer())
+            conversationStore: InMemoryConversationStore()
         ) { _, _ in
             GeminiLiveVoiceCoordinator(
                 session: session,

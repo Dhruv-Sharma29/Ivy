@@ -512,8 +512,7 @@ struct Phase6StartupSafetyTests {
         let env = IvyAppEnvironment(
             settingsStore: InMemorySettingsStore(),
             credentials: FixedCredentialProvider([.geminiAPIKey: "AQ.fakeKey_0123456789abcdef0123456789abcdef"]),
-            conversationStore: InMemoryConversationStore(),
-            voiceManager: VoicePlaybackManager(synthesizer: MockSpeechSynthesizer(), player: MockAudioPlayer())
+            conversationStore: InMemoryConversationStore()
         ) { _, _ in
             GeminiLiveVoiceCoordinator(session: session, audioCapture: capture, audioPlayer: MockLiveAudioPlayer(), wakeWordDetector: detector)
         }
@@ -528,17 +527,13 @@ struct Phase6StartupSafetyTests {
     @Test("Environment lifecycle preserves keychain credentials and settings persistence")
     func environmentLifecyclePreservesKeychainAndSettings() async throws {
         let settingsStore = InMemorySettingsStore()
-        let creds = FixedCredentialProvider([
-            .geminiAPIKey: "AQ.fakeKey_0123456789abcdef0123456789abcdef",
-            .elevenLabsAPIKey: "sk_test_elevenlabs_key_0123456789"
-        ])
+        let creds = FixedCredentialProvider([.geminiAPIKey: "AQ.fakeKey_0123456789abcdef0123456789abcdef"])
         let conversationStore = InMemoryConversationStore()
 
         let env = IvyAppEnvironment(
             settingsStore: settingsStore,
             credentials: creds,
-            conversationStore: conversationStore,
-            voiceManager: VoicePlaybackManager(synthesizer: MockSpeechSynthesizer(), player: MockAudioPlayer())
+            conversationStore: conversationStore
         ) { _, _ in
             GeminiLiveVoiceCoordinator(
                 session: MockGeminiLiveSession(),
@@ -549,8 +544,7 @@ struct Phase6StartupSafetyTests {
         }
 
         #expect(env.credentials.credential(for: .geminiAPIKey) == "AQ.fakeKey_0123456789abcdef0123456789abcdef")
-        #expect(env.credentials.credential(for: .elevenLabsAPIKey) == "sk_test_elevenlabs_key_0123456789")
-        #expect(env.settings.settings.pushToTalkEnabled)
-        #expect(env.settings.settings.echoCancellation)
+        #expect(settingsStore.saved == nil || settingsStore.saved == env.settings.settings)
+        #expect(env.settings.settings.persistConversationHistory && env.settings.settings.pushToTalkShortcut == .controlOptionSpace)
     }
 }

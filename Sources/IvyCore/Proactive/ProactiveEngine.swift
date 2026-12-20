@@ -3,14 +3,11 @@ import Combine
 import os
 
 public enum ProactiveError: Error, LocalizedError, Equatable, Sendable {
-    case disabled
     case tooMany
     case unavailable
 
     public var errorDescription: String? {
         switch self {
-        case .disabled:
-            return "Proactive Ivy is turned off. The user has to turn it on in Ivy's settings first; Ivy cannot enable it."
         case .tooMany:
             return "There are already \(ProactiveEngine.maxTriggers) reminders and watches. Remove some first."
         case .unavailable:
@@ -24,30 +21,13 @@ public protocol ProactiveScheduling: Sendable {
     func schedule(_ trigger: ProactiveTrigger) async throws
     /// The engine's idea of "now" (so tools and tests agree on time).
     func currentDate() async -> Date
-    /// False while Proactive Ivy is off. Read synchronously during argument validation, so a call that can't
-    /// succeed is refused before the user is shown an approval card for it.
-    var isAcceptingTriggers: Bool { get }
-}
-
-public extension ProactiveScheduling {
-    var isAcceptingTriggers: Bool { true }
 }
 
 /// Lets tools built before the engine exists reach it afterwards.
 public final class ProactiveRelay: ProactiveScheduling, Sendable {
     @MainActor public weak var engine: ProactiveEngine?
-    private let accepting = OSAllocatedUnfairLock(initialState: false)
 
     public init() {}
-
-    /// Mirrors the "Proactive Ivy" master switch (set by the app environment).
-    public func setAcceptingTriggers(_ on: Bool) {
-        accepting.withLock { $0 = on }
-    }
-
-    public var isAcceptingTriggers: Bool {
-        accepting.withLock { $0 }
-    }
 
     public func schedule(_ trigger: ProactiveTrigger) async throws {
         guard let engine = await engine else { throw ProactiveError.unavailable }
@@ -61,12 +41,15 @@ public final class ProactiveRelay: ProactiveScheduling, Sendable {
 
 /// Ivy speaking first. Everything here ends in a notification or a suggested prompt. The only tool calls are a
 /// routine's fixed read-only steps (`RoutineRunner`), which can never run a risky call: those are queued for the
-/// owner. All of it is off until the user turns on "Proactive Ivy".
+/// owner. Ivy only speaks first for what the owner asked for or turned on: reminders and watches they set up,
+/// heads-ups for calendars they named, and routines they switched on. A finished task shows in the app only.
 @MainActor
 public final class ProactiveEngine: ObservableObject {
     public static let maxPerHour = 6
     public static let dedupeWindow: TimeInterval = 3600
     public static let snoozeInterval: TimeInterval = 600
+    /// Calendar heads-ups come this long before an event (fixed since UI v2).
+    public static let headsUpLead: TimeInterval = 600
     public nonisolated static let maxTriggers = 100
     /// A reminder this late when Ivy starts (it was closed or the Mac was asleep) goes into the catch-up digest.
     static let lateAfter: TimeInterval = 120
@@ -80,8 +63,6 @@ public final class ProactiveEngine: ObservableObject {
 
     /// "Stop these" on a notification that isn't backed by a trigger (calendar heads-ups, briefings).
     public var onStopKind: ((ProactiveTrigger.Kind) -> Void)?
-    /// "Read to me".
-    public var onRead: ((String) -> Void)?
     /// A briefing was produced (for the conversation).
     public var onBriefing: ((String) -> Void)?
     /// Routines (D2), such as the morning briefing. This engine decides when they run; the runner decides what.
@@ -160,7 +141,6 @@ public final class ProactiveEngine: ObservableObject {
     // MARK: - Triggers
 
     public func add(_ trigger: ProactiveTrigger) throws {
-        guard settings().proactiveEnabled else { throw ProactiveError.disabled }
         guard state.triggers.filter(\.isEnabled).count < Self.maxTriggers else { throw ProactiveError.tooMany }
         state.triggers.append(trigger)
         persist()
@@ -179,8 +159,6 @@ public final class ProactiveEngine: ObservableObject {
         switch action {
         case .open:
             pendingPrompt = index.flatMap { state.triggers[$0].suggestedPrompt }
-        case .read:
-            onRead?(body)
         case .done:
             if let index, state.triggers[index].schedule != .whenCondition, case .at = state.triggers[index].schedule {
                 state.triggers[index].isEnabled = false
@@ -214,7 +192,6 @@ public final class ProactiveEngine: ObservableObject {
         let settings = settings()
         let catchingUp = isFirstTick
         isFirstTick = false
-        guard settings.proactiveEnabled else { return }
         let now = now()
         let calendar = calendar()
 
@@ -227,26 +204,25 @@ public final class ProactiveEngine: ObservableObject {
         }
 
         // 2. Conditions: fire when one becomes true, not while it stays true.
-        if settings.proactiveReminders {
-            for trigger in state.triggers where trigger.isEnabled {
-                guard let condition = trigger.condition, let message = newlyTrue(condition, for: trigger) else { continue }
-                // A folder watch keeps watching; the others are one-shot.
-                let keeps: Bool = { if case .fileAppeared = condition { return true } else { return false } }()
-                markFired(trigger.id, at: now, disable: !keeps)
-                await announce(message, title: title(for: trigger.kind), reason: trigger.reason(calendar: calendar), kind: trigger.kind,
-                               triggerID: trigger.id, digestOnly: false, settings: settings)
-            }
+        for trigger in state.triggers where trigger.isEnabled {
+            guard let condition = trigger.condition, let message = newlyTrue(condition, for: trigger) else { continue }
+            // A folder watch keeps watching; the others are one-shot.
+            let keeps: Bool = { if case .fileAppeared = condition { return true } else { return false } }()
+            markFired(trigger.id, at: now, disable: !keeps)
+            await announce(message, title: title(for: trigger.kind), reason: trigger.reason(calendar: calendar), kind: trigger.kind,
+                           triggerID: trigger.id, digestOnly: false, settings: settings)
         }
 
-        // 3. Calendar heads-up: title and start time only, and only for calendars the user named.
-        if settings.proactiveCalendar, !settings.headsUpCalendars.isEmpty {
+        // 3. Calendar heads-up, 10 minutes before, for the calendars the Morning briefing reads: on whenever some are
+        // named. Title and start time only. Quiet hours hold it for the digest like everything else.
+        if !settings.headsUpCalendars.isEmpty {
             let allowed = Set(settings.headsUpCalendars.map { $0.lowercased() })
-            let soon = signals.events(from: now, to: now.addingTimeInterval(TimeInterval(settings.headsUpMinutes * 60)))
+            let soon = signals.events(from: now, to: now.addingTimeInterval(Self.headsUpLead))
             for event in soon where allowed.contains(event.calendar.lowercased()) && !state.announcedEvents.contains(event.id) {
                 state.announcedEvents = Array((state.announcedEvents + [event.id]).suffix(200))
                 let time = event.start.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: calendar.timeZone))
                 await announce("\(event.title) starts at \(time).", title: "Coming up",
-                               reason: "You turned on calendar heads-ups for \(event.calendar).", kind: .calendarHeadsUp,
+                               reason: "You named \(event.calendar) for calendar heads-ups and the briefing.", kind: .calendarHeadsUp,
                                triggerID: nil, digestOnly: false, settings: settings)
             }
         }
@@ -288,10 +264,6 @@ public final class ProactiveEngine: ObservableObject {
     ) async -> ProactiveActivity.Outcome {
         let now = now()
         let body = String(SecretRedactor.redact(body).prefix(ProactiveTrigger.maxMessageLength))
-        guard isKindEnabled(kind, settings) else {
-            record(kind, body, reason, .disabled, triggerID, now)
-            return .disabled
-        }
         let recently = state.log.contains {
             $0.message == body && ($0.outcome == .delivered || $0.outcome == .deferred) && now.timeIntervalSince($0.date) < Self.dedupeWindow
         }
@@ -314,15 +286,6 @@ public final class ProactiveEngine: ObservableObject {
             state.deferred.append(body)
             record(kind, body, reason, .deferred, triggerID, now)
             return .deferred
-        }
-    }
-
-    private func isKindEnabled(_ kind: ProactiveTrigger.Kind, _ settings: IvySettings) -> Bool {
-        switch kind {
-        case .reminder, .followUp, .watch, .taskUpdate: return settings.proactiveReminders
-        case .calendarHeadsUp: return settings.proactiveCalendar
-        // The routine's own on/off decides (the old `proactiveBriefing` setting only seeded it).
-        case .briefing: return true
         }
     }
 
@@ -418,16 +381,6 @@ public final class ProactiveEngine: ObservableObject {
         case .briefing: return "Your day"
         case .taskUpdate: return "Task update"
         }
-    }
-
-    /// A task finished while the user may be elsewhere. Same gatekeeper as everything else: off unless
-    /// Proactive Ivy and reminders are on, quiet hours and the hourly limit apply.
-    public func notifyTaskFinished(goal: String, summary: String) async {
-        let settings = settings()
-        guard settings.proactiveEnabled else { return }
-        await announce("\(goal): \(summary)", title: title(for: .taskUpdate), reason: "You started this task in Ivy.",
-                       kind: .taskUpdate, triggerID: nil, digestOnly: false, settings: settings)
-        persist()
     }
 
     private func markFired(_ id: UUID, at date: Date, disable: Bool) {

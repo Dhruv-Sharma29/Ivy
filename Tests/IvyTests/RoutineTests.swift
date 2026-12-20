@@ -131,7 +131,6 @@ private final class RoutineHarness {
         self.store = store
         proactiveStore = InMemoryProactiveStore(proactive)
         var s = IvySettings.defaults
-        s.proactiveEnabled = true
         configure(&s)
         settings = s
         routines = RoutineRunner(store: store, signals: signals, settings: { [unowned self] in self.settings },
@@ -152,9 +151,8 @@ private final class RoutineHarness {
         routines.update(routine)
     }
 
-    /// Every step, with calendar heads-ups on for the "Work" calendar.
+    /// Every step, with the "Work" calendar named.
     func allSteps() {
-        settings.proactiveCalendar = true
         settings.headsUpCalendars = ["Work"]
         edit { $0.steps = RoutineStep.allCases }
     }
@@ -207,7 +205,7 @@ struct RoutineScheduleTests {
         #expect(h.runs == 2)
     }
 
-    @Test("quiet hours hold a routine until they end; a routine that is off, or Proactive Ivy off, never runs")
+    @Test("quiet hours hold a routine until they end; a routine that is off never runs")
     func quietAndOff() async {
         let h = RoutineHarness(at: oct(1, 9, 0)) {
             $0.proactiveBriefing = true
@@ -222,10 +220,6 @@ struct RoutineScheduleTests {
 
         h.edit { $0.isEnabled = false }
         h.clock.set(oct(2, 12))
-        await h.engine.tick()
-        #expect(h.runs == 1)
-        h.edit { $0.isEnabled = true }
-        h.settings.proactiveEnabled = false
         await h.engine.tick()
         #expect(h.runs == 1)
     }
@@ -317,16 +311,17 @@ struct RoutineScheduleTests {
         var state = ProactiveState()
         state.deferred = ["held earlier"]
         let store = InMemoryProactiveStore(state)
-        let settings = { var s = IvySettings.defaults; s.proactiveEnabled = true; s.proactiveReminders = true; return s }()
+        let settings = IvySettings.defaults
         let engine = ProactiveEngine(store: store, deliverer: deliverer, signals: RoutineSignals(), settings: { settings },
                                      now: { oct(1, 12) }, calendar: { utc })
         let tick = Task { await engine.tick() }
         while !(await deliverer.isHoldingDigest) { await Task.yield() }
-        await engine.notifyTaskFinished(goal: "Tidy", summary: "done")
+        await engine.runRoutineNow(Routine.morningBriefingID)
         await deliverer.release()
         await tick.value
         #expect(await deliverer.digests == 1)
-        #expect(store.load().deferred == ["Tidy: done"])
+        let deferred = store.load().deferred
+        #expect(deferred.count == 1 && deferred != ["held earlier"], "the briefing that arrived mid-digest waits for the next one")
     }
 }
 
@@ -477,21 +472,15 @@ struct RoutineGateTests {
         #expect(h.runs == 1 && h.deliverer.notifications.count == 1, "the briefing still goes out")
     }
 
-    @Test("the calendar step needs heads-ups on and calendars named, as the old briefing did; no reminders tool fails its step")
+    @Test("the calendar step needs calendars named, as the old briefing did; no reminders tool fails its step")
     func unavailableSteps() async throws {
         let h = RoutineHarness(tools: [])
         h.edit { $0.steps = RoutineStep.allCases }
         await h.engine.tick()
-        var steps = try #require(h.briefing.history.last?.steps)
-        #expect(steps[0].outcome == .failed("Calendar heads-ups are off in Proactive settings."))
+        let steps = try #require(h.briefing.history.last?.steps)
+        #expect(steps[0].outcome == .failed("No calendars are chosen in Proactive settings."))
         #expect(steps[1].outcome == .failed("Reminders aren't available."))
         #expect(h.composed == ["Nothing scheduled for today."])
-
-        h.settings.proactiveCalendar = true
-        h.clock.set(oct(2, 12))
-        await h.engine.tick()
-        steps = try #require(h.briefing.history.last?.steps)
-        #expect(steps[0].outcome == .failed("No calendars are chosen in Proactive settings."))
     }
 
     @Test("Review sends exactly the queued call through the interactive gate with no trust: the usual card, no grant buttons")
@@ -664,7 +653,7 @@ private final class DecisionRecorder: ConfirmationProvider, Sendable {
 @Suite("D2 - Routine store and history")
 struct RoutineStoreTests {
     @Test("migration keeps the old briefing's contents: calendar only if heads-ups were on, Ivy's items, Apple Reminders off")
-    func migration() async {
+    func migration() async throws {
         var state = ProactiveState()
         state.lastBriefingDay = "2026-10-01"
         let h = RoutineHarness(proactive: state) { $0.proactiveBriefing = true; $0.briefingMinutes = 7 * 60 + 15 }
@@ -675,10 +664,14 @@ struct RoutineStoreTests {
         await h.engine.tick()
         #expect(h.runs == 0, "it already ran today as the old briefing")
 
-        let withCalendar = RoutineHarness { $0.proactiveBriefing = true; $0.proactiveCalendar = true }
+        let withCalendar = RoutineHarness { $0.proactiveBriefing = true; $0.briefingIncludesCalendar = true }
         #expect(withCalendar.briefing.steps == [.calendarToday, .pending])
         let off = RoutineHarness { $0.proactiveBriefing = false }
         #expect(off.briefing.isEnabled == false)
+        // v1.1: a briefing behind the "Proactive Ivy" switch that was off never ran, so it seeds off; heads-up seeds the calendar.
+        let v11 = try JSONDecoder().decode(IvySettings.self, from: Data(#"{"proactiveEnabled":false,"proactiveBriefing":true,"proactiveCalendar":true}"#.utf8))
+        let folded = RoutineHarness { $0 = v11 }
+        #expect(folded.briefing.isEnabled == false && folded.briefing.steps == [.calendarToday, .pending])
     }
 
     @Test("after migration the file is the source of truth; it is private and survives a relaunch")

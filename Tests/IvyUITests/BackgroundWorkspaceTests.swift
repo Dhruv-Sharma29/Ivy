@@ -115,7 +115,7 @@ struct BackgroundWorkspaceTests {
         try await waitFor { controller.isWorkingInBackground && panel.isVisible }
         #expect(!workspace.isVisible && settingsWindow.isVisible)
         #expect(e.liveCoordinator.isPushToTalkActive && capture.isCapturing && session.isConnected)
-        #expect(e.settings.settings.companionEnabled && e.settings.settings.companionShowWhileIdle)
+        #expect(e.settings.settings.companionEnabled)
         let host = try #require(panel.contentView as? NSHostingView<CompanionView>)
         try await waitFor { host.rootView.presentation.mood == .listening }
         e.proactive.pendingPrompt = "A suggestion to review later"
@@ -183,7 +183,7 @@ struct BackgroundWorkspaceTests {
         let request = ConfirmationRequest(toolName: "run_shell", title: "Fixture approval", prompt: "Fixture only", detail: "No executable command")
         let pending = Task { await e.brain.handleConfirmation(request) }
         try await waitFor { e.brain.pendingConfirmation?.id == request.id && panel.allowsKeyboard }
-        let pane = ChatPaneView(brain: e.brain, voiceManager: e.voiceManager, liveVoiceCoordinator: e.liveCoordinator,
+        let pane = ChatPaneView(brain: e.brain, liveVoiceCoordinator: e.liveCoordinator,
             proactive: e.proactive, attachments: e.attachments, tasks: e.tasks, windowController: controller)
         #expect(pane.presentedSheet == nil)
         controller.show()
@@ -254,13 +254,10 @@ private final class BackgroundSettingsStore: SettingsStore, @unchecked Sendable 
     private let value = OSAllocatedUnfairLock(initialState: defaults)
     private static var defaults: IvySettings {
         var settings = IvySettings.defaults
-        settings.restoreLastConversation = false
-        settings.pushToTalkEnabled = false
         settings.screenHelpHotkeyEnabled = false
         settings.commandBarHotkeyEnabled = false
         settings.onboardingCompleted = true
         settings.companionEnabled = false
-        settings.companionShowWhileIdle = false
         return settings
     }
     func load() -> IvySettings { value.withLock { $0 } }

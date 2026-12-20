@@ -43,11 +43,8 @@ final class CompanionController: NSObject {
 
     /// An explicit background action keeps a visible way to check work, approve or stop it.
     func showForBackground() {
-        var settings = environment.settings.settings
-        if !settings.companionEnabled || !settings.companionShowWhileIdle {
-            settings.companionEnabled = true
-            settings.companionShowWhileIdle = true
-            environment.settings.settings = settings
+        if !environment.settings.settings.companionEnabled {
+            environment.settings.settings.companionEnabled = true
         }
         hiddenMood = nil
         update()
@@ -67,7 +64,7 @@ final class CompanionController: NSObject {
             chatThinking: e.brain.isThinking,
             approvalPending: e.brain.pendingConfirmation != nil || e.liveCoordinator.pendingConfirmation != nil,
             task: e.tasks.run,
-            showWhileIdle: settings.companionShowWhileIdle) : .hidden
+            showWhileIdle: true) : .hidden
         if let hiddenMood, hiddenMood != next { self.hiddenMood = nil }
         mood = next
         let displayedMood = hiddenMood == nil ? next : .hidden
@@ -86,11 +83,11 @@ final class CompanionController: NSObject {
             frame.size = size
             panel.setFrame(frame, display: false)
             panel.contentView?.layoutSubtreeIfNeeded()
-            place(panel, corner: settings.companionCorner)
+            place(panel)
         }
         if presentation.caption != e.liveCoordinator.caption { presentation.caption = e.liveCoordinator.caption }
         if !panel.isVisible {
-            place(panel, corner: settings.companionCorner)
+            place(panel)
             panel.orderFrontRegardless()
         }
     }
@@ -131,7 +128,8 @@ final class CompanionController: NSObject {
         return panel
     }
 
-    private func place(_ panel: NSPanel, corner: CompanionCorner) {
+    /// The owner's dropped position, else bottom right.
+    private func place(_ panel: NSPanel) {
         panel.contentView?.layoutSubtreeIfNeeded()
         if let placement = environment.settings.settings.companionPlacement {
             let savedScreen = NSScreen.screens.first { Self.displayID($0) == placement.displayID }
@@ -141,7 +139,7 @@ final class CompanionController: NSObject {
             }
         }
         guard let screen = panel.screen ?? NSScreen.main else { return }
-        let point = corner.origin(for: contentFrame.size, in: screen.visibleFrame)
+        let point = CompanionCorner.bottomRight.origin(for: contentFrame.size, in: screen.visibleFrame)
         panel.setFrameOrigin(CGPoint(x: point.x - contentFrame.minX, y: point.y - contentFrame.minY))
     }
 
@@ -150,7 +148,7 @@ final class CompanionController: NSObject {
         guard frame != contentFrame else { return }
         contentFrame = frame
         guard let panel, panel.isVisible, !presentation.isMoving else { return }
-        place(panel, corner: environment.settings.settings.companionCorner)
+        place(panel)
     }
 
     /// Keep the dropped location; only clamp to the usable screen area, never snap back to a corner.

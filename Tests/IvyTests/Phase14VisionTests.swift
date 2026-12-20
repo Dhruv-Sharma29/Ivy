@@ -290,16 +290,16 @@ struct Phase14TrayTests {
         #expect(HotkeyShortcut.defaultScreenHelp.modifiers == [.control, .option, .command])
     }
 
-    @Test("vision settings: safe defaults, persisted")
+    @Test("vision settings: secrets always masked, pixels and image text by today's defaults, excluded apps persisted")
     func settings() throws {
         let d = IvySettings.defaults
-        #expect(d.visionMaskSecrets && !d.visionTextOnly && !d.visionKeepTextFromImages && d.screenHelpHotkeyEnabled)
+        #expect(d.visionPolicy == VisionPolicy() && d.screenHelpHotkeyEnabled)
         #expect(d.visionExcludedApps.contains("1Password"))
-        var s = d
-        s.visionTextOnly = true
-        s.visionExcludedApps = ["Banking"]
-        let decoded = try JSONDecoder().decode(IvySettings.self, from: JSONEncoder().encode(s))
-        #expect(decoded.visionPolicy == VisionPolicy(textOnly: true, excludedApps: ["Banking"]))
+        // v1.1 toggles in a saved file are ignored: UI v2 fixed them.
+        let old = #"{"visionTextOnly":true,"visionMaskSecrets":false,"visionKeepTextFromImages":true,"visionExcludedApps":["Banking"]}"#
+        let decoded = try JSONDecoder().decode(IvySettings.self, from: Data(old.utf8))
+        #expect(decoded.visionPolicy == VisionPolicy(textOnly: false, maskSecrets: true, keepTextInHistory: false, excludedApps: ["Banking"]))
+        #expect(try JSONDecoder().decode(IvySettings.self, from: JSONEncoder().encode(decoded)) == decoded)
     }
 }
 

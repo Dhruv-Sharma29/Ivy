@@ -62,8 +62,8 @@ struct CompanionPlacementTests {
         let invalid = CompanionPlacement(origin: CGPoint(x: CGFloat.nan, y: CGFloat.infinity), panelSize: size, visibleFrame: frame, displayID: 0)
         #expect(invalid.origin(panelSize: size, visibleFrame: frame) == CGPoint(x: 360, y: 263))
         let old = try JSONDecoder().decode(IvySettings.self, from: Data("{}".utf8))
-        #expect(old.companionPlacement == nil && old.companionCorner == .bottomRight)
-        let corrupt = try JSONDecoder().decode(IvySettings.self, from: Data(#"{"companionPlacement":"invalid","companionShowWhileIdle":true}"#.utf8))
-        #expect(corrupt.companionPlacement == nil && corrupt.companionShowWhileIdle)
+        #expect(old.companionPlacement == nil)
+        let corrupt = try JSONDecoder().decode(IvySettings.self, from: Data(#"{"companionPlacement":"invalid","companionEnabled":false}"#.utf8))
+        #expect(corrupt.companionPlacement == nil && !corrupt.companionEnabled)
     }
 }
