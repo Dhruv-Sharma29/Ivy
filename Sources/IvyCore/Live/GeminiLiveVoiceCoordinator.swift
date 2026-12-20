@@ -125,7 +125,9 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
     public var loneIvyInterrupts: Bool = false
     private var vad = VoiceActivityDetector()
     /// Mic audio captured before the socket is up (and handed over by the idle wake listener); sent first.
-    private var preRoll = PCMRingBuffer(seconds: 3)
+    /// Sized to the setup timeout, so a slow connection can't push the start of a request out of the buffer.
+    static let preRollSeconds: Double = 15
+    private var preRoll = PCMRingBuffer(seconds: preRollSeconds)
     /// The user just said "Hey Ivy": their next utterance may be a bare command ("stop", "cancel", …).
     private var isAwaitingCommand = false
     /// Audio of the reply in progress and of the last finished one, for "repeat that". Memory only, this session only.
@@ -149,6 +151,13 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
     public private(set) var isPushToTalkActive: Bool = false
     public private(set) var wasSessionStartedByPushToTalk: Bool = false
     private var pushToTalkHeardSpeech = false
+    /// Microphone bytes captured during the current press (16 kHz 16-bit mono).
+    private var pushToTalkCapturedBytes = 0
+    /// A press this long is meant as speech even if the level detector heard nothing (quiet voice): 0.5 s.
+    static let pushToTalkIntentBytes = 16_000
+    /// The mic stays open this long after release, so a last syllable spoken as the key comes up is kept.
+    let pushToTalkReleaseTail: Duration
+    private let releaseTailWait: @Sendable (Duration) async throws -> Void
     private var pushToTalkReleasePending = false
     private var pushToTalkInputClosed = false
     private var pushToTalkPressID: UUID?
@@ -227,6 +236,10 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
         pushToTalkPoll: @escaping @Sendable () async throws -> Void = {
             try await Task.sleep(for: .milliseconds(50))
         },
+        pushToTalkReleaseTail: Duration = .zero,
+        releaseTailWait: @escaping @Sendable (Duration) async throws -> Void = {
+            try await Task.sleep(for: $0)
+        },
         maxReconnectAttempts: Int = 0,
         reconnectBaseDelay: Duration = .milliseconds(500),
         reconnectOfflineGrace: Duration = .seconds(30),
@@ -244,6 +257,8 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
         self.voiceResponseWait = voiceResponseWait
         self.wakeSilenceTimeout = wakeSilenceTimeout
         self.pushToTalkPoll = pushToTalkPoll
+        self.pushToTalkReleaseTail = pushToTalkReleaseTail
+        self.releaseTailWait = releaseTailWait
         self.maxReconnectAttempts = maxReconnectAttempts
         self.reconnectBaseDelay = reconnectBaseDelay
         self.reconnectOfflineGrace = reconnectOfflineGrace
@@ -316,6 +331,7 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
             wakeWordDetector: detector,
             hotkeyManager: hotkeyManager,
             toolDispatcher: dispatcher,
+            pushToTalkReleaseTail: .milliseconds(300),
             maxReconnectAttempts: 4,
             networkPath: SystemNetworkPath()
         )
@@ -496,13 +512,25 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
     }
 
     private func closePushToTalkCapture(token: UUID) async {
+        if pushToTalkReleaseTail > .zero {
+            do {
+                try await releaseTailWait(pushToTalkReleaseTail)
+            } catch {
+                // The wait itself failed: release now rather than leave the microphone open.
+                print("[VOICE] release tail skipped: \(error.localizedDescription)")
+            }
+            // A new press, Stop or a failure during the tail owns the session now.
+            guard currentSessionToken == token else { return }
+        }
         let inputTask = captureTask
         await audioCapture.stopCapture()
         // Drain queued microphone frames before sending the end marker, preserving the last syllable.
         await inputTask?.value
         guard currentSessionToken == token else { return }
         isHearingUser = false
-        if !pushToTalkHeardSpeech && (state == .listening || state == .connecting || isReconnecting) {
+        // Only an accidental tap is dropped: quiet speech can stay under the level detector, a held key can't.
+        let meantAsSpeech = pushToTalkHeardSpeech || pushToTalkCapturedBytes >= Self.pushToTalkIntentBytes
+        if !meantAsSpeech && (state == .listening || state == .connecting || isReconnecting) {
             await stopSession()
             return
         }
@@ -577,6 +605,7 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
         do {
             // PTT has an explicit press/release boundary; the server must not guess its end.
             try (session as? GeminiLiveClient)?.configurePushToTalkInput(wasSessionStartedByPushToTalk)
+            audioCapture.configurePushToTalkInput(wasSessionStartedByPushToTalk)
         } catch {
             await tearDown(then: .error("Couldn't configure voice input: \(error.localizedDescription)"))
             return
@@ -586,7 +615,7 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
         sessionStartedAt = clock.now
         isSetupAcknowledged = false
         vad = VoiceActivityDetector()
-        preRoll = PCMRingBuffer(seconds: 3)
+        preRoll = PCMRingBuffer(seconds: Self.preRollSeconds)
         preRoll.append(initialAudio)
 
         // Check microphone permission
@@ -651,8 +680,9 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
                     guard let self, self.currentSessionToken == token else { break }
 
                     let heardVoice = self.vad.process(chunk)
-                    if heardVoice && self.wasSessionStartedByPushToTalk {
-                        self.pushToTalkHeardSpeech = true
+                    if self.wasSessionStartedByPushToTalk {
+                        if heardVoice { self.pushToTalkHeardSpeech = true }
+                        self.pushToTalkCapturedBytes += chunk.count
                     }
                     self.levelMeter.reportInput(self.vad.level)
                     let hearing = self.vad.isSpeech && self.state == .listening && !self.isMuted
@@ -750,6 +780,7 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
         pushToTalkInputClosed = false
         pushToTalkReleasePending = false
         pushToTalkHeardSpeech = false
+        pushToTalkCapturedBytes = 0
         // A session that ends mid-reply still keeps what was said so far.
         flushTranscripts(interrupted: isModelTurnOpen)
         currentSessionToken = nil
@@ -1150,7 +1181,10 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
             await stopSession()
         } else {
             // Speech from the answered turn must not be submitted again if the key is still held.
-            if wasSessionStartedByPushToTalk { pushToTalkHeardSpeech = false }
+            if wasSessionStartedByPushToTalk {
+                pushToTalkHeardSpeech = false
+                pushToTalkCapturedBytes = 0
+            }
             transition(to: .listening)
         }
     }

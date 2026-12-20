@@ -247,8 +247,10 @@ public final class IvyAppEnvironment {
             let voice = settings?.settings ?? .defaults
             let prompt = SystemPromptBuilder.build(profile: personalization?.profile ?? PersonalizationProfile(),
                                                    region: .current, memory: memory?.facts ?? [])
+            // The same language the profile's "Language" fact reports (SystemRegionalPreferences.current).
             return LiveVoiceStyle.instruction(base: ScreenPointingGuidance.appending(to: prompt),
-                                              length: voice.voiceResponseLength, pace: voice.voiceSpeakingPace)
+                                              length: voice.voiceResponseLength, pace: voice.voiceSpeakingPace,
+                                              languageIdentifier: Locale.preferredLanguages.first ?? Locale.autoupdatingCurrent.identifier)
         }
         // An open voice session keeps the instruction it started with, so an edit or delete ends it: the next
         // session starts without the old text. Adding a fact (even by voice) leaves the session open.

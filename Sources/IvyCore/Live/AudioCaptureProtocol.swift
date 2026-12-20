@@ -12,6 +12,16 @@ public protocol AudioCaptureProtocol: Sendable {
 
     /// Stops microphone capture and releases audio hardware resources.
     func stopCapture() async
+
+    /// Push-to-talk sessions capture without echo cancellation: Ivy never speaks while the key is held, and
+    /// voice processing only costs quiet speech and a reconfiguration gap at the start. Applies from the next
+    /// `startCapture()`.
+    func configurePushToTalkInput(_ enabled: Bool)
+}
+
+extension AudioCaptureProtocol {
+    /// Captures without a voice-processing mode have nothing to switch.
+    public func configurePushToTalkInput(_ enabled: Bool) {}
 }
 
 /// A mock implementation of `AudioCaptureProtocol` for testing without audio hardware.
@@ -23,6 +33,9 @@ public final class MockAudioCapture: AudioCaptureProtocol, @unchecked Sendable {
         var capturedChunksCount: Int = 0
         var startCaptureCallCount: Int = 0
         var stopCaptureCallCount: Int = 0
+        var pushToTalkInput = false
+        /// The push-to-talk mode each `startCapture()` saw, in order.
+        var startedPushToTalkModes: [Bool] = []
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
@@ -53,6 +66,14 @@ public final class MockAudioCapture: AudioCaptureProtocol, @unchecked Sendable {
         state.withLock { $0.stopCaptureCallCount }
     }
 
+    public var startedPushToTalkModes: [Bool] {
+        state.withLock { $0.startedPushToTalkModes }
+    }
+
+    public func configurePushToTalkInput(_ enabled: Bool) {
+        state.withLock { $0.pushToTalkInput = enabled }
+    }
+
     public func setPermissionGranted(_ granted: Bool) {
         state.withLock { $0.isPermissionGranted = granted }
     }
@@ -71,6 +92,7 @@ public final class MockAudioCapture: AudioCaptureProtocol, @unchecked Sendable {
 
         state.withLock { s in
             s.startCaptureCallCount += 1
+            s.startedPushToTalkModes.append(s.pushToTalkInput)
             s.isCapturing = true
             s.continuation = continuation
         }
@@ -123,6 +145,7 @@ public final class SystemAudioCapture: AudioCaptureProtocol, @unchecked Sendable
         /// Identifies the live capture so a stale stream's termination can't tear down a newer one.
         var captureId: UUID? = nil
         var continuation: AsyncThrowingStream<Data, Error>.Continuation? = nil
+        var pushToTalkInput = false
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
@@ -186,15 +209,18 @@ public final class SystemAudioCapture: AudioCaptureProtocol, @unchecked Sendable
         await stopCapture()
 
         let inputNode = audioEngine.inputNode
-        if voiceProcessing && !inputNode.isVoiceProcessingEnabled {
+        let wantsVoiceProcessing = Self.usesVoiceProcessing(echoCancellation: voiceProcessing, pushToTalk: isPushToTalkInput)
+        if inputNode.isVoiceProcessingEnabled != wantsVoiceProcessing {
             // Voice processing can only be reconfigured while the engine is stopped (the player may have started it).
             if audioEngine.isRunning { audioEngine.stop() }
             do {
-                try inputNode.setVoiceProcessingEnabled(true)
-                // Don't duck the user's other apps while Ivy listens.
-                inputNode.voiceProcessingOtherAudioDuckingConfiguration = .init(enableAdvancedDucking: false, duckingLevel: .min)
+                try inputNode.setVoiceProcessingEnabled(wantsVoiceProcessing)
+                if wantsVoiceProcessing {
+                    // Don't duck the user's other apps while Ivy listens.
+                    inputNode.voiceProcessingOtherAudioDuckingConfiguration = .init(enableAdvancedDucking: false, duckingLevel: .min)
+                }
             } catch {
-                print("[AUDIO] echo cancellation unavailable, capturing without it: \(error.localizedDescription)")
+                print("[AUDIO] voice processing could not be set to \(wantsVoiceProcessing): \(error.localizedDescription)")
             }
         }
         let (stream, continuation) = AsyncThrowingStream<Data, Error>.makeStream()
@@ -238,6 +264,51 @@ public final class SystemAudioCapture: AudioCaptureProtocol, @unchecked Sendable
         let inputNode = audioEngine.inputNode
         let hardwareFormat = inputNode.outputFormat(forBus: 0)
 
+        let voiceProcessed = inputNode.isVoiceProcessingEnabled
+        let converter = try Self.makeConverter(from: hardwareFormat, voiceProcessed: voiceProcessed)
+        let targetFormat = converter.outputFormat
+        print("[AUDIO] input format sampleRate=\(Int(hardwareFormat.sampleRate)) channels=\(hardwareFormat.channelCount) voiceProcessing=\(voiceProcessed)")
+        if voiceProcessed {
+            if voiceSink.engine == nil {
+                audioEngine.attach(voiceSink)
+            }
+            audioEngine.disconnectNodeOutput(inputNode)
+            audioEngine.connect(inputNode, to: voiceSink, format: hardwareFormat)
+            audioEngine.connect(voiceSink, to: audioEngine.mainMixerNode, format: nil)
+            voiceSink.outputVolume = 0
+        } else if voiceSink.engine != nil {
+            // Left over from an echo-cancelled session: the old link carries the voice-processed format.
+            audioEngine.disconnectNodeOutput(inputNode)
+        }
+
+        var bufferCount = 0
+        inputNode.installTap(onBus: 0, bufferSize: 2048, format: hardwareFormat) { [weak self] buffer, _ in
+            guard let self else { return }
+
+            do {
+                let chunk = try Self.convert(buffer, with: converter, to: targetFormat)
+                let byteCount = chunk.count
+                guard byteCount > 0 else { return }
+                bufferCount += 1
+                if bufferCount == 1 || bufferCount % 50 == 0 {
+                    print("[AUDIO] input buffer received bytes=\(byteCount)")
+                }
+                let cont = self.state.withLock { $0.continuation }
+                cont?.yield(chunk)
+            } catch {
+                print("[AUDIO] capture error: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    /// Echo cancellation is for hands-free sessions, where Ivy's voice can reach the mic. Push-to-talk never
+    /// overlaps her voice (input closes on release; a new press ends the reply), so it gets the plain mic.
+    static func usesVoiceProcessing(echoCancellation: Bool, pushToTalk: Bool) -> Bool {
+        echoCancellation && !pushToTalk
+    }
+
+    /// 16 kHz 16-bit mono converter for the input device's format.
+    static func makeConverter(from hardwareFormat: AVAudioFormat, voiceProcessed: Bool) throws -> AVAudioConverter {
         guard hardwareFormat.sampleRate > 0, hardwareFormat.channelCount > 0 else {
             throw LiveError.connectionFailed("No audio input hardware detected.")
         }
@@ -247,55 +318,41 @@ public final class SystemAudioCapture: AudioCaptureProtocol, @unchecked Sendable
         guard let converter = AVAudioConverter(from: hardwareFormat, to: targetFormat) else {
             throw LiveError.connectionFailed("Failed to create audio format converter from \(hardwareFormat) to \(targetFormat).")
         }
-        // Voice-processed input is multichannel (e.g. 5 ch); only channel 0 carries the echo-cancelled voice.
         if hardwareFormat.channelCount > 1 {
-            converter.channelMap = [0]
-        }
-        if inputNode.isVoiceProcessingEnabled {
-            if voiceSink.engine == nil {
-                audioEngine.attach(voiceSink)
-            }
-            audioEngine.disconnectNodeOutput(inputNode)
-            audioEngine.connect(inputNode, to: voiceSink, format: hardwareFormat)
-            audioEngine.connect(voiceSink, to: audioEngine.mainMixerNode, format: nil)
-            voiceSink.outputVolume = 0
-        }
-
-        var bufferCount = 0
-        inputNode.installTap(onBus: 0, bufferSize: 2048, format: hardwareFormat) { [weak self] buffer, _ in
-            guard let self else { return }
-
-            let frameCapacity = AVAudioFrameCount(Double(buffer.frameLength) * 16000.0 / buffer.format.sampleRate)
-            guard frameCapacity > 0,
-                  let convertedBuffer = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: frameCapacity) else {
-                return
-            }
-
-            var error: NSError? = nil
-            var inputConsumed = false
-            let status = converter.convert(to: convertedBuffer, error: &error) { _, outStatus in
-                if inputConsumed {
-                    outStatus.pointee = .noDataNow
-                    return nil
-                }
-                inputConsumed = true
-                outStatus.pointee = .haveData
-                return buffer
-            }
-
-            if status != .error, let channelData = convertedBuffer.int16ChannelData {
-                let byteCount = Int(convertedBuffer.frameLength) * 2 // 16-bit mono = 2 bytes per frame
-                let chunk = Data(bytes: channelData[0], count: byteCount)
-                bufferCount += 1
-                if bufferCount == 1 || bufferCount % 50 == 0 {
-                    print("[AUDIO] input buffer received bytes=\(byteCount)")
-                }
-                let cont = self.state.withLock { $0.continuation }
-                cont?.yield(chunk)
-            } else if let error {
-                print("[AUDIO] capture error: \(error.localizedDescription)")
+            if voiceProcessed {
+                // Voice-processed input is multichannel (e.g. 5 ch); only channel 0 carries the echo-cancelled voice.
+                converter.channelMap = [0]
+            } else {
+                // A plain multichannel device may carry the mic on any channel; channel 0 alone can be silent.
+                converter.downmix = true
             }
         }
+        return converter
+    }
+
+    /// Converts one tap buffer. The converter keeps a few frames of filter history between calls, so the output
+    /// buffer needs headroom: sized to the exact ratio (rounded down) it dropped samples whenever the ratio was
+    /// fractional (e.g. 1024 frames at 48 kHz, 512 at 44.1 kHz), a click roughly every buffer.
+    static func convert(_ buffer: AVAudioPCMBuffer, with converter: AVAudioConverter, to targetFormat: AVAudioFormat) throws -> Data {
+        let frameCapacity = AVAudioFrameCount((Double(buffer.frameLength) * targetFormat.sampleRate / buffer.format.sampleRate).rounded(.up)) + 16
+        guard buffer.frameLength > 0,
+              let convertedBuffer = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: frameCapacity) else {
+            return Data()
+        }
+        var error: NSError? = nil
+        var inputConsumed = false
+        let status = converter.convert(to: convertedBuffer, error: &error) { _, outStatus in
+            if inputConsumed {
+                outStatus.pointee = .noDataNow
+                return nil
+            }
+            inputConsumed = true
+            outStatus.pointee = .haveData
+            return buffer
+        }
+        if status == .error { throw error ?? LiveError.audioEncodingFailed }
+        guard let channelData = convertedBuffer.int16ChannelData else { return Data() }
+        return Data(bytes: channelData[0], count: Int(convertedBuffer.frameLength) * 2) // 16-bit mono = 2 bytes per frame
     }
 
     /// The audio route changed (device plugged/unplugged, default input switched, or voice processing just
@@ -322,6 +379,12 @@ public final class SystemAudioCapture: AudioCaptureProtocol, @unchecked Sendable
             continuation?.finish(throwing: LiveError.connectionFailed("The microphone was disconnected."))
         }
     }
+
+    public func configurePushToTalkInput(_ enabled: Bool) {
+        state.withLock { $0.pushToTalkInput = enabled }
+    }
+
+    var isPushToTalkInput: Bool { state.withLock { $0.pushToTalkInput } }
 
     public func stopCapture() async {
         await stopCapture(only: nil)

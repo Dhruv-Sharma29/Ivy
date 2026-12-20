@@ -183,7 +183,32 @@ public enum VoiceSpeakingPace: String, Codable, CaseIterable, Sendable {
 
 /// Spoken-style hints for Live. These only add text to the system instruction: the voice itself stays Tavi.
 public enum LiveVoiceStyle {
-    public static func instruction(base: String, length: VoiceResponseLength, pace: VoiceSpeakingPace) -> String {
+    /// `languageIdentifier` is the Mac's preferred language (e.g. "en-IN"), already sent as the profile's
+    /// "Language" fact; with it, a listening hint is added so accents and mixed languages are expected.
+    public static func instruction(base: String, length: VoiceResponseLength, pace: VoiceSpeakingPace,
+                                   languageIdentifier: String? = nil) -> String {
+        let styled = speakingStyle(base: base, length: length, pace: pace)
+        guard let languageIdentifier else { return styled }
+        return styled + "\n\nListening: " + listeningHint(languageIdentifier: languageIdentifier)
+    }
+
+    /// No language code is sent in setup: Live's `languageCode` conditions Ivy's own voice (Tavi), and a fixed
+    /// code would work against mixed-language speech. The instruction is the lever for what the model expects.
+    static func listeningHint(languageIdentifier: String) -> String {
+        let locale = Locale(identifier: languageIdentifier)
+        let name = Locale(identifier: "en").localizedString(forIdentifier: languageIdentifier) ?? languageIdentifier
+        // ponytail: one regional example (India → Hindi); other regions get the general rule. Add a table if asked.
+        let mixing = locale.region == .india
+            ? "They may mix languages within a sentence, for example Hindi and English"
+            : "They may switch languages or mix them within a sentence"
+        return "The user speaks to you by voice and their Mac is set to \(name), so expect that accent. "
+            + "\(mixing): understand the mix and reply in the language they mostly used. "
+            + "Names and terms in the user's preference data (their name, apps, remembered facts) are words they "
+            + "are likely to say; prefer them when a word sounds close. If you are not sure what they said, ask "
+            + "a short question instead of guessing, and never act on a request you only half heard."
+    }
+
+    private static func speakingStyle(base: String, length: VoiceResponseLength, pace: VoiceSpeakingPace) -> String {
         var hints: [String] = []
         switch length {
         case .brief: hints.append("Keep spoken answers to one or two short sentences unless asked for more.")

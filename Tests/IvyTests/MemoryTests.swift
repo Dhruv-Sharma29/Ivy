@@ -129,6 +129,7 @@ struct MemoryPromptTests {
         await live.startSession()
         #expect(await waitUntil { live.state.isLive })
         #expect(live.sessionSystemInstruction?.contains("- run a marathon in March") == true)
+        #expect(live.sessionSystemInstruction?.contains("\n\nListening: The user speaks to you by voice") == true)
 
         // Count the app's own handler: adding a fact (as a voice approval would) must not call it.
         let endSession = try #require(env.memory.onRetract)

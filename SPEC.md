@@ -333,6 +333,20 @@ public protocol GeminiClientProtocol: Sendable {
 - Composer: multiline text, Return to send, Shift-Return to insert a newline; text or attachments enable sending.
 - Push-to-talk records while the shortcut is held. Releasing it stops microphone input, drains the last recorded frames and sends the Live API activity-end marker. Fresh PTT connections disable automatic activity detection and send activity-start before the first audio frame; duplicate release and silent input cannot create a second turn. Existing hands-free sessions retain automatic detection and audio-stream-end flushing. Ivy remains connected to answer, then closes after playback or a silent completed turn. Speech captured while connecting is submitted once the socket is ready. A silent press cancels; an existing hands-free session remains continuous. Repeated release never submits twice, and a new hold during thinking, speech or approval interrupts the old session and starts a fresh PTT request. The original playback stops, partial reply transcripts are retained as interrupted, pending approval is denied, and stale events from the old socket cannot reach the new request. Key repeat cannot restart a held request. Release during interruption cleanup is retained; explicit Stop/shutdown or a monitor failure cancels the restart. A silent replacement closes without a turn, and every replacement release closes microphone input.
   Release also closes capture if the server has already started its reply or requested approval, without cancelling either or submitting the same utterance again. Push-to-talk replies use an output-only audio engine so playback cannot reopen the microphone. Session teardown always releases capture-engine resources, including an engine restarted after its input stream closed. Opt-in idle wake listening remains a separate microphone user.
+  Hearing in push-to-talk: the microphone stays open 300 ms after release, so a last syllable spoken as the
+  keys come up is sent before activity-end. Only a press shorter than 0.5 s in which the level detector heard
+  nothing counts as silent; a longer press is submitted even when the speech is too quiet for the detector.
+  Audio captured while the socket connects is held for up to 15 s (the setup timeout) and sent first, in order.
+  Push-to-talk captures the plain microphone without Apple voice processing: Ivy never speaks while the keys
+  are held and its PTT reply plays on a separate engine, so echo cancellation had nothing to cancel and only
+  cost level and a reconfiguration gap at the start. Hands-free and wake sessions keep the Reduce audio echo
+  setting. A plain multichannel input is mixed down (a voice-processed one uses its processed channel 0), and
+  the 16 kHz converter gets output headroom so no samples are dropped when a tap buffer's 16 kHz size is
+  fractional. The capture log records the input sample rate, channel count and voice-processing state once
+  per start, never audio. The Live system instruction adds a short Listening note built from the Mac's
+  preferred language (the same value as the profile's Language fact): expect that accent and mixed languages,
+  reply in the language mostly used, prefer names already in the preference data, and ask rather than guess.
+  Setup sends no `languageCode`: it conditions Ivy's Tavi voice and a fixed code would work against mixed speech.
   While a registered PTT shortcut is held, a 50-ms release watchdog checks its actual key/modifier state
   independently of Carbon/flagsChanged callbacks. Releasing the key or a required modifier, or removing
   the shortcut, closes PTT input even if key-up is lost. The watchdog is press-identity-bound and stops

@@ -84,6 +84,13 @@ Live voice uses Gemini Live with the Tavi voice. Push to talk is on by default (
 ⌃⌥Space (or ⌃⌥⌘Space if you picked it in Settings) from any app, speak and release. Releasing submits the
 request and closes the push-to-talk microphone. You don't need to hold the keys while Ivy answers.
 
+Ivy keeps listening for about 0.3 seconds after you release, so you don't have to wait for your last word
+to finish before letting go. Anything you say while Ivy is still connecting is kept and sent first. Push to
+talk uses your microphone without echo cancellation, which keeps quiet speech louder; hands-free sessions still
+follow Settings › Reduce audio echo. With **Save voice transcripts** on, what Ivy heard appears in the chat,
+so you can see whether a word was misheard. Ivy is told to expect your Mac's language and accent, to follow
+you when you mix languages (for example Hindi and English), and to ask when it isn't sure what you said.
+
 Hold the shortcut again while Ivy is thinking or speaking to stop that reply and ask something else. A new
 hold also cancels a pending approval; it never approves one. Speech never approves a card. While a card is
 open, voice can stop or cancel, and approval needs a click.
@@ -97,7 +104,7 @@ other shortcut, or switch Push to talk off and on to retry.
 
 | Situation | What Ivy does |
 |---|---|
-| A silent press | Closes without submitting a voice turn |
+| A tap shorter than half a second with nothing heard | Closes without submitting a voice turn. A longer press is submitted even if you spoke very quietly |
 | Sound was captured, but no transcript, tool call or reply arrived | After 8 seconds, closes with "I couldn't confirm what you said. Please try again." |
 | A recognized request or reply stops making progress | After 15 seconds without progress, closes with "Ivy's voice reply stalled. Please try again." |
 | Reply content is still arriving | Renews the inactivity deadline |
