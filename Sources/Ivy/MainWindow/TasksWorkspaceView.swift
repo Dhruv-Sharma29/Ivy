@@ -34,7 +34,7 @@ struct TasksWorkspaceView: View {
                                     VStack(alignment: .trailing, spacing: 6) {
                                         Text("You").font(.caption).foregroundStyle(.secondary)
                                         Text(run.goal).textSelection(.enabled)
-                                            .padding(14).background(IvyTheme.leaf.opacity(0.10), in: RoundedRectangle(cornerRadius: 16))
+                                            .padding(14).background(IvyTheme.indigo.opacity(0.10), in: RoundedRectangle(cornerRadius: IvyTheme.bubbleRadius))
                                     }
                                 }
                                 Label("Ivy · " + TaskRunDisplay.status(run.phase), systemImage: "leaf")

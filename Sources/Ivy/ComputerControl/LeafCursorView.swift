@@ -72,7 +72,7 @@ struct IvyLeafShape: Shape {
     }
 }
 
-/// The cursor's own greens. Ivy's theme accent is indigo; the leaf is ivy-coloured.
+/// The cursor's own greens. They are the leaf's own art, separate from `IvyTheme.ivy`.
 enum LeafCursorPalette {
     /// Deep ivy green in light mode, a brighter green in dark mode.
     static let blade = adaptive(light: (0.13, 0.42, 0.20), dark: (0.30, 0.66, 0.34))

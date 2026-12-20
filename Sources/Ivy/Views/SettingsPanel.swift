@@ -1,53 +1,7 @@
 import SwiftUI
 import IvyCore
 
-/// The popover's settings: every section, stacked. The Settings window (`SettingsWindowView`) shows the same
-/// sections in a sidebar, so there is one implementation of each control.
-struct SettingsPanel: View {
-    let credentials: CredentialProvider
-    @ObservedObject var settings: SettingsModel
-    @ObservedObject var wakeWord: WakeWordController
-    let proactive: ProactiveEngine
-    let personalization: PersonalizationModel
-    var permissionManager: PermissionManaging = SystemPermissionManager()
-    /// Reads a sample line with the current read-aloud settings.
-    var onPreviewVoice: (() -> Void)? = nil
-    let onCredentialsChanged: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            KeysSection(credentials: credentials, onChange: onCredentialsChanged)
-            Divider()
-            HistorySettingsSection(settings: settings)
-            GeneralSettingsSection(settings: settings)
-            Divider()
-            VoiceSettingsSection(settings: settings, wakeWord: wakeWord, onPreviewVoice: onPreviewVoice)
-            Divider()
-            PersonalizationPanel(model: personalization)
-            Divider()
-            VisionSettingsSection(settings: settings)
-            Divider()
-            ProactivePanel(settings: settings, proactive: proactive)
-            Divider()
-            PermissionsSection(permissionManager: permissionManager, types: [.microphone, .speechRecognition, .calendar])
-            HStack {
-                Text(IvyVersion.displayVersion)
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-                Spacer()
-                SettingsLink { Text("All Settings…") }
-                    .font(.body)
-                Button("Quit Ivy") { NSApp.terminate(nil) }
-                    .font(.body)
-            }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(Color(nsColor: .controlBackgroundColor))
-    }
-}
-
-/// A small grey heading, the same in the popover and the Settings window.
+/// A small grey heading.
 struct SectionHeading: View {
     let title: String
     var body: some View {

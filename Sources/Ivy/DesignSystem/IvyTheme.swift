@@ -1,25 +1,40 @@
 import SwiftUI
 
-/// Neutral workspace surfaces with a restrained indigo accent.
+/// Neutral workspace surfaces with Ivy green as the one accent. Green means "go / Ivy", `attention` amber means
+/// "needs you", red means destructive. Indigo stays for information only.
 enum IvyTheme {
-    static let leaf = adaptive(light: (0.22, 0.33, 0.66), dark: (0.55, 0.67, 0.96))
+    /// Primary actions, selection, focus, toggles and the app's tint.
+    static let ivy = adaptive(light: (0.12, 0.40, 0.20), dark: (0.40, 0.74, 0.46))
+    /// Text and symbols on an `ivy` fill: white in light, dark canvas in dark (white on light green fails contrast).
+    static let onIvy = adaptive(light: (1.0, 1.0, 1.0), dark: (0.105, 0.115, 0.13))
+    /// Selected-row and badge fill behind `ivy` content.
+    static let sprout = adaptive(light: (0.90, 0.95, 0.91), dark: (0.16, 0.25, 0.19))
+    /// Secondary accent for information (never an action).
+    static let indigo = adaptive(light: (0.22, 0.33, 0.66), dark: (0.55, 0.67, 0.96))
+    /// A pending approval or a risk.
+    static let attention = adaptive(light: (0.64, 0.36, 0.00), dark: (0.98, 0.72, 0.30))
     static let moss = adaptive(light: (0.22, 0.31, 0.54), dark: (0.72, 0.78, 0.90))
-    static let sprout = adaptive(light: (0.90, 0.93, 0.97), dark: (0.19, 0.23, 0.32))
     static let canvas = adaptive(light: (0.97, 0.97, 0.98), dark: (0.105, 0.115, 0.13))
     static let surface = adaptive(light: (1.0, 1.0, 1.0), dark: (0.15, 0.16, 0.18))
     static let sidebar = adaptive(light: (0.94, 0.95, 0.96), dark: (0.13, 0.14, 0.16))
     static let sectionAccent = moss
-    static let riskAmber = Color.orange
+    static let riskAmber = attention
     static let dangerRed = Color.red
 
-    static let cardRadius: CGFloat = 20
+    static let cardRadius: CGFloat = 12
     static let bubbleRadius: CGFloat = 16
     static let codeRadius: CGFloat = 8
 
-    static let codeFont = Font.system(size: 12, design: .monospaced)
+    /// Window and section titles.
+    static let titleFont = Font.system(size: 20, weight: .semibold)
+    /// Body text, the macOS default.
     static let bodyFont = Font.system(size: 13)
-    /// Ivy's own voice: empty states, onboarding, the companion.
+    /// Ivy's own voice: empty states, onboarding, captions.
     static let voiceFont = Font.system(size: 15, weight: .semibold)
+    /// Labels; nothing goes below this size.
+    static let labelFont = Font.system(size: 11, weight: .medium)
+    /// Code and commands only.
+    static let codeFont = Font.system(size: 12, design: .monospaced)
 
     private static func adaptive(light: (Double, Double, Double), dark: (Double, Double, Double)) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in

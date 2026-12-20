@@ -49,7 +49,7 @@ struct CompanionView: View {
                             if case .working(let progress) = mood {
                                 ProgressView(value: max(0, min(1, progress)))
                                     .progressViewStyle(.linear).frame(width: 82)
-                                    .tint(IvyTheme.leaf).accessibilityHidden(true)
+                                    .tint(IvyTheme.ivy).accessibilityHidden(true)
                             }
                         }
                           .padding(.horizontal, 12).padding(.vertical, 7)
@@ -139,7 +139,7 @@ struct CompanionView: View {
 
     private var statusColor: Color {
         switch mood {
-        case .needsApproval: IvyTheme.riskAmber
+        case .needsApproval: IvyTheme.attention
         case .error: IvyTheme.dangerRed
         default: .primary
         }

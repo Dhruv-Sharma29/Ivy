@@ -14,9 +14,9 @@ struct ConfirmationSheetView: View {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "lock.shield")
                     .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(IvyTheme.leaf)
+                    .foregroundStyle(IvyTheme.attention)
                     .frame(width: 40, height: 40)
-                    .background(IvyTheme.leaf.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+                    .background(IvyTheme.attention.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Approval required")
@@ -80,7 +80,7 @@ struct ConfirmationSheetView: View {
                         .keyboardShortcut(.escape, modifiers: [])
                         .accessibilityIdentifier("ivy.approval.cancel")
                         .accessibilityHint("Refuses this action. Nothing will run.")
-                    Button("Do it") { respond(.allowOnce) }
+                    Button { respond(.allowOnce) } label: { Text("Do it").onIvyLabel() }
                         .buttonStyle(.borderedProminent)
                         // Plain Return must never approve while the user is reviewing a request.
                         .keyboardShortcut(.return, modifiers: [.command])
@@ -94,7 +94,7 @@ struct ConfirmationSheetView: View {
         }
         .frame(width: 460, height: hasDetails ? 400 : 300)
         .background(IvyTheme.surface)
-        .tint(IvyTheme.leaf)
+        .tint(IvyTheme.ivy)
         .interactiveDismissDisabled()
         .accessibilityIdentifier("ivy.approval")
     }

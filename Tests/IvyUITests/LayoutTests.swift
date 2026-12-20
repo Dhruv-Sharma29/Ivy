@@ -325,7 +325,7 @@ struct LayoutTests {
                                    url: directory.appendingPathComponent("settings-\(pane.id)-\(name).png"))
             }
             let voice = VoiceSettingsSection(settings: environment.settings, wakeWord: environment.wakeWord, onPreviewVoice: {})
-            try await snapshot(voice.padding(20).background(IvyTheme.canvas).tint(IvyTheme.leaf), scheme: scheme,
+            try await snapshot(voice.padding(20).background(IvyTheme.canvas).tint(IvyTheme.ivy), scheme: scheme,
                                size: NSSize(width: 600, height: 1380), url: directory.appendingPathComponent("voice-full-\(name).png"))
             environment.brain.startNewConversation()
             let empty = ChatPaneView(brain: environment.brain, voiceManager: environment.voiceManager,

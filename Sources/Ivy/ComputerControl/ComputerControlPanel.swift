@@ -64,14 +64,14 @@ public struct TargetHighlightView: View {
         ZStack {
             if let frameRect {
                 RoundedRectangle(cornerRadius: 6)
-                    .stroke(IvyTheme.leaf, lineWidth: 2)
-                    .background(IvyTheme.leaf.opacity(0.12))
+                    .stroke(IvyTheme.ivy, lineWidth: 2)
+                    .background(IvyTheme.ivy.opacity(0.12))
                     .frame(width: max(frameRect.width, 24), height: max(frameRect.height, 24))
                     .position(x: frameRect.midX, y: frameRect.midY)
             } else if let point {
                 Circle()
-                    .stroke(IvyTheme.leaf, lineWidth: 2)
-                    .background(Circle().fill(IvyTheme.leaf.opacity(0.2)))
+                    .stroke(IvyTheme.ivy, lineWidth: 2)
+                    .background(Circle().fill(IvyTheme.ivy.opacity(0.2)))
                     .frame(width: 28, height: 28)
                     .position(x: point.x, y: point.y)
             }
@@ -125,7 +125,7 @@ public struct ComputerControlPanelView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "macwindow")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(IvyTheme.leaf)
+                        .foregroundStyle(IvyTheme.ivy)
                     Text(targetAppName)
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(.primary)
@@ -140,7 +140,7 @@ public struct ComputerControlPanelView: View {
 
                 Text(statusDescription)
                     .font(.system(size: 12))
-                    .foregroundStyle(isPaused ? IvyTheme.riskAmber : .primary)
+                    .foregroundStyle(isPaused ? IvyTheme.attention : .primary)
                     .lineLimit(1)
             }
 

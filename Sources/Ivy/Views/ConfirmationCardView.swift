@@ -38,7 +38,7 @@ public struct ConfirmationCardView: View {
             if compact { compactBody } else { fullBody }
         }
         .padding(compact ? 10 : 12)
-        .tint(IvyTheme.leaf)
+        .tint(IvyTheme.ivy)
     }
 
     private var reasonText: some View {
@@ -128,6 +128,7 @@ public struct ConfirmationCardView: View {
         Button(action: onReview) {
             Text("Review…")
                 .bold()
+                .onIvyLabel()
                 .frame(minWidth: 48, maxWidth: .infinity, minHeight: 28)
         }
         .companionApprovalButtonStyle(compact: compact, prominent: true)
@@ -144,11 +145,12 @@ public struct ConfirmationCardView: View {
             } label: {
                 Text("Do it")
                     .bold()
+                    .onIvyLabel()
                     .frame(minWidth: compact ? 48 : 64, maxWidth: compact ? .infinity : nil,
                            minHeight: compact ? 28 : nil)
             }
             .companionApprovalButtonStyle(compact: compact, prominent: true)
-            .tint(IvyTheme.leaf)
+            .tint(IvyTheme.ivy)
             // Deliberate chord, not plain Return: a stray Return while typing must never approve a risky action.
             .keyboardShortcut(.return, modifiers: [.command])
             .disabled(hasResponded)
@@ -237,8 +239,8 @@ private struct CompanionDecisionLabel: View {
     var body: some View {
         configuration.label
             .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(prominent ? IvyTheme.canvas : Color.primary)
-            .background(prominent ? IvyTheme.leaf : Color.primary.opacity(hovering && isEnabled ? 0.12 : 0.06),
+            .foregroundStyle(prominent ? IvyTheme.onIvy : Color.primary)
+            .background(prominent ? IvyTheme.ivy : Color.primary.opacity(hovering && isEnabled ? 0.12 : 0.06),
                         in: RoundedRectangle(cornerRadius: 9))
             .overlay {
                 RoundedRectangle(cornerRadius: 9)

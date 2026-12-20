@@ -135,7 +135,7 @@ struct CommandBarView: View {
                 .accessibilityIdentifier("ivy.commandBar.screen")
                 .disabled(brain.isThinking || blocked != nil)
                 Button(action: ask) {
-                    Image(systemName: "arrow.up").font(.system(size: 15, weight: .semibold))
+                    Image(systemName: "arrow.up").font(.system(size: 15, weight: .semibold)).onIvyLabel()
                         .frame(width: 32, height: 32)
                 }
                 .ivyGlassButtonStyle(prominent: true)
@@ -207,6 +207,7 @@ struct CommandBarView: View {
         .fixedSize(horizontal: false, vertical: true)
         .ivyGlass(cornerRadius: IvyTheme.cardRadius)
         .ivyGlassButtonStyle()
+        .tint(IvyTheme.ivy)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onContentHeight($0) }
         .onAppear {
             focused = true

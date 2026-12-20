@@ -85,7 +85,7 @@ struct SettingsWindowView: View {
         .navigationSplitViewStyle(.balanced)
         .toolbar(.hidden, for: .windowToolbar)
         .frame(minWidth: 780, idealWidth: 900, minHeight: 600, idealHeight: 700)
-        .tint(IvyTheme.leaf)
+        .tint(IvyTheme.ivy)
         .onAppear {
             if !environment.credentials.source(for: .geminiAPIKey).isUsable { selection = .keys }
         }

@@ -70,7 +70,7 @@ struct MainWindowView: View {
             }
             .navigationSplitViewStyle(.balanced)
         }
-        .tint(IvyTheme.leaf)
+        .tint(IvyTheme.ivy)
         .frame(minWidth: 560, minHeight: 480)
         .toolbar(.hidden, for: .windowToolbar)
         .onChange(of: liveVoiceCoordinator.state.isLive) { _, live in
@@ -371,7 +371,7 @@ struct ChatPaneView: View {
                     suggestion("Explain something", symbol: "text.bubble", prompt: "Explain this to me: ")
                 }
             } else {
-                SettingsLink { Label("Open Settings", systemImage: "key") }
+                SettingsLink { Label("Open Settings", systemImage: "key").onIvyLabel() }
                     .buttonStyle(.borderedProminent)
             }
         }

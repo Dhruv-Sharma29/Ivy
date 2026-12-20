@@ -51,7 +51,7 @@ struct OnboardingView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             ProgressView(value: model.progress)
-                .tint(IvyTheme.leaf)
+                .tint(IvyTheme.ivy)
                 .accessibilityLabel("Step \(model.step.rawValue + 1) of \(OnboardingModel.Step.allCases.count)")
             Text(model.step.title).font(.system(size: 22, weight: .bold, design: .rounded))
             content
@@ -162,7 +162,7 @@ struct OnboardingView: View {
             }
             .disabled(draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             if model.source(for: key).isUsable {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(IvyTheme.leaf).accessibilityLabel("Saved")
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(IvyTheme.ivy).accessibilityLabel("Saved")
             }
         }
     }
@@ -184,19 +184,19 @@ struct OnboardingView: View {
             }
             Spacer()
             if model.step == .done {
-                Button("Start") {
+                Button {
                     model.finish()
                     onClose()
-                }
+                } label: { Text("Start").onIvyLabel() }
                 .keyboardShortcut(.defaultAction)
                 .ivyGlassButtonStyle(prominent: true)
-                .tint(IvyTheme.leaf)
+                .tint(IvyTheme.ivy)
             } else {
                 Button("Skip", action: model.skip)
-                Button("Continue", action: model.next)
+                Button(action: model.next) { Text("Continue").onIvyLabel() }
                     .keyboardShortcut(.defaultAction)
                     .ivyGlassButtonStyle(prominent: true)
-                    .tint(IvyTheme.leaf)
+                    .tint(IvyTheme.ivy)
             }
         }
     }

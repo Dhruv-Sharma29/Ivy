@@ -31,7 +31,7 @@ struct IvyGlass: ViewModifier {
             content.background(tinted ? IvyTheme.sprout : IvyTheme.surface,
                                in: RoundedRectangle(cornerRadius: cornerRadius))
         } else if #available(macOS 26.0, *) {
-            content.glassEffect((tinted ? Glass.regular.tint(IvyTheme.leaf.opacity(0.16)) : Glass.regular).interactive(interactive),
+            content.glassEffect((tinted ? Glass.regular.tint(IvyTheme.ivy.opacity(0.16)) : Glass.regular).interactive(interactive),
                                 in: .rect(cornerRadius: cornerRadius))
         } else {
             content.background(.regularMaterial, in: RoundedRectangle(cornerRadius: cornerRadius))
@@ -53,6 +53,12 @@ extension View {
 
     func ivyGlassButtonStyle(prominent: Bool = false) -> some View {
         modifier(IvyGlassButtons(prominent: prominent))
+    }
+
+    /// For the label of a prominent button on an `ivy` fill. System prominent buttons draw white labels, which fail
+    /// contrast on dark-mode ivy; outside a key/active, enabled window the system's own label colour stays.
+    func onIvyLabel() -> some View {
+        modifier(OnIvyLabel())
     }
 
     func ivyWindowBackground() -> some View {
@@ -87,6 +93,16 @@ private struct IvyGlassButtons: ViewModifier {
         } else {
             if prominent { content.buttonStyle(.borderedProminent) } else { content.buttonStyle(.bordered) }
         }
+    }
+}
+
+private struct OnIvyLabel: ViewModifier {
+    @Environment(\.controlActiveState) private var activeState
+    @Environment(\.isEnabled) private var isEnabled
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isEnabled, activeState != .inactive { content.foregroundStyle(IvyTheme.onIvy) } else { content }
     }
 }
 

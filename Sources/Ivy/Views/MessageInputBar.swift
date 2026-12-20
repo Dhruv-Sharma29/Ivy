@@ -59,8 +59,8 @@ public struct MessageInputBar: View {
                     Image(systemName: isVoiceActive ? "stop.circle.fill" : "mic")
                         .font(.system(size: 18))
                         .frame(width: 36, height: 36)
-                        .foregroundStyle(isVoiceActive ? IvyTheme.leaf : Color.primary)
-                        .background(isVoiceActive ? IvyTheme.leaf.opacity(0.14) : Color.clear, in: Circle())
+                        .foregroundStyle(isVoiceActive ? IvyTheme.ivy : Color.primary)
+                        .background(isVoiceActive ? IvyTheme.ivy.opacity(0.14) : Color.clear, in: Circle())
                 }
                 .buttonStyle(ComposerControlStyle())
                 .disabled(!canToggleVoice)
@@ -71,9 +71,9 @@ public struct MessageInputBar: View {
             Button(action: submit) {
                 Image(systemName: "arrow.up")
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(canSend ? IvyTheme.canvas : Color.secondary)
+                    .foregroundStyle(canSend ? IvyTheme.onIvy : Color.secondary)
                     .frame(width: 36, height: 36)
-                    .background(IvyTheme.leaf.opacity(canSend ? 1 : 0.16), in: Circle())
+                    .background(IvyTheme.ivy.opacity(canSend ? 1 : 0.16), in: Circle())
             }
             .buttonStyle(ComposerControlStyle())
             .disabled(!canSend)

@@ -81,28 +81,33 @@ struct TaskCardView: View {
                 Spacer()
                 Button("Cancel", role: .cancel) { engine.cancel() }
                 // The only control that authorizes a desktop scope (TaskEngine.approvePlan).
-                Button(review.map { "Allow control of \($0.appName)" } ?? "Run this plan") { engine.approvePlan() }
-                    .ivyGlassButtonStyle(prominent: true)
-                    .tint(IvyTheme.leaf)
+                Button { engine.approvePlan() } label: {
+                    Text(review.map { "Allow control of \($0.appName)" } ?? "Run this plan").onIvyLabel()
+                }
+                .ivyGlassButtonStyle(prominent: true)
+                .tint(IvyTheme.ivy)
             case .paused(.stepFailed):
                 Spacer()
                 Button("Stop") { engine.resolvePause(.stop) }
                 Button("Skip step") { engine.resolvePause(.skip) }
-                Button("Retry") { engine.resolvePause(.retry) }.ivyGlassButtonStyle(prominent: true)
+                Button { engine.resolvePause(.retry) } label: { Text("Retry").onIvyLabel() }
+                    .ivyGlassButtonStyle(prominent: true)
             case .paused(.permission(let permission)):
                 Text("\(permission.displayName) access is off for Ivy. Turn it on, then Retry.")
-                    .font(.system(size: 10)).foregroundStyle(.orange)
+                    .font(IvyTheme.labelFont).foregroundStyle(IvyTheme.attention)
                 Spacer()
                 if let url = permission.settingsURL {
                     Button("Open Settings") { NSWorkspace.shared.open(url) }
                 }
                 Button("Stop") { engine.resolvePause(.stop) }
-                Button("Retry") { engine.resolvePause(.retry) }.ivyGlassButtonStyle(prominent: true)
+                Button { engine.resolvePause(.retry) } label: { Text("Retry").onIvyLabel() }
+                    .ivyGlassButtonStyle(prominent: true)
             case .paused(.budget(let why)):
-                Text("Budget reached: \(why)").font(.system(size: 10)).foregroundStyle(.orange)
+                Text("Budget reached: \(why)").font(IvyTheme.labelFont).foregroundStyle(IvyTheme.attention)
                 Spacer()
                 Button("Stop") { engine.resolvePause(.stop) }
-                Button("Continue") { engine.resolvePause(.continue) }.ivyGlassButtonStyle(prominent: true)
+                Button { engine.resolvePause(.continue) } label: { Text("Continue").onIvyLabel() }
+                    .ivyGlassButtonStyle(prominent: true)
             case .planning, .running:
                 Spacer()
                 Button("Stop", role: .destructive) { engine.cancel() }
@@ -149,8 +154,8 @@ struct TaskCardView: View {
 
     private func color(_ phase: TaskPhase) -> Color {
         switch phase {
-        case .finished(.succeeded): return IvyTheme.leaf
-        case .finished, .paused: return .orange
+        case .finished(.succeeded): return IvyTheme.ivy
+        case .finished, .paused: return IvyTheme.attention
         default: return .secondary
         }
     }
@@ -168,9 +173,9 @@ struct TaskCardView: View {
 
     private func stepColor(_ status: StepStatus) -> Color {
         switch status {
-        case .succeeded: return IvyTheme.leaf
+        case .succeeded: return IvyTheme.ivy
         case .failed: return .red
-        case .running: return .accentColor
+        case .running: return IvyTheme.ivy
         default: return .secondary
         }
     }

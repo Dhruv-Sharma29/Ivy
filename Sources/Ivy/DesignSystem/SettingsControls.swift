@@ -84,7 +84,7 @@ struct SettingsSegmentedPicker<Value: Hashable>: NSViewRepresentable {
         for (index, option) in options.enumerated() { control.setLabel(option.1, forSegment: index) }
         control.selectedSegment = options.firstIndex { $0.0 == selection } ?? -1
         control.isEnabled = context.environment.isEnabled
-        control.selectedSegmentBezelColor = NSColor(IvyTheme.leaf)
+        control.selectedSegmentBezelColor = NSColor(IvyTheme.ivy)
         control.setAccessibilityLabel(title)
     }
 
@@ -165,7 +165,7 @@ struct SettingsChoiceCards<Value: Hashable>: View {
                     Text(option.title).font(.body.weight(selected ? .semibold : .medium))
                     Spacer(minLength: 0)
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                        .font(.callout).foregroundStyle(selected ? IvyTheme.leaf : Color.secondary)
+                        .font(.callout).foregroundStyle(selected ? IvyTheme.ivy : Color.secondary)
                         .accessibilityHidden(true)
                 }
                 Text(option.detail).font(.caption).foregroundStyle(.secondary)
@@ -212,11 +212,11 @@ private struct SettingsChoiceButtonLabel: View {
     var body: some View {
         configuration.label
             .foregroundStyle(.primary)
-            .background(selected ? IvyTheme.leaf.opacity(0.10) : Color.primary.opacity(hovering && isEnabled ? 0.06 : 0.025),
+            .background(selected ? IvyTheme.ivy.opacity(0.10) : Color.primary.opacity(hovering && isEnabled ? 0.06 : 0.025),
                         in: RoundedRectangle(cornerRadius: 12))
             .overlay {
                 RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(selected ? IvyTheme.leaf : Color.secondary.opacity(contrast == .increased ? 0.8 : 0.18),
+                    .strokeBorder(selected ? IvyTheme.ivy : Color.secondary.opacity(contrast == .increased ? 0.8 : 0.18),
                                   lineWidth: selected || contrast == .increased ? 1.5 : 1)
             }
             .opacity(!isEnabled ? 0.5 : configuration.isPressed ? 0.7 : 1)

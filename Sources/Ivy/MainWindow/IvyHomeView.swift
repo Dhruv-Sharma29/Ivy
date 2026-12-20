@@ -88,7 +88,7 @@ struct IvyHomeView: View {
             .padding(.horizontal, 10).padding(.vertical, 6)
             .background(IvyTheme.moss.opacity(0.08), in: Capsule())
             if !brain.isGeminiKeyConfigured {
-                SettingsLink { Text("Connect Gemini") }.ivyGlassButtonStyle(prominent: true)
+                SettingsLink { Text("Connect Gemini").onIvyLabel() }.ivyGlassButtonStyle(prominent: true)
             }
         }
     }

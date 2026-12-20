@@ -131,8 +131,8 @@ struct TaskFlowNode: View {
 
     private var color: Color {
         switch step.status {
-        case .running: IvyTheme.leaf
-        case .succeeded: .green
+        case .running: IvyTheme.ivy
+        case .succeeded: IvyTheme.ivy
         case .failed: .red
         default: .secondary
         }
