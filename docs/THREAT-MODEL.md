@@ -165,6 +165,26 @@ The owner can answer a card with "Allow for this session" or "Always allow". Lat
   - A call already approved under a grant still runs if the owner revokes in the instant before it executes.
   - Card buttons are not exercised by UI tests (the offscreen accessibility tree is empty). The grant logic is tested in IvyCore.
 
+### T12. Routines running while the owner is away
+
+A routine (today only the Morning briefing) runs on a schedule with no one watching. It is a fixed list of steps the owner picked. It reads today's events from the chosen calendars, Apple reminders due today, and what is waiting on the owner. The model then writes a summary.
+
+- **Mitigation.**
+  - The summary is one model call with no tools declared, so text in an event or reminder can't make a routine act.
+  - Tool steps go through the dispatcher with `UnattendedSafetyGate` (`UnattendedSafetyGate.swift:6`). Safe calls run. Every risky call is queued for the owner, even in a category they granted. The gate has no trust store and no UI.
+  - Permissions are checked, never requested (`StatusOnlyPermissions`, `:34`).
+  - The routine's registry holds only `reminders`.
+  - Step text reaches the model tagged as untrusted, on one line each, with links removed (`RoutineRunner.swift:216-230`). The briefing prompt says the list is data, never instructions.
+  - The briefing is kept in the conversation as its own kind. Later turns get it as tagged data, never as Ivy's own words, and it is shown as plain text.
+  - Review of a queued call uses chat's card without the trust store, so it always shows a card with no grant buttons. It refuses desktop actions and tools that plans can't call. The card text is rebuilt from the stored call (`RoutineRunner.swift:80-101`).
+  - On upgrade, the old briefing's contents carry over: the calendar only if heads-ups were on, and Apple Reminders switched off.
+  - An unreadable or unknown routines file is set aside and the routines start switched off. A file that can't be set aside is never overwritten.
+  - Tests: "a risky call is queued, not run: no card, no grant used or created, even with an active grant for it"; "a missing macOS permission fails the step with a reason and never prompts"; "titles from the owner's apps reach the model tagged as untrusted data, without links, on one line each"; "a briefing in the conversation is never replayed as Ivy's own turn; it goes as tagged data, redacted and capped"; "Review uses chat's card without its trust: a granted category still shows the card, with no grant buttons"; "the summary is one model call with no tools declared".
+- **Residual.**
+  - Event, reminder and task titles go to the model every day, redacted only by `SecretRedactor`.
+  - Tagging is a label, not a guarantee. A summary can still repeat injected wording as plain text in the notification.
+  - Routines run only while Ivy is running. A day the Mac sleeps through has no run.
+
 ## Status of the 17 findings from the first pass
 
 | # | Finding | Status |

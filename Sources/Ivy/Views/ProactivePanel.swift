@@ -12,7 +12,7 @@ struct ProactivePanel: View {
     var body: some View {
         SettingsCard(title: "Reminders & suggestions", symbol: "bell", subtitle: "Ivy can suggest and notify. Actions still require your approval.") {
         VStack(alignment: .leading, spacing: 18) {
-            SettingsToggle(title: "Let Ivy notify you", detail: "Receive reminders, calendar heads-ups and a daily briefing.", isOn: $settings.settings.proactiveEnabled)
+            SettingsToggle(title: "Let Ivy notify you", detail: "Receive reminders, calendar heads-ups and a morning briefing.", isOn: $settings.settings.proactiveEnabled)
 
             if settings.settings.proactiveEnabled {
                 options
@@ -42,18 +42,15 @@ struct ProactivePanel: View {
                     .textFieldStyle(.roundedBorder)
                     .onSubmit(saveCalendars)
                     .onChange(of: calendarsText) { saveCalendars() }
-                Text("Only these calendars, and only each event's title and start time.")
+                Text("Only these calendars, and only each event's title and start time. The briefing uses them too.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Toggle("Daily briefing", isOn: $settings.settings.proactiveBriefing)
-            if settings.settings.proactiveBriefing {
-                timePicker("Briefing at", $settings.settings.briefingMinutes)
-            }
+            RoutineSection(routines: proactive.routines) { await proactive.runRoutineNow($0) }
             Toggle("Quiet hours (held for one digest afterwards)", isOn: $settings.settings.quietHoursEnabled)
             if settings.settings.quietHoursEnabled {
                 HStack {
-                    timePicker("From", $settings.settings.quietStartMinutes)
-                    timePicker("to", $settings.settings.quietEndMinutes)
+                    Self.timePicker("From", $settings.settings.quietStartMinutes)
+                    Self.timePicker("to", $settings.settings.quietEndMinutes)
                 }
             }
             Toggle("Open Ivy at login", isOn: $settings.settings.launchAtLogin)
@@ -71,7 +68,7 @@ struct ProactivePanel: View {
     }
 
     /// Minutes after midnight shown as a time of day.
-    private func timePicker(_ label: String, _ minutes: Binding<Int>) -> some View {
+    static func timePicker(_ label: String, _ minutes: Binding<Int>) -> some View {
         let date = Binding<Date>(
             get: { Calendar.current.startOfDay(for: Date()).addingTimeInterval(TimeInterval(minutes.wrappedValue * 60)) },
             set: { new in

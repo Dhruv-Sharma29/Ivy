@@ -3,7 +3,7 @@ import Foundation
 /// Runs before any production store loads. Copies only Ivy's durable stores, never caches, captures,
 /// diagnostics or Keychain items. A completed backup is immutable; failure leaves the source untouched.
 public struct ReleaseDataBackup {
-    public static let dataNames = ["Conversations", "Tasks", "Proactive", "profile.json", "workspaces.json"]
+    public static let dataNames = ["Conversations", "Tasks", "Proactive", "Trust", "Routines", "profile.json", "workspaces.json"]
     public let directory: URL
     private let defaults: UserDefaults
     private let files: FileManager

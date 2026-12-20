@@ -20,6 +20,12 @@ public struct ChatMessage: Identifiable, Codable, Equatable, Sendable {
     /// Images/PDFs shown with this message. Memory only: never encoded, never persisted (history keeps
     /// `ImageAttachment.placeholder`), and only the newest user message sends them (see `IvyBrain.requestContext`).
     public let attachments: [ImageAttachment]
+    /// Something Ivy said on its own initiative (a routine's briefing), built from the owner's apps. Shown as plain
+    /// text and never sent back to the model as Ivy's own words. Persisted through `StoredMessage.Kind.proactive`.
+    public let isProactive: Bool
+
+    /// Longest briefing kept in the conversation.
+    public static let maxProactiveLength = 2000
 
     public init(
         id: UUID = UUID(),
@@ -31,10 +37,12 @@ public struct ChatMessage: Identifiable, Codable, Equatable, Sendable {
         functionResponse: FunctionResponse? = nil,
         functionCallPart: Part? = nil,
         thoughtSignature: String? = nil,
-        attachments: [ImageAttachment] = []
+        attachments: [ImageAttachment] = [],
+        isProactive: Bool = false
     ) {
         self.id = id
         self.attachments = attachments
+        self.isProactive = isProactive
         self.role = role
         self.text = text
         self.timestamp = timestamp
@@ -61,6 +69,7 @@ public struct ChatMessage: Identifiable, Codable, Equatable, Sendable {
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.attachments = []
+        self.isProactive = false
         self.id = try container.decode(UUID.self, forKey: .id)
         self.role = try container.decode(MessageRole.self, forKey: .role)
         self.text = try container.decode(String.self, forKey: .text)

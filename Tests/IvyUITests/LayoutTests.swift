@@ -317,7 +317,8 @@ struct LayoutTests {
             for pane in SettingsPane.allCases {
                 environment.settings.settings.proactiveEnabled = pane == .proactive
                 environment.settings.settings.proactiveCalendar = pane == .proactive
-                environment.settings.settings.proactiveBriefing = pane == .proactive
+                // The briefing is a routine now: switching it on is what expands its section.
+                environment.proactive.routines.setEnabled(Routine.morningBriefingID, pane == .proactive)
                 let settings = SettingsWindowView(environment: environment, settings: environment.settings,
                                                   wakeWord: environment.wakeWord, initialPane: pane)
                 try await snapshot(settings, scheme: scheme, size: NSSize(width: 800, height: 600),

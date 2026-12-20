@@ -10,6 +10,8 @@ public struct StoredMessage: Codable, Equatable, Sendable {
         case toolNote
         /// Transcripts of a Live voice session (no audio is stored).
         case voiceUser, voiceModel
+        /// A briefing Ivy produced on its own (`ChatMessage.isProactive`).
+        case proactive
     }
 
     public let id: UUID
@@ -137,7 +139,8 @@ public struct Conversation: Codable, Equatable, Identifiable, Sendable {
     /// What the chat shows: tool notes are context for the model, not bubbles.
     public var chatMessages: [ChatMessage] {
         messages.filter { $0.kind != .toolNote }
-            .map { ChatMessage(id: $0.id, role: $0.role, text: $0.text, timestamp: $0.timestamp, isError: $0.isError) }
+            .map { ChatMessage(id: $0.id, role: $0.role, text: $0.text, timestamp: $0.timestamp, isError: $0.isError,
+                               isProactive: $0.kind == .proactive) }
     }
 
     public var isArchived: Bool { archivedAt != nil }
@@ -165,7 +168,8 @@ extension StoredMessage {
         guard m.role == .user || m.role == .model,
               m.functionCall == nil, m.functionResponse == nil,
               !m.text.isEmpty else { return nil }
-        self.init(id: m.id, role: m.role, text: SecretRedactor.redact(m.text), timestamp: m.timestamp, isError: m.isError, kind: kind)
+        self.init(id: m.id, role: m.role, text: SecretRedactor.redact(m.text), timestamp: m.timestamp, isError: m.isError,
+                  kind: kind ?? (original.isProactive ? .proactive : nil))
     }
 }
 

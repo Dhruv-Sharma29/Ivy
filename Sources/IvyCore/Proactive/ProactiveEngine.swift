@@ -59,8 +59,9 @@ public final class ProactiveRelay: ProactiveScheduling, Sendable {
     }
 }
 
-/// Ivy speaking first. Everything here ends in a notification or a suggested prompt; nothing here can run a
-/// tool. All of it is off until the user turns on "Proactive Ivy".
+/// Ivy speaking first. Everything here ends in a notification or a suggested prompt. The only tool calls are a
+/// routine's fixed read-only steps (`RoutineRunner`), which can never run a risky call: those are queued for the
+/// owner. All of it is off until the user turns on "Proactive Ivy".
 @MainActor
 public final class ProactiveEngine: ObservableObject {
     public static let maxPerHour = 6
@@ -83,6 +84,8 @@ public final class ProactiveEngine: ObservableObject {
     public var onRead: ((String) -> Void)?
     /// A briefing was produced (for the conversation).
     public var onBriefing: ((String) -> Void)?
+    /// Routines (D2), such as the morning briefing. This engine decides when they run; the runner decides what.
+    public let routines: RoutineRunner
     /// Turns the day's local data into prose with one model call. Nil result (no key, quota gone) = use the plain list.
     public var composeBriefing: ((String) async -> String?)?
 
@@ -105,7 +108,8 @@ public final class ProactiveEngine: ObservableObject {
         signals: ProactiveSignals,
         settings: @escaping () -> IvySettings,
         now: @escaping () -> Date = { Date() },
-        calendar: @escaping () -> Calendar = { .current }
+        calendar: @escaping () -> Calendar = { .current },
+        routines: RoutineRunner? = nil
     ) {
         self.store = store
         self.deliverer = deliverer
@@ -118,6 +122,12 @@ public final class ProactiveEngine: ObservableObject {
         self.activity = state.log
         let notices = store.drainRecoveryNotices()
         self.notice = notices.isEmpty ? nil : notices.joined(separator: " ")
+        self.routines = routines ?? RoutineRunner(signals: signals, settings: settings)
+        // The daily briefing setting becomes the Morning briefing routine the first time (one briefing, not two).
+        self.routines.seed([Routine.morningBriefing(settings: settings(), lastRunDay: state.lastBriefingDay)])
+        // Both records of the briefing's last day are kept; the later one wins, so a failed save of either can't make it
+        // run twice in a day.
+        if let day = state.lastBriefingDay { self.routines.markRan(Routine.morningBriefingID, day: day) }
     }
 
     public var currentDate: Date { now() }
@@ -241,16 +251,11 @@ public final class ProactiveEngine: ObservableObject {
             }
         }
 
-        // 4. Daily briefing: once a day, at the chosen time or the first check after it (and after quiet hours).
-        let today = dayKey(now, calendar)
-        if settings.proactiveBriefing, state.lastBriefingDay != today, !isQuiet(now, calendar, settings),
-           minutesIntoDay(now, calendar) >= settings.briefingMinutes {
-            state.lastBriefingDay = today
-            let data = briefingData(now: now, calendar: calendar, settings: settings)
-            let text = await composeBriefing?(data) ?? data
-            onBriefing?(text)
-            await announce(text, title: "Your day", reason: "You turned on the daily briefing.", kind: .briefing,
-                           triggerID: nil, digestOnly: false, settings: settings)
+        // 4. Routines: once a day on their days, at their time or the first check after it (and after quiet hours).
+        if !isQuiet(now, calendar, settings) {
+            for routine in routines.due(at: now, calendar: calendar) {
+                await run(routine, at: now, calendar: calendar, settings: settings, scheduled: true)
+            }
         }
 
         // 5. One digest for everything that was held back.
@@ -262,7 +267,8 @@ public final class ProactiveEngine: ObservableObject {
                     title: held.count == 1 ? "While you were away" : "While you were away (\(held.count))",
                     body: lines.joined(separator: "\n"), reason: "These were held back during quiet hours, or while Ivy was closed or busy.",
                     triggerID: nil, kind: .reminder))
-                state.deferred = []
+                // Only what went out: a notification held while this one was being delivered waits for the next digest.
+                state.deferred.removeFirst(min(held.count, state.deferred.count))
                 record(.reminder, "Digest of \(held.count) held notification(s)", "Held notifications are delivered together.", .delivered, nil, now)
             } catch {
                 print("[PROACTIVE] digest not delivered: \(error.localizedDescription)")
@@ -276,35 +282,38 @@ public final class ProactiveEngine: ObservableObject {
 
     // MARK: - Gatekeeper
 
+    @discardableResult
     private func announce(
         _ body: String, title: String, reason: String, kind: ProactiveTrigger.Kind, triggerID: UUID?, digestOnly: Bool, settings: IvySettings
-    ) async {
+    ) async -> ProactiveActivity.Outcome {
         let now = now()
         let body = String(SecretRedactor.redact(body).prefix(ProactiveTrigger.maxMessageLength))
         guard isKindEnabled(kind, settings) else {
             record(kind, body, reason, .disabled, triggerID, now)
-            return
+            return .disabled
         }
         let recently = state.log.contains {
             $0.message == body && ($0.outcome == .delivered || $0.outcome == .deferred) && now.timeIntervalSince($0.date) < Self.dedupeWindow
         }
         guard !recently else {
             record(kind, body, reason, .duplicate, triggerID, now)
-            return
+            return .duplicate
         }
         guard !digestOnly, !isQuiet(now, calendar(), settings), deliveredInLastHour(now) < Self.maxPerHour else {
             state.deferred.append(body)
             record(kind, body, reason, .deferred, triggerID, now)
-            return
+            return .deferred
         }
         do {
             try await deliverer.deliver(ProactiveNotification(title: title, body: body, reason: reason, triggerID: triggerID, kind: kind))
             record(kind, body, reason, .delivered, triggerID, now)
+            return .delivered
         } catch {
             // Not lost: it goes out with the next digest.
             print("[PROACTIVE] notification not delivered: \(error.localizedDescription)")
             state.deferred.append(body)
             record(kind, body, reason, .deferred, triggerID, now)
+            return .deferred
         }
     }
 
@@ -312,7 +321,8 @@ public final class ProactiveEngine: ObservableObject {
         switch kind {
         case .reminder, .followUp, .watch, .taskUpdate: return settings.proactiveReminders
         case .calendarHeadsUp: return settings.proactiveCalendar
-        case .briefing: return settings.proactiveBriefing
+        // The routine's own on/off decides (the old `proactiveBriefing` setting only seeded it).
+        case .briefing: return true
         }
     }
 
@@ -329,11 +339,6 @@ public final class ProactiveEngine: ObservableObject {
 
     private func minutesIntoDay(_ date: Date, _ calendar: Calendar) -> Int {
         calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
-    }
-
-    private func dayKey(_ date: Date, _ calendar: Calendar) -> String {
-        let parts = calendar.dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 
     // MARK: - Conditions
@@ -367,27 +372,39 @@ public final class ProactiveEngine: ObservableObject {
         signals.runningApps().contains { $0.caseInsensitiveCompare(app) == .orderedSame }
     }
 
-    // MARK: - Briefing
+    // MARK: - Routines
 
-    /// Built from what is on this Mac only: allow-listed calendar events, and Ivy's own reminders due today.
-    private func briefingData(now: Date, calendar: Calendar, settings: IvySettings) -> String {
-        var lines: [String] = []
-        let endOfDay = calendar.startOfDay(for: now).addingTimeInterval(86400)
-        if settings.proactiveCalendar, !settings.headsUpCalendars.isEmpty {
-            let allowed = Set(settings.headsUpCalendars.map { $0.lowercased() })
-            for event in signals.events(from: now, to: endOfDay).filter({ allowed.contains($0.calendar.lowercased()) }).prefix(10) {
-                let time = event.start.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: calendar.timeZone))
-                lines.append("\(time) — \(event.title)")
-            }
+    /// "Run now" in settings: the owner asked, so the time, days and on/off don't apply (quiet hours still hold the
+    /// notification; the conversation gets the text either way). Before the routine's time it doesn't count as that
+    /// day's run, so the scheduled one still happens.
+    public func runRoutineNow(_ id: UUID) async {
+        guard let routine = routines.routines.first(where: { $0.id == id }) else { return }
+        await run(routine, at: now(), calendar: calendar(), settings: settings(), scheduled: false)
+        persist()
+    }
+
+    /// The collected step text, tagged as untrusted data, is worded by one model call without tools (the plain list
+    /// when that fails), added to the conversation and shown as "Your day", like the briefing before routines.
+    private func run(_ routine: Routine, at now: Date, calendar: Calendar, settings: IvySettings, scheduled: Bool) async {
+        let marksDay = scheduled || routine.hasReachedTime(at: now, calendar: calendar)
+        if marksDay, routine.id == Routine.morningBriefingID { state.lastBriefingDay = Routine.dayKey(now, calendar) }
+        await routines.run(routine.id, at: now, calendar: calendar, marksDay: marksDay,
+                           ivyReminders: ivyRemindersDueToday(now: now, calendar: calendar),
+                           heldNotifications: state.deferred.count) { forModel, plain in
+            let text = RoutineRunner.clean(multiline: await composeBriefing?(forModel) ?? plain)
+            onBriefing?(text)
+            return await announce(text, title: "Your day", reason: "You set up the \u{201C}\(routine.name)\u{201D} routine.", kind: .briefing,
+                                  triggerID: nil, digestOnly: false, settings: settings) == .delivered
         }
-        for trigger in state.triggers where trigger.isEnabled && trigger.condition == nil {
-            if let due = trigger.nextFire(after: trigger.lastFiredAt ?? trigger.createdAt, calendar: calendar), due < endOfDay {
-                let time = due.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: calendar.timeZone))
-                lines.append("\(time) — reminder: \(trigger.message)")
-            }
+    }
+
+    /// Ivy's own time-based reminders still to come today.
+    private func ivyRemindersDueToday(now: Date, calendar: Calendar) -> [String] {
+        let endOfDay = Routine.endOfDay(now, calendar)
+        return state.triggers.filter { $0.isEnabled && $0.condition == nil }.compactMap { trigger in
+            guard let due = trigger.nextFire(after: trigger.lastFiredAt ?? trigger.createdAt, calendar: calendar), due < endOfDay else { return nil }
+            return "\(due.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: calendar.timeZone))) — reminder: \(trigger.message)"
         }
-        if !state.deferred.isEmpty { lines.append("\(state.deferred.count) notification(s) were held for you.") }
-        return lines.isEmpty ? "Nothing scheduled for today." : lines.joined(separator: "\n")
     }
 
     // MARK: - Bookkeeping

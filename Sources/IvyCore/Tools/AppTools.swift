@@ -272,6 +272,7 @@ public protocol RemindersExecuting: Sendable {
 /// Lists reminders (safe), creates and completes them (risky). There is no delete.
 public final class RemindersTool: IvyTool, Sendable {
     enum Action: String, CaseIterable { case list, create, complete }
+    private enum ListFilter: String, CaseIterable { case today }
 
     public let name = "reminders"
     public let description = "Lists the user's incomplete reminders, creates a reminder (optionally with a due date and time), or marks one complete by its exact title."
@@ -282,7 +283,7 @@ public final class RemindersTool: IvyTool, Sendable {
             properties: [
                 "action": ToolProperty(type: "STRING", description: "One of: list, create, complete."),
                 "title": ToolProperty(type: "STRING", description: "For create and complete: the reminder's title."),
-                "due": ToolProperty(type: "STRING", description: "For create, optional: due date and time in ISO 8601 (e.g. '2026-10-01T18:00:00Z' or '2026-10-01 18:00')."),
+                "due": ToolProperty(type: "STRING", description: "For create, optional: due date and time in ISO 8601 (e.g. '2026-10-01T18:00:00Z' or '2026-10-01 18:00'). For list, optional: 'today' lists only reminders due by the end of today or overdue."),
             ],
             required: ["action"]))
     }
@@ -298,8 +299,8 @@ public final class RemindersTool: IvyTool, Sendable {
         let action = try args.choice("action", Action.self)
         switch action {
         case .list:
-            try args.allow(["action"])
-            return (action, nil, nil, nil)
+            try args.allow(["action", "due"])
+            return (action, nil, nil, try args.optionalString("due", max: 16).map { _ in try args.choice("due", ListFilter.self).rawValue })
         case .complete:
             try args.allow(["action", "title"])
             return (action, try args.string("title", max: ToolValidation.maxCalendarTitleLength), nil, nil)
@@ -337,7 +338,13 @@ public final class RemindersTool: IvyTool, Sendable {
         do {
             switch request.action {
             case .list:
-                let items = try await executor.incomplete()
+                var items = try await executor.incomplete()
+                if request.rawDue != nil {
+                    // Due by the end of today, overdue included; undated and later ones are left out.
+                    let end = Routine.endOfDay(Date(), .current)
+                    items = items.filter { ($0.due ?? .distantFuture) < end }
+                    guard !items.isEmpty else { return .success("No reminders due today.") }
+                }
                 guard !items.isEmpty else { return .success("No incomplete reminders.") }
                 let lines = items.prefix(50).map { item in
                     "\(item.title) [\(item.list)]" + (item.due.map { " — due \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "")

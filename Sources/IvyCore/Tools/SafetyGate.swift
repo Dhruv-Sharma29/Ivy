@@ -207,7 +207,7 @@ public final class InteractiveSafetyGate: SafetyGateProtocol, Sendable {
             if let trust, let category, trust.use(category.id) != nil {
                 return .approvedByGrant(category.displayName)
             }
-            var request = buildConfirmationRequest(tool: tool, call: call)
+            var request = Self.confirmationRequest(tool: tool, call: call)
             request.trustCategory = category
             let decision = await confirmationProvider.requestDecision(for: request)
             switch decision {
@@ -225,7 +225,8 @@ public final class InteractiveSafetyGate: SafetyGateProtocol, Sendable {
         }
     }
 
-    private func buildConfirmationRequest(tool: IvyTool, call: FunctionCall) -> ConfirmationRequest {
+    /// The card for this call. Also what a routine's queued approval shows (`UnattendedSafetyGate`).
+    static func confirmationRequest(tool: IvyTool, call: FunctionCall) -> ConfirmationRequest {
         if tool.name == "run_applescript" {
             let script = call.args["script"]?.stringValue ?? "(empty script)"
             let reason = ConfirmationRequest.normalizedReason(call.args["reason"]?.stringValue)

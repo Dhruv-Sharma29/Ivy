@@ -156,6 +156,7 @@ public enum ConversationExporter {
         case .toolNote: return "Tool"
         case .voiceUser: return "You (voice)"
         case .voiceModel: return "Ivy (voice)"
+        case .proactive: return "Ivy (briefing)"
         }
     }
 }

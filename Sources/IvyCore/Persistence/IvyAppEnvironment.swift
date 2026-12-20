@@ -78,6 +78,7 @@ public final class IvyAppEnvironment {
         proactiveDeliverer: ProactiveDelivering = UnavailableProactiveDeliverer(),
         proactiveSignals: ProactiveSignals = NoProactiveSignals(),
         proactiveRelay: ProactiveRelay = ProactiveRelay(),
+        routineStore: RoutineStore = RoutineStore(),
         personalizationStore: PersonalizationStore = InMemoryPersonalizationStore(),
         personalizationRelay: PersonalizationRelay = PersonalizationRelay(),
         screenCapturer: ScreenContextCapturing = SystemScreenContext(),
@@ -88,6 +89,7 @@ public final class IvyAppEnvironment {
         workspaceStore: WorkspaceStore = InMemoryWorkspaceStore(),
         workspaceScope: WorkspaceScope = WorkspaceScope(),
         gitRunner: CommandRunning = SystemCommandRunner(),
+        remindersExecutor: RemindersExecuting = SystemRemindersExecutor(),
         screenGeometry: ScreenGeometryRelay = ScreenGeometryRelay(),
         annotationPresenter: AnnotationPresenting = NoAnnotationPresenter(),
         computerInputDriver: any ComputerInputDriving = SystemComputerInputDriver(),
@@ -117,7 +119,7 @@ public final class IvyAppEnvironment {
         // Desktop primitives join chat's registry so they reach the same SafetyGate and approval cards, but the
         // registry never declares them to a model; only the coordinator dispatches them.
         let registry = Self.toolRegistry(relay: proactiveRelay, memory: personalizationRelay, workspace: workspaceScope, git: gitRunner,
-                                         geometry: screenGeometry, presenter: annotationPresenter)
+                                         reminders: remindersExecutor, geometry: screenGeometry, presenter: annotationPresenter)
             .registering(contentsOf: ComputerControlTools.all(session: desktopSession, driver: computerInputDriver,
                                                               observationProvider: observation, apps: runningApplications))
         let brain = IvyBrain(client: geminiClient, modelProvider: provider, toolRegistry: registry,
@@ -166,19 +168,33 @@ public final class IvyAppEnvironment {
         tasks.setCoordinator(computerControl)
         self.computerControl = computerControl
 
-        // Proactive Ivy: built idle. It can notify and suggest; it holds no reference to any tool dispatcher.
+        // Proactive Ivy: built idle. It can notify and suggest. Its routines run fixed read-only steps through their
+        // own dispatcher (unattended gate, permissions read but never requested); chat's dispatcher is used only when
+        // the owner clicks Review on a queued approval, so the usual card appears.
+        let readSettings: () -> IvySettings = { [weak settings] in settings?.settings ?? .defaults }
+        // The routine registry holds only `reminders`: no other tool exists for a routine, whatever its steps say.
+        let routines = RoutineRunner(store: routineStore, signals: proactiveSignals, settings: readSettings,
+                                     tools: ToolRegistry(tools: registry.tool(named: "reminders").map { [$0] } ?? []))
+        routines.pendingTasks = { [weak tasks] in RoutineRunner.waiting(tasks?.run) }
+        routines.reviewDispatcher = RoutineRunner.reviewDispatcher(from: brain.toolDispatcher)
+        routines.isBusy = { [weak brain, weak tasks] in
+            guard let brain else { return true }
+            return brain.pendingConfirmation != nil || brain.isThinking || tasks?.run?.isActive == true
+        }
+        routines.cardAnsweredByOwner = { [weak brain] in brain?.lastCardAnsweredByOwner ?? false }
+        routines.onReviewed = { [weak brain] call, response in brain?.recordToolNote(call: call, response: response) }
         let proactive = ProactiveEngine(store: proactiveStore, deliverer: proactiveDeliverer, signals: proactiveSignals,
-                                        settings: { [weak settings] in settings?.settings ?? .defaults }, now: now)
+                                        settings: readSettings, now: now, routines: routines)
         proactiveRelay.engine = proactive
         proactiveRelay.setAcceptingTriggers(settings.settings.proactiveEnabled)
         self.proactive = proactive
         self.loginItem = loginItem
         proactive.composeBriefing = { [weak brain] data in await brain?.composeBriefing(from: data) }
         proactive.onBriefing = { [weak brain] text in brain?.appendProactiveMessage(text) }
-        proactive.onStopKind = { [weak settings] kind in
+        proactive.onStopKind = { [weak settings, weak routines] kind in
             switch kind {
             case .calendarHeadsUp: settings?.settings.proactiveCalendar = false
-            case .briefing: settings?.settings.proactiveBriefing = false
+            case .briefing: routines?.setEnabled(Routine.morningBriefingID, false)
             case .reminder, .followUp, .watch: break // these are backed by a trigger, which is removed instead
             case .taskUpdate: break // one notification per task the user started; nothing recurring to stop
             }
@@ -311,9 +327,11 @@ public final class IvyAppEnvironment {
     /// tools, which work in the active workspace (`file_op` writes are confined to it while one is active).
     static func toolRegistry(relay: ProactiveRelay, memory: PreferenceMemory = PersonalizationRelay(),
                              workspace: WorkspaceScope = WorkspaceScope(), git: CommandRunning = SystemCommandRunner(),
+                             reminders: RemindersExecuting = SystemRemindersExecutor(),
                              geometry: ScreenGeometryRelay = ScreenGeometryRelay(),
                              presenter: AnnotationPresenting = NoAnnotationPresenter()) -> ToolRegistry {
         ToolRegistry.standardRegistry().registering(contentsOf: [
+            RemindersTool(executor: reminders),
             PointAtTool(geometry: geometry, presenter: presenter),
             ScheduleFollowUpTool(scheduler: relay),
             RememberPreferenceTool(memory: memory),
@@ -362,6 +380,7 @@ public final class IvyAppEnvironment {
             proactiveDeliverer: deliverer,
             proactiveSignals: SystemProactiveSignals(),
             proactiveRelay: relay,
+            routineStore: RoutineStore(directory: RoutineStore.defaultDirectory),
             personalizationStore: profileStore,
             personalizationRelay: memory,
             screenHelpHotkey: SystemGlobalHotkeyManager(),

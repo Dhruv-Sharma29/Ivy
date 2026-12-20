@@ -532,43 +532,53 @@ struct MessageRowView: View {
                         }
                     }
                 }
+            } else if message.isProactive {
+                // A briefing is built from the owner's apps: plain text only (no markdown links), capped.
+                Text(verbatim: String(message.text.prefix(ChatMessage.maxProactiveLength)))
+                    .font(.body)
+                    .textSelection(.enabled)
+                actions
             } else {
                 MessageBlocksView(text: message.text, onApplyDiff: onApplyDiff)
-                HStack(spacing: 8) {
-                    MessageCopyButton(text: message.text)
-                    if !message.isError {
-                        let preparing = voiceManager.isSynthesizing(messageId: message.id)
-                        let reading = voiceManager.isPlaying(messageId: message.id)
-                        Button {
-                            readClickCount += 1
-                            voiceManager.togglePlayback(for: message)
-                        } label: {
-                            HStack(spacing: 6) {
-                                if preparing {
-                                    ProgressView().controlSize(.mini).frame(width: 14, height: 14)
-                                } else {
-                                    Image(systemName: reading ? "stop.fill" : "speaker.wave.2")
-                                        .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
-                                }
-                                Text(preparing ? "Preparing…" : (reading ? "Stop Reading" : "Read Aloud"))
-                            }
-                        }
-                        .modifier(MessageActionFeedback(trigger: readClickCount))
-                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: reading)
-                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: preparing)
-                        .help(preparing ? "Cancel preparing audio" : (reading ? "Stop reading this message" : "Read this message aloud"))
-                        .accessibilityLabel(preparing ? "Cancel preparing audio" : (reading ? "Stop Reading" : "Read Aloud"))
-                        .accessibilityValue(preparing ? "Preparing audio" : (reading ? "Playing" : ""))
-                    }
-                }
-                .ivyGlassButtonStyle()
-                .controlSize(.regular)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                actions
             }
         }
         .frame(maxWidth: .infinity, alignment: message.role == .user ? .trailing : .leading)
         .accessibilityElement(children: .contain)
+    }
+
+    private var actions: some View {
+        HStack(spacing: 8) {
+            MessageCopyButton(text: message.text)
+            if !message.isError {
+                let preparing = voiceManager.isSynthesizing(messageId: message.id)
+                let reading = voiceManager.isPlaying(messageId: message.id)
+                Button {
+                    readClickCount += 1
+                    voiceManager.togglePlayback(for: message)
+                } label: {
+                    HStack(spacing: 6) {
+                        if preparing {
+                            ProgressView().controlSize(.mini).frame(width: 14, height: 14)
+                        } else {
+                            Image(systemName: reading ? "stop.fill" : "speaker.wave.2")
+                                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                        }
+                        Text(preparing ? "Preparing…" : (reading ? "Stop Reading" : "Read Aloud"))
+                    }
+                }
+                .modifier(MessageActionFeedback(trigger: readClickCount))
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: reading)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: preparing)
+                .help(preparing ? "Cancel preparing audio" : (reading ? "Stop reading this message" : "Read this message aloud"))
+                .accessibilityLabel(preparing ? "Cancel preparing audio" : (reading ? "Stop Reading" : "Read Aloud"))
+                .accessibilityValue(preparing ? "Preparing audio" : (reading ? "Playing" : ""))
+            }
+        }
+        .ivyGlassButtonStyle()
+        .controlSize(.regular)
+        .font(.caption)
+        .foregroundStyle(.secondary)
     }
 }
 
