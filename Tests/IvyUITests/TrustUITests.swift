@@ -141,8 +141,6 @@ private final class TrustSettingsStore: SettingsStore, Sendable {
     private let value = OSAllocatedUnfairLock(initialState: defaults)
     private static var defaults: IvySettings {
         var settings = IvySettings.defaults
-        settings.screenHelpHotkeyEnabled = false
-        settings.commandBarHotkeyEnabled = false
         settings.onboardingCompleted = true
         return settings
     }

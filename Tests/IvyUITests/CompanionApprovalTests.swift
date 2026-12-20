@@ -190,8 +190,6 @@ private final class ApprovalSettingsStore: SettingsStore, @unchecked Sendable {
     private let value = OSAllocatedUnfairLock(initialState: defaults)
     private static var defaults: IvySettings {
         var settings = IvySettings.defaults
-        settings.screenHelpHotkeyEnabled = false
-        settings.commandBarHotkeyEnabled = false
         settings.onboardingCompleted = true
         return settings
     }

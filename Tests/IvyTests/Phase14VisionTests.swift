@@ -284,16 +284,10 @@ struct Phase14TrayTests {
         await env.liveCoordinator.stopSession()
     }
 
-    @Test("the screen-help shortcut doesn't collide with push-to-talk or Save As")
-    func shortcut() {
-        #expect(HotkeyShortcut.defaultScreenHelp != HotkeyShortcut.defaultPushToTalk)
-        #expect(HotkeyShortcut.defaultScreenHelp.modifiers == [.control, .option, .command])
-    }
-
     @Test("vision settings: secrets always masked, pixels and image text by today's defaults, excluded apps persisted")
     func settings() throws {
         let d = IvySettings.defaults
-        #expect(d.visionPolicy == VisionPolicy() && d.screenHelpHotkeyEnabled)
+        #expect(d.visionPolicy == VisionPolicy())
         #expect(d.visionExcludedApps.contains("1Password"))
         // v1.1 toggles in a saved file are ignored: UI v2 fixed them.
         let old = #"{"visionTextOnly":true,"visionMaskSecrets":false,"visionKeepTextFromImages":true,"visionExcludedApps":["Banking"]}"#

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- UI v2 Summon. ⌃⌥Space now does two things: hold it to talk, as before, or tap it (released within 0.35 s with
+  nothing said) to open Summon. A tap sends nothing to Gemini: its microphone audio is held back and discarded, and
+  the socket closes without an end marker. Summon is a floating panel in the upper third of the screen with one
+  field (Return sends through the brain, `/agent` and your `/` shortcuts work), Attach screen (⌘⇧S, the
+  screen-help path with its excluded apps and masking), a mic button, and one line with the latest reply, which
+  opens that conversation in Activity. It never shows an approval; while one waits its line reads "Approval
+  waiting in Ivy" and opens Activity. Esc, clicking elsewhere or Ivy going inactive closes it. The menu bar gains
+  **Summon**. The ⌃⌥⌘K command bar and the ⌃⌥⌘S screen-help hotkey are removed, with their Settings rows, the
+  onboarding switch and the `commandBarHotkeyEnabled` / `screenHelpHotkeyEnabled` settings (older files still
+  load; the keys are ignored). The only other global key is ⌃⌥⌘., during desktop control.
+
 - UI v2 Activity window. Home, Chat, Library, Tasks and the sidebar rail become one window, "Ivy": a
   searchable timeline (Now with an amber "Approval waiting" row, the running task and its Stop button, and the
   open conversation; then Pinned and day groups mixing conversations and tasks) beside the selected

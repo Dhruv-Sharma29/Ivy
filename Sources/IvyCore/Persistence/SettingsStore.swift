@@ -10,6 +10,7 @@ import os
 /// reopening the last conversation, the live transcript, push to talk, masking secrets in images, the idle companion
 /// are always on; voice transcripts are saved when history is; text-only vision, keeping image text, the lone-"Ivy"
 /// interrupt are off; pause tolerance and speaking pace are normal; the Dock, corner and read-aloud settings are gone.
+/// The ⌃⌥⌘K command bar and ⌃⌥⌘S screen-help hotkeys are gone too (UI v2 slice 5): Summon replaced both.
 public struct IvySettings: Codable, Equatable, Sendable {
     /// Save conversations to disk so they survive a restart. Voice transcripts follow it.
     public var persistConversationHistory: Bool
@@ -37,14 +38,10 @@ public struct IvySettings: Codable, Equatable, Sendable {
     public var launchAtLogin: Bool
     /// Screen capture refuses while one of these apps is frontmost.
     public var visionExcludedApps: [String]
-    /// Register the "What am I looking at?" hotkey (⌃⌥⌘S) at launch.
-    public var screenHelpHotkeyEnabled: Bool
     /// The on-screen companion: shown while Ivy is listening, speaking, working, needs approval, and when idle.
     public var companionEnabled: Bool
     /// Where the owner last dropped the companion; saved silently. Without one it sits bottom right.
     public var companionPlacement: CompanionPlacement?
-    /// Register the command bar hotkey (⌃⌥⌘K) at launch.
-    public var commandBarHotkeyEnabled: Bool
     /// The first-run introduction has been finished or skipped (Phase 17c). Existing users are marked done.
     public var onboardingCompleted: Bool
 
@@ -69,10 +66,8 @@ public struct IvySettings: Codable, Equatable, Sendable {
         quietEndMinutes: Int = 8 * 60,
         launchAtLogin: Bool = false,
         visionExcludedApps: [String] = VisionPolicy.defaultExcludedApps,
-        screenHelpHotkeyEnabled: Bool = true,
         companionEnabled: Bool = true,
         companionPlacement: CompanionPlacement? = nil,
-        commandBarHotkeyEnabled: Bool = true,
         onboardingCompleted: Bool = false
     ) {
         self.persistConversationHistory = persistConversationHistory
@@ -88,10 +83,8 @@ public struct IvySettings: Codable, Equatable, Sendable {
         self.quietEndMinutes = quietEndMinutes
         self.launchAtLogin = launchAtLogin
         self.visionExcludedApps = visionExcludedApps
-        self.screenHelpHotkeyEnabled = screenHelpHotkeyEnabled
         self.companionEnabled = companionEnabled
         self.companionPlacement = companionPlacement
-        self.commandBarHotkeyEnabled = commandBarHotkeyEnabled
         self.onboardingCompleted = onboardingCompleted
     }
 
@@ -130,10 +123,8 @@ public struct IvySettings: Codable, Equatable, Sendable {
         quietEndMinutes = minutes(.quietEndMinutes, d.quietEndMinutes)
         launchAtLogin = other(.launchAtLogin, d.launchAtLogin)
         visionExcludedApps = other(.visionExcludedApps, d.visionExcludedApps)
-        screenHelpHotkeyEnabled = other(.screenHelpHotkeyEnabled, d.screenHelpHotkeyEnabled)
         companionEnabled = other(.companionEnabled, d.companionEnabled)
         companionPlacement = try? c.decodeIfPresent(CompanionPlacement.self, forKey: .companionPlacement)
-        commandBarHotkeyEnabled = other(.commandBarHotkeyEnabled, d.commandBarHotkeyEnabled)
         onboardingCompleted = other(.onboardingCompleted, d.onboardingCompleted)
     }
 }

@@ -133,14 +133,12 @@ struct TrustAndSettingsTests {
         page.quietStart.wrappedValue = 21 * 60
         page.quietEnd.wrappedValue = 6 * 60 + 30
         page.openAtLogin.wrappedValue = true
-        page.commandBarShortcut.wrappedValue = true
-        page.screenHelpShortcut.wrappedValue = true
         page.personalChoices.personalityChoices.select(3)
         page.personalChoices.answerLengthChoices.select(.detailed)
         let saved = store.load()
         #expect(saved.pushToTalkShortcut == .controlOptionCommandSpace && saved.wakeWordEnabled && saved.voiceResponseLength == .detailed)
         #expect(!saved.companionEnabled && saved.quietHoursEnabled && saved.quietStartMinutes == 1260 && saved.quietEndMinutes == 390)
-        #expect(saved.launchAtLogin && saved.commandBarHotkeyEnabled && saved.screenHelpHotkeyEnabled)
+        #expect(saved.launchAtLogin)
         #expect(fixture.environment.personalization.profile.sass == 3 && fixture.environment.personalization.profile.responseLength == .detailed)
 
         // Text fields are typed into, as the owner would.
@@ -322,8 +320,6 @@ private final class RecordingCredentials: CredentialProvider, Sendable {
 private final class SliceSettingsStore: SettingsStore, Sendable {
     private let value = OSAllocatedUnfairLock(initialState: {
         var settings = IvySettings.defaults
-        settings.screenHelpHotkeyEnabled = false
-        settings.commandBarHotkeyEnabled = false
         settings.onboardingCompleted = true
         return settings
     }())

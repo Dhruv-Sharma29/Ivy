@@ -1,0 +1,151 @@
+import SwiftUI
+import IvyCore
+
+/// Summon's contents: one field (Return sends), Attach screen (⌘⇧S), the mic, and at most one line below. The line
+/// never shows or answers an approval: it says one is waiting and opens Activity.
+struct SummonView: View {
+    /// The line under the field, most important first.
+    enum Line: Equatable {
+        case approval
+        /// Why Return can't send right now.
+        case notice(String)
+        case working
+        case reply(String)
+    }
+
+    let summon: SummonController
+    @ObservedObject private var brain: IvyBrain
+    @ObservedObject private var tasks: TaskEngine
+    @ObservedObject private var tray: AttachmentTray
+    @ObservedObject private var live: GeminiLiveVoiceCoordinator
+    @ObservedObject private var session: CommandBarSession
+    private let onContentHeight: (CGFloat) -> Void
+    @FocusState private var fieldFocused: Bool
+
+    init(summon: SummonController, onContentHeight: @escaping (CGFloat) -> Void = { _ in }) {
+        self.summon = summon
+        self.onContentHeight = onContentHeight
+        let environment = summon.environment
+        _brain = ObservedObject(wrappedValue: environment.brain)
+        _tasks = ObservedObject(wrappedValue: environment.tasks)
+        _tray = ObservedObject(wrappedValue: environment.attachments)
+        _live = ObservedObject(wrappedValue: environment.liveCoordinator)
+        _session = ObservedObject(wrappedValue: summon.session)
+    }
+
+    var line: Line? {
+        if summon.hasPendingApproval { return .approval }
+        if let blocked = session.blocked { return .notice(blocked) }
+        if brain.isThinking { return .working }
+        let reply = brain.messages.last { $0.role == .model }?.text
+            .split(whereSeparator: \.isNewline).joined(separator: " ")
+            .trimmingCharacters(in: .whitespaces)
+        if let reply, !reply.isEmpty { return .reply(reply) }
+        return nil
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Image(systemName: "leaf.fill")
+                    .font(.system(size: 15))
+                    .foregroundStyle(IvyTheme.ivy)
+                    .accessibilityHidden(true)
+                TextField("Ask Ivy", text: $session.text)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 15))
+                    .focused($fieldFocused)
+                    .onSubmit { Task { await summon.send() } }
+                    .accessibilityLabel("Ask Ivy")
+                    .accessibilityHint("Press Return to send")
+                    .accessibilityIdentifier("ivy.summon.field")
+                Button { Task { await summon.attachScreen() } } label: {
+                    Image(systemName: "macwindow.badge.plus")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 28, height: 28)
+                }
+                .keyboardShortcut("s", modifiers: [.command, .shift])
+                .help("Attach the front window (⌘⇧S)")
+                .accessibilityLabel("Attach screen")
+                .accessibilityIdentifier("ivy.summon.attach")
+                .disabled(!summon.canAttachScreen)
+                Button { Task { await summon.toggleVoice() } } label: {
+                    Image(systemName: live.state.isLive ? "stop.circle.fill" : "mic")
+                        .foregroundStyle(live.state.isLive ? AnyShapeStyle(IvyTheme.ivy) : AnyShapeStyle(.secondary))
+                        .frame(width: 28, height: 28)
+                }
+                .help(live.state.isLive ? "End voice" : "Talk instead")
+                .accessibilityLabel(live.state.isLive ? "End voice" : "Start voice")
+                .accessibilityIdentifier("ivy.summon.voice")
+                .disabled(!live.state.isLive && brain.isThinking)
+            }
+            .font(.system(size: 13))
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+
+            AttachmentBar(tray: tray)
+                .padding(.horizontal, 12)
+                .padding(.bottom, tray.attachments.isEmpty && !tray.isWorking && tray.lastError == nil ? 0 : 8)
+
+            if let line {
+                Divider()
+                lineView(line)
+                    .font(.system(size: 13))
+                    .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                    .padding(.horizontal, 12)
+            }
+        }
+        .buttonStyle(.borderless)
+        .frame(width: SummonController.width, alignment: .topLeading)
+        .fixedSize(horizontal: false, vertical: true)
+        .ivyGlass(cornerRadius: IvyTheme.cardRadius)
+        .tint(IvyTheme.ivy)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onContentHeight($0) }
+        .onAppear { fieldFocused = true }
+        .onExitCommand(perform: summon.hide)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Summon Ivy")
+    }
+
+    @ViewBuilder
+    private func lineView(_ line: Line) -> some View {
+        switch line {
+        case .approval:
+            Button(action: summon.openApproval) {
+                Label("Approval waiting in Ivy", systemImage: "exclamationmark.circle.fill")
+                    .foregroundStyle(IvyTheme.attention)
+            }
+            .help("Review it in Activity")
+            .accessibilityHint("Opens Activity, where you can review it")
+            .accessibilityIdentifier("ivy.summon.approval")
+        case .notice(let text):
+            Label(text, systemImage: "info.circle")
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+        case .working:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Working on it…").foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+        case .reply(let text):
+            Button(action: summon.openReply) {
+                HStack(spacing: 8) {
+                    Text(text)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "arrow.up.forward.app")
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Open this conversation in Activity")
+            .accessibilityLabel("Latest reply: \(text)")
+            .accessibilityHint("Opens the conversation in Activity")
+            .accessibilityIdentifier("ivy.summon.reply")
+        }
+    }
+}

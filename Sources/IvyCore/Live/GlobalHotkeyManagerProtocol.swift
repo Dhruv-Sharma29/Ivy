@@ -38,19 +38,6 @@ public struct HotkeyShortcut: Sendable, Equatable, Hashable {
         modifiers: [.control, .option]
     )
 
-    /// "What am I looking at?": Control + Option + Command + S. Not ⌘⇧S, which is Save As in most apps and a
-    /// global hotkey would take it from all of them.
-    public static let defaultScreenHelp = HotkeyShortcut(
-        keyCode: 1, // kVK_ANSI_S
-        modifiers: [.control, .option, .command]
-    )
-
-    /// Command bar: Control + Option + Command + K (a global ⌘K would take ⌘K from every app).
-    public static let defaultCommandBar = HotkeyShortcut(
-        keyCode: 40, // kVK_ANSI_K
-        modifiers: [.control, .option, .command]
-    )
-
     /// Stops desktop control from any app: Control + Option + Command + Period. Registered only while a desktop
     /// session's panel is up, so the rest of the time the combination stays with other apps.
     public static let desktopStop = HotkeyShortcut(
@@ -119,7 +106,7 @@ public protocol GlobalHotkeyManaging: Sendable {
 extension GlobalHotkeyManaging {
     public var isShortcutHeld: Bool? { nil }
 
-    /// Convenience registration using the default shortcut (Command + Shift + Space).
+    /// Convenience registration using the default shortcut (Control + Option + Space).
     public func register(
         onKeyDown: @escaping @Sendable () -> Void,
         onKeyUp: @escaping @Sendable () -> Void

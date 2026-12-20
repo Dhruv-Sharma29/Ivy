@@ -116,12 +116,7 @@ public final class OnboardingModel: ObservableObject {
         settings.settings.wakeWordEnabled = on
     }
 
-    public func setScreenHelp(_ on: Bool) {
-        objectWillChange.send()
-        settings.settings.screenHelpHotkeyEnabled = on
-    }
     public var wakeWordEnabled: Bool { settings.settings.wakeWordEnabled }
-    public var screenHelpEnabled: Bool { settings.settings.screenHelpHotkeyEnabled }
 
     /// Marks the introduction done (also when closed early).
     public func finish() {

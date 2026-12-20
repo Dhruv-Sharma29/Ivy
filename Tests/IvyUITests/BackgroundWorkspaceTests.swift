@@ -254,8 +254,6 @@ private final class BackgroundSettingsStore: SettingsStore, @unchecked Sendable 
     private let value = OSAllocatedUnfairLock(initialState: defaults)
     private static var defaults: IvySettings {
         var settings = IvySettings.defaults
-        settings.screenHelpHotkeyEnabled = false
-        settings.commandBarHotkeyEnabled = false
         settings.onboardingCompleted = true
         settings.companionEnabled = false
         return settings

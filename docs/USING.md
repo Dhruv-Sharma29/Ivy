@@ -106,6 +106,19 @@ Voice). Hold
 ⌃⌥Space (or ⌃⌥⌘Space if you picked it in Settings) from any app, speak and release. Releasing submits the
 request and closes the push-to-talk microphone. You don't need to hold the keys while Ivy answers.
 
+A tap is different from a hold. Released within 0.35 seconds with nothing said, the shortcut opens **Summon**
+instead, and nothing is sent to Gemini: the microphone audio of a tap is held back and discarded. A quick press
+where you did speak is still a request.
+
+### Summon
+
+Tap ⌃⌥Space, or choose **Summon** in the menu bar, to type to Ivy from any app. The panel floats in the upper third
+of the screen with the pointer and has one field (Return sends), **Attach screen** (⌘⇧S), a mic button that starts
+a voice session, and one line underneath with Ivy's latest reply. Click the reply to open that conversation in
+Activity. `/agent <goal>` plans a task and opens it in Activity; your `/` shortcuts expand as in the composer. Esc,
+clicking elsewhere or Ivy becoming inactive closes it, and your draft is kept for next time. Summon never shows an
+approval: while one waits, its line reads **Approval waiting in Ivy** and opens Activity.
+
 Ivy keeps listening for about 0.3 seconds after you release, so you don't have to wait for your last word
 to finish before letting go. Anything you say while Ivy is still connecting is kept and sent first. Push to
 talk uses your microphone without echo cancellation, which keeps quiet speech louder; hands-free sessions always
@@ -126,7 +139,8 @@ other shortcut.
 
 | Situation | What Ivy does |
 |---|---|
-| A tap shorter than half a second with nothing heard | Closes without submitting a voice turn. A longer press is submitted even if you spoke very quietly |
+| A tap (released within 0.35 seconds, nothing heard) | Sends nothing and opens Summon |
+| A press shorter than half a second with nothing heard | Closes without submitting a voice turn. A longer press is submitted even if you spoke very quietly |
 | Sound was captured, but no transcript, tool call or reply arrived | After 8 seconds, closes with "I couldn't confirm what you said. Please try again." |
 | A recognized request or reply stops making progress | After 15 seconds without progress, closes with "Ivy's voice reply stalled. Please try again." |
 | Reply content is still arriving | Renews the inactivity deadline |
@@ -140,9 +154,10 @@ don't catch every misheard question. Microphone, AirPods and cross-app shortcut 
 
 ## Screen help and the annotation arrow
 
-Attach a screenshot, a window, a region (through the macOS screenshot picker), an image or a PDF. ⌃⌥⌘S
-captures the front window and opens Ivy with it attached. In the command bar (⌃⌥⌘K), ⌘⇧S attaches the front
-window without sending it.
+Attach a screenshot, a window, a region (through the macOS screenshot picker), an image or a PDF. In Summon,
+**Attach screen** (⌘⇧S) captures the front window, puts "What am I looking at?" in an empty field, and sends
+nothing until you press Return. During a voice session it shows the window to Ivy Live instead. Excluded apps
+(Trust › Your data) are refused before anything is captured, and secrets are masked.
 
 Share a window and ask, for example, "Find the Export button and point to it in this shared window." When Ivy
 uses its `point_at` tool, an arrow comes in from the screen edge toward a highlighted area with a short label.
@@ -166,7 +181,7 @@ finishes you can type a follow-up to plan the next one from its result. Recent t
 
 ## Computer control
 
-`/desktop [bundle id] <goal>` in chat or the command bar plans a desktop task for one app. The plan card's
+`/desktop [bundle id] <goal>` in chat or Summon plans a desktop task for one app. The plan card's
 **Allow control of <app>** button authorizes that app only, and every click, keystroke or scroll still has
 its own card. macOS asks for Accessibility the first time. Stop with the floating panel's Stop button,
 Escape pressed twice, or ⌃⌥⌘. (Control-Option-Command-Period). A physical click or key press while Ivy is
@@ -212,15 +227,14 @@ How each of these resists prompt injection is in the [threat model](THREAT-MODEL
 ## Settings and Trust
 
 **Settings** (⌘, or the menu bar's Settings…) is one page, "Ivy Settings":
-- **Voice:** the push-to-talk shortcut (⌃⌥Space or ⌃⌥⌘Space) and whether it registered, "Hey Ivy", and
-  spoken answer length.
+- **Voice:** the voice shortcut (⌃⌥Space or ⌃⌥⌘Space: hold to talk, tap for Summon) and whether it registered,
+  "Hey Ivy", and spoken answer length.
 - **Ivy:** personality, answer length, Show Ivy on screen, and **More about you** (emoji, region, about you,
   favourite apps, custom instructions, `/` shortcuts, and export, import or reset).
 - **Routines:** Morning briefing on or off and its time; under **Days, steps and review**, the days, steps,
   Run now and what's waiting for your review; briefing calendars (these also drive the heads-up 10 minutes before each event; clear the field to stop
   heads-ups), and quiet hours.
-- **General:** Open Ivy at login, the Gemini API key, the command bar and screen-help shortcuts, and Show
-  introduction.
+- **General:** Open Ivy at login, the Gemini API key, and Show introduction.
 
 The page ends with a link to Trust and Ivy's version and build.
 

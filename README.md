@@ -1,7 +1,7 @@
 # Ivy
 
-Ivy is a native macOS assistant written in Swift 6 and SwiftUI. You can type to it, talk to it with push-to-talk,
-show it your screen, and let it use Mac tools such as Calendar, Reminders, Notes, Finder, Mail drafts, git and
+Ivy is a native macOS assistant written in Swift 6 and SwiftUI. One shortcut, ⌃⌥Space, does both: hold it to talk
+(push-to-talk), or tap it to open Summon and type. You can show it your screen, and let it use Mac tools such as Calendar, Reminders, Notes, Finder, Mail drafts, git and
 the shell. It runs on Google's Gemini models. Ivy is built around approvals: the model can propose an action,
 and a risky one runs only after you click to approve it. Ivy lives as a small on-screen companion and a
 menu-bar icon, and opens a full workspace when you need it.
@@ -158,7 +158,7 @@ tool output. See [permissions and entitlements](docs/PERMISSIONS_AND_SANDBOX.md)
 
 - [Using Ivy](docs/USING.md): approvals, tool cards, voice recovery, the annotation arrow, tasks
 - [Installing](docs/INSTALL.md): Gatekeeper, troubleshooting, updating
-- [Keyboard map](docs/KEYBOARD.md)
+- [Keyboard map](docs/KEYBOARD.md): the two global keys (⌃⌥Space to summon or talk, ⌃⌥⌘. to stop desktop control)
 - [Capability map](CAPABILITY-MAP.md): what exists in source and how it was checked
 - [Threat model](docs/THREAT-MODEL.md)
 - [Verification index](docs/verification/README.md) and [hardware checklist](docs/verification/hardware-checklist.md)

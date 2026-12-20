@@ -159,10 +159,11 @@ struct Phase17bWiringTests {
     @Test("companion on by default; the removed corner setting decodes and is dropped; shortcuts don't collide")
     func defaults() throws {
         let d = IvySettings.defaults
-        #expect(d.companionEnabled && d.commandBarHotkeyEnabled)
+        #expect(d.companionEnabled)
         let old = try JSONDecoder().decode(IvySettings.self, from: Data(#"{"companionCorner":"topLeft","companionShowWhileIdle":false}"#.utf8))
         #expect(old == d)
-        let shortcuts = [HotkeyShortcut.defaultPushToTalk, .defaultScreenHelp, .defaultCommandBar]
+        // UI v2 slice 5: the command bar and screen-help hotkeys are gone; the global keys left must not collide.
+        let shortcuts = [HotkeyShortcut.defaultPushToTalk, PushToTalkShortcut.controlOptionCommandSpace.hotkey, .desktopStop]
         #expect(Set(shortcuts).count == 3)
     }
 

@@ -70,7 +70,7 @@ Not used: Location (so the Wi-Fi network name may be unavailable), Bluetooth (st
 
 ## Phase 14: screen help
 
-Screen Recording (prompted by macOS on first capture) is also used by "What am I looking at?" (⌃⌥⌘S), the 📎
+Screen Recording (prompted by macOS on first capture) is also used by Summon's Attach screen (⌘⇧S inside Summon), the 📎
 capture menu and the region selector. Every capture follows a user action; none runs on a timer. Text recognition
 is on-device (Vision). No new usage string or entitlement is needed.
 

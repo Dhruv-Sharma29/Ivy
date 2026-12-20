@@ -43,12 +43,8 @@ public final class IvyAppEnvironment {
     public let onboarding: OnboardingModel
     /// The last screenshot Ivy was shown, for `point_at` (Phase 17b).
     public let screenGeometry: ScreenGeometryRelay
-    private let commandBarHotkey: GlobalHotkeyManaging?
-    /// Called on the command-bar hotkey (the app shows the panel).
-    public var onCommandBar: (() -> Void)?
     private var workspaceSubscription: AnyCancellable?
-    private let screenHelpHotkey: GlobalHotkeyManaging?
-    /// Called after the screen-help hotkey attached a capture (the app opens the main window).
+    /// Called after screen help attached a capture (Summon puts the question in its field).
     public var onScreenHelp: (() -> Void)?
     private var personalizationSubscription: AnyCancellable?
     /// Reminders, follow-ups, heads-ups and the briefing. Does nothing until the user turns on Proactive Ivy.
@@ -81,7 +77,6 @@ public final class IvyAppEnvironment {
         memoryRelay: MemoryRelay = MemoryRelay(),
         screenCapturer: ScreenContextCapturing = SystemScreenContext(),
         visionPipeline: VisionPipeline = VisionPipeline(),
-        screenHelpHotkey: GlobalHotkeyManaging? = nil,
         taskPlanner: TaskPlanning? = nil,
         taskStore: TaskStore = InMemoryTaskStore(),
         workspaceStore: WorkspaceStore = InMemoryWorkspaceStore(),
@@ -93,7 +88,6 @@ public final class IvyAppEnvironment {
         computerInputDriver: any ComputerInputDriving = SystemComputerInputDriver(),
         desktopObservation: (any DesktopObservationProviding)? = nil,
         runningApplications: any RunningApplicationsProviding = SystemRunningApplications(),
-        commandBarHotkey: GlobalHotkeyManaging? = nil,
         loginItem: LoginItemManaging? = nil,
         trust: TrustStore = TrustStore(),
         now: @escaping () -> Date = { Date() },
@@ -109,7 +103,6 @@ public final class IvyAppEnvironment {
         let workspaces = WorkspaceModel(store: workspaceStore, scope: workspaceScope, git: gitRunner)
         self.workspaces = workspaces
         self.screenGeometry = screenGeometry
-        self.commandBarHotkey = commandBarHotkey
         let provider = modelProvider ?? GeminiModelProvider(client: geminiClient, credentials: credentials)
         let desktopSession = ComputerControlSession()
         let observation = desktopObservation ?? DesktopObservationProvider(traverser: SystemAccessibilityTreeTraverser(),
@@ -152,7 +145,6 @@ public final class IvyAppEnvironment {
         self.attachments = AttachmentTray(capturer: screenCapturer, pipeline: visionPipeline,
                                           policy: { [weak settings] in settings?.settings.visionPolicy ?? VisionPolicy() },
                                           geometry: screenGeometry)
-        self.screenHelpHotkey = screenHelpHotkey
         // Same dispatcher (and so the same SafetyGate and approval cards) as chat.
         let tasks = TaskEngine(
             planner: taskPlanner ?? ModelTaskPlanner(provider: provider),
@@ -250,26 +242,6 @@ public final class IvyAppEnvironment {
         let wakeWord = WakeWordController(listener: wakeWordListener, coordinator: liveCoordinator)
         wakeWord.setEnabled(settings.settings.wakeWordEnabled)
         self.wakeWord = wakeWord
-
-        if settings.settings.screenHelpHotkeyEnabled, let screenHelpHotkey {
-            do {
-                try screenHelpHotkey.register(shortcut: .defaultScreenHelp) { [weak self] in
-                    Task { @MainActor [weak self] in await self?.handleScreenHelp() }
-                } onKeyUp: {}
-            } catch {
-                print("[HOTKEY] screen help unavailable: \(error.localizedDescription)")
-            }
-        }
-
-        if settings.settings.commandBarHotkeyEnabled, let commandBarHotkey {
-            do {
-                try commandBarHotkey.register(shortcut: .defaultCommandBar) { [weak self] in
-                    Task { @MainActor [weak self] in self?.onCommandBar?() }
-                } onKeyUp: {}
-            } catch {
-                print("[HOTKEY] command bar unavailable: \\(error.localizedDescription)")
-            }
-        }
 
         updatePushToTalkShortcut(settings.settings.pushToTalkShortcut)
 
@@ -392,13 +364,11 @@ public final class IvyAppEnvironment {
             personalizationStore: FilePersonalizationStore(),
             memoryStore: FileMemoryStore(),
             memoryRelay: memory,
-            screenHelpHotkey: SystemGlobalHotkeyManager(),
             taskStore: FileTaskStore(),
             workspaceStore: FileWorkspaceStore(),
             workspaceScope: workspaceScope,
             screenGeometry: geometry,
             annotationPresenter: annotations,
-            commandBarHotkey: SystemGlobalHotkeyManager(),
             loginItem: SystemLoginItem(),
             trust: TrustStore(directory: TrustStore.defaultDirectory)
         ) { credentials, _ in
@@ -469,7 +439,7 @@ public final class IvyAppEnvironment {
     /// Whether the app should show the introduction at launch.
     public var needsOnboarding: Bool { !settings.settings.onboardingCompleted }
 
-    /// "What am I looking at?": captures the front window (never Ivy's, never an excluded app). During a voice
+    /// "What am I looking at?" (Summon's Attach screen): captures the front window (never Ivy's, never an excluded app). During a voice
     /// session the frame goes to Live; otherwise it is attached to the composer with the question pre-filled,
     /// and nothing is sent until the user presses Return.
     public func handleScreenHelp() async {
@@ -489,8 +459,6 @@ public final class IvyAppEnvironment {
     public func shutdown() async {
         tasks.cancel()
         brain.prepareForTermination()
-        screenHelpHotkey?.unregister()
-        commandBarHotkey?.unregister()
         attachments.clear()
         proactive.stop()
         await wakeWord.shutdown()

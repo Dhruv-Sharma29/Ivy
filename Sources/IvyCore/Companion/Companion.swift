@@ -153,7 +153,7 @@ public final class ScreenGeometryRelay: Sendable {
         }
         guard batch.count == 1, let geometry = batch.values.first else {
             throw ToolError.invalidArgument(batch.isEmpty
-                ? "There's no screenshot to point at. Ask the user to show you their screen (⌃⌥⌘S) first."
+                ? "There's no screenshot to point at. Ask the user to show you their screen (tap ⌃⌥Space, then Attach screen) first."
                 : "Several screenshots were shared. Specify screenshot_id from the attachment metadata.")
         }
         return geometry

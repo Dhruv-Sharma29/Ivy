@@ -172,9 +172,6 @@ struct LayoutTests {
             chatMessages: [ChatMessage(role: .user, text: "Archived fixture")])
         archivedFixture.archivedAt = now
         try store.save(archivedFixture)
-        #expect(HomeShortcut.allCases.count == 6)
-        #expect(HomeShortcut.allCases.allSatisfy { !$0.prompt.isEmpty && !$0.detail.isEmpty && !$0.symbol.isEmpty })
-        #expect(HomeShortcut.plan.prompt == "/agent ")
         let credentials = FixedCredentialProvider([.geminiAPIKey: "fixture-not-a-real-key"])
         let taskStore = InMemoryTaskStore()
         let statuses: [StepStatus] = [.succeeded, .failed("A file was unavailable."), .skipped("Skipped by you."), .cancelled, .pending, .running]
@@ -598,15 +595,6 @@ struct LayoutTests {
         }
     }
 
-    @Test("command bar shortcuts keep their names and only draft prompts")
-    func navigationDestinations() {
-        // The Home/Chat/Library/Tasks rail merged into Activity; the command bar still offers these shortcuts.
-        #expect(HomeShortcut.allCases.map(\.rawValue) == ["Research", "Summarize", "Write", "Files", "Explain", "Plan a task"])
-        for action in HomeShortcut.allCases {
-            #expect(!action.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-        }
-    }
-
     @Test("brand text accents remain readable in light, dark and increased contrast appearances")
     func paletteContrast() throws {
         for name in [NSAppearance.Name.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua] {
@@ -920,14 +908,18 @@ struct LayoutTests {
             geminiClient: LayoutOfflineClient(), visionPipeline: VisionPipeline(recognizer: LayoutCropRecognizer())) { _, _ in
             GeminiLiveVoiceCoordinator(session: MockGeminiLiveSession(), audioCapture: MockAudioCapture(), audioPlayer: MockLiveAudioPlayer())
         }
-        let session = CommandBarSession(brain: environment.brain, tray: environment.attachments, tasks: environment.tasks, live: environment.liveCoordinator)
+        let defaults = try #require(UserDefaults(suiteName: "ivy-layout-summon-" + UUID().uuidString))
+        let summon = SummonController(environment: environment, activity: ActivityModel(environment: environment, defaults: defaults),
+                                      screenFrame: { nil })
+        let session = summon.session
+        // Summon replaced the command bar; its panel grows from the top edge the same way (a bare field is 44 pt).
         let originalFrame = CGRect(x: 120, y: 400, width: 560, height: 220)
-        let expandedFrame = CommandBarController.fittedFrame(originalFrame, contentHeight: 390.2, maximumHeight: 700)
+        let expandedFrame = SummonController.fittedFrame(originalFrame, contentHeight: 390.2, maximumHeight: 700)
         #expect(expandedFrame.height == 391 && expandedFrame.maxY == originalFrame.maxY)
         #expect(expandedFrame.minX == originalFrame.minX && expandedFrame.width == originalFrame.width)
-        #expect(CommandBarController.fittedFrame(originalFrame, contentHeight: 900, maximumHeight: 500).height == 500)
-        #expect(CommandBarController.fittedFrame(originalFrame, contentHeight: 40, maximumHeight: 500).height == 120)
-        #expect(CommandBarController.fittedFrame(originalFrame, contentHeight: .nan, maximumHeight: 500) == originalFrame)
+        #expect(SummonController.fittedFrame(originalFrame, contentHeight: 900, maximumHeight: 500).height == 500)
+        #expect(SummonController.fittedFrame(originalFrame, contentHeight: 30, maximumHeight: 500).height == 44)
+        #expect(SummonController.fittedFrame(originalFrame, contentHeight: .nan, maximumHeight: 500) == originalFrame)
         let geometry = try #require(AnnotationGeometry(screen: CGRect(x: -800, y: 0, width: 800, height: 600),
                                                       target: CGRect(x: -600, y: 200, width: 180, height: 100)))
         let proposal = DiffDraftProposal(diff: diff)
@@ -938,13 +930,6 @@ struct LayoutTests {
             try await snapshot(cards, scheme: scheme, size: NSSize(width: 700, height: 920), url: directory.appendingPathComponent("release-tool-cards-\(scheme).png"))
             try await snapshot(DiffDraftSheet(proposal: proposal, onDraft: { _ in }, onCancel: {}),
                 scheme: scheme, size: NSSize(width: 500, height: 320), url: directory.appendingPathComponent("release-diff-sheet-\(scheme).png"))
-            try await snapshot(CommandBarView(brain: environment.brain, library: environment.library, tasks: environment.tasks,
-                tray: environment.attachments, live: environment.liveCoordinator, session: session, onClose: {}, onContinueInWindow: {}),
-                scheme: scheme, size: NSSize(width: 580, height: 320), url: directory.appendingPathComponent("release-command-bar-\(scheme).png"))
-            try await snapshot(CommandBarView(brain: environment.brain, library: environment.library, tasks: environment.tasks,
-                tray: environment.attachments, live: environment.liveCoordinator, session: session, onClose: {}, onContinueInWindow: {})
-                .environment(\.ivyOpaqueSurfaces, true), scheme: scheme, size: NSSize(width: 580, height: 320),
-                url: directory.appendingPathComponent("command-bar-opaque-\(scheme).png"))
             try await snapshot(AnnotationView(label: "Export menu", geometry: geometry).background(IvyTheme.canvas),
                 scheme: scheme, size: NSSize(width: 800, height: 600), url: directory.appendingPathComponent("release-pointer-\(scheme).png"))
             try await snapshot(ChatFeedView(messages: [ChatMessage(role: .user, text: "Read notes"), ChatMessage(role: .model, text: "Done.")],
@@ -958,18 +943,14 @@ struct LayoutTests {
         let cropBytes = try ImageProcessing.jpeg(try #require(crop.makeImage()))
         let selectedArea = try #require(await environment.attachments.addImageData(cropBytes, name: "Selected area fixture"))
         #expect(environment.attachments.attachments.first?.id == selectedArea.id)
-        try await snapshot(CommandBarView(brain: environment.brain, library: environment.library, tasks: environment.tasks,
-            tray: environment.attachments, live: environment.liveCoordinator, session: session, onClose: {}, onContinueInWindow: {})
-            .environment(\.ivyOpaqueSurfaces, true), scheme: .dark, size: NSSize(width: 580, height: 580),
-            url: directory.appendingPathComponent("command-bar-attachment-dark.png"))
+        try await snapshot(SummonView(summon: summon).environment(\.ivyOpaqueSurfaces, true), scheme: .dark,
+            size: NSSize(width: 580, height: 580), url: directory.appendingPathComponent("summon-attachment-dark.png"))
         #expect(await session.send())
         var measuredHeight: CGFloat = 0
-        try await snapshot(CommandBarView(brain: environment.brain, library: environment.library, tasks: environment.tasks,
-            tray: environment.attachments, live: environment.liveCoordinator, session: session, onClose: {}, onContinueInWindow: {},
-            onContentHeight: { measuredHeight = $0 }).environment(\.ivyOpaqueSurfaces, true),
+        try await snapshot(SummonView(summon: summon) { measuredHeight = $0 }.environment(\.ivyOpaqueSurfaces, true),
             scheme: .dark, size: NSSize(width: 580, height: 460),
-            url: directory.appendingPathComponent("command-bar-reply-opaque-dark.png"))
-        #expect(measuredHeight > 320 && measuredHeight < 460, "the actual reply layout grows beyond the old fixed panel")
+            url: directory.appendingPathComponent("summon-sent-opaque-dark.png"))
+        #expect(measuredHeight > 44 && measuredHeight < 460, "the panel grows past the bare field for the reply line")
         await environment.shutdown()
     }
 
@@ -1133,8 +1114,6 @@ private final class LayoutSettingsStore: SettingsStore, @unchecked Sendable {
     private let value = OSAllocatedUnfairLock(initialState: LayoutSettingsStore.defaults)
     private static var defaults: IvySettings {
         var settings = IvySettings.defaults
-        settings.screenHelpHotkeyEnabled = false
-        settings.commandBarHotkeyEnabled = false
         settings.onboardingCompleted = true
         return settings
     }

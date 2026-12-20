@@ -73,8 +73,6 @@ struct RoutineUITests {
     func environmentWiring() async throws {
         _ = NSApplication.shared
         var settings = IvySettings.defaults
-        settings.screenHelpHotkeyEnabled = false
-        settings.commandBarHotkeyEnabled = false
         settings.onboardingCompleted = true
         settings.proactiveBriefing = true
         let trust = TrustStore()

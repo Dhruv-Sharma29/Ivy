@@ -28,7 +28,7 @@ final class MainWindowController: ObservableObject {
             }
     }
 
-    /// Track only the workspace; Settings, the command bar and companion are independent windows.
+    /// Track only the workspace; Settings, Summon and the companion are independent windows.
     func register(window: NSWindow) {
         guard self.window !== window else { return }
         self.window = window

@@ -152,7 +152,15 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
     public private(set) var wasSessionStartedByPushToTalk: Bool = false
     private var pushToTalkHeardSpeech = false
     /// Microphone bytes captured during the current press (16 kHz 16-bit mono).
-    private var pushToTalkCapturedBytes = 0
+    private(set) var pushToTalkCapturedBytes = 0
+    /// A short silent press is a tap, not a request: it sends nothing and calls `onPushToTalkTap`.
+    let pushToTalkTap: PushToTalkTap
+    private let pushToTalkNow: @Sendable () -> ContinuousClock.Instant
+    private var pushToTalkPressedAt: ContinuousClock.Instant?
+    /// How long the key was down, set on release.
+    private var pushToTalkHeldFor: Duration?
+    /// The voice shortcut was tapped, not held. Nothing reached Gemini; the app opens Summon.
+    public var onPushToTalkTap: (@MainActor () -> Void)?
     /// A press this long is meant as speech even if the level detector heard nothing (quiet voice): 0.5 s.
     static let pushToTalkIntentBytes = 16_000
     /// The mic stays open this long after release, so a last syllable spoken as the key comes up is kept.
@@ -240,6 +248,8 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
         releaseTailWait: @escaping @Sendable (Duration) async throws -> Void = {
             try await Task.sleep(for: $0)
         },
+        pushToTalkTap: PushToTalkTap = .off,
+        pushToTalkNow: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now },
         maxReconnectAttempts: Int = 0,
         reconnectBaseDelay: Duration = .milliseconds(500),
         reconnectOfflineGrace: Duration = .seconds(30),
@@ -259,6 +269,8 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
         self.pushToTalkPoll = pushToTalkPoll
         self.pushToTalkReleaseTail = pushToTalkReleaseTail
         self.releaseTailWait = releaseTailWait
+        self.pushToTalkTap = pushToTalkTap
+        self.pushToTalkNow = pushToTalkNow
         self.maxReconnectAttempts = maxReconnectAttempts
         self.reconnectBaseDelay = reconnectBaseDelay
         self.reconnectOfflineGrace = reconnectOfflineGrace
@@ -332,6 +344,7 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
             hotkeyManager: hotkeyManager,
             toolDispatcher: dispatcher,
             pushToTalkReleaseTail: .milliseconds(300),
+            pushToTalkTap: .summon,
             maxReconnectAttempts: 4,
             networkPath: SystemNetworkPath()
         )
@@ -371,6 +384,8 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
             return
         }
         isPushToTalkActive = true
+        pushToTalkPressedAt = pushToTalkNow()
+        pushToTalkHeldFor = nil
         let pressID = UUID()
         pushToTalkPressID = pressID
         watchPushToTalkRelease(pressID: pressID)
@@ -499,6 +514,7 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
         }
         isPushToTalkActive = false
         cancelPushToTalkReleaseWatchdog()
+        if let pressedAt = pushToTalkPressedAt, pushToTalkHeldFor == nil { pushToTalkHeldFor = pushToTalkNow() - pressedAt }
 
         guard wasSessionStartedByPushToTalk || pushToTalkRestartID != nil else { return }
         // The server may start its reply or request approval before the shortcut is released.
@@ -528,6 +544,13 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
         await inputTask?.value
         guard currentSessionToken == token else { return }
         isHearingUser = false
+        if pushToTalkMayBeTap && (state == .listening || state == .connecting || isReconnecting) {
+            // Its audio was held back, so closing the socket sends nothing: no audio, no activityEnd.
+            print("[VOICE] push-to-talk tap: nothing sent, opening Summon")
+            await stopSession()
+            onPushToTalkTap?()
+            return
+        }
         // Only an accidental tap is dropped: quiet speech can stay under the level detector, a held key can't.
         let meantAsSpeech = pushToTalkHeardSpeech || pushToTalkCapturedBytes >= Self.pushToTalkIntentBytes
         if !meantAsSpeech && (state == .listening || state == .connecting || isReconnecting) {
@@ -536,6 +559,12 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
         }
         pushToTalkReleasePending = true
         await finishPushToTalkInput(token: token)
+    }
+
+    /// A push-to-talk press that is (or, while held, may still become) a tap. Its audio waits in the pre-roll.
+    private var pushToTalkMayBeTap: Bool {
+        guard wasSessionStartedByPushToTalk, let pressedAt = pushToTalkPressedAt else { return false }
+        return pushToTalkTap.isTap(heldFor: pushToTalkHeldFor ?? pushToTalkNow() - pressedAt, heardSpeech: pushToTalkHeardSpeech)
     }
 
     private func finishPushToTalkInput(token: UUID) async {
@@ -696,6 +725,9 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
                     case .connecting:
                         // No socket yet: hold the audio (bounded, memory only) so the start of the request isn't lost.
                         self.preRoll.append(chunk)
+                    case .listening where self.pushToTalkMayBeTap:
+                        // A tap sends nothing: hold the audio until the press outlasts the tap window or speech is heard.
+                        self.preRoll.append(chunk)
                     case .listening:
                         // Active user-turn capture: stream audio chunk to Gemini Live.
                         if heardVoice {
@@ -776,6 +808,8 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
             } else {
                 cancelPushToTalkReleaseWatchdog()
             }
+            pushToTalkPressedAt = nil
+            pushToTalkHeldFor = nil
         }
         pushToTalkInputClosed = false
         pushToTalkReleasePending = false

@@ -22,8 +22,8 @@ struct SettingsMigrationTests {
             persistConversationHistory: false, pushToTalkShortcut: .controlOptionCommandSpace, wakeWordEnabled: true,
             voiceResponseLength: .brief, proactiveBriefing: true, briefingMinutes: 435, briefingIncludesCalendar: true,
             headsUpCalendars: ["Work"], quietHoursEnabled: false, quietStartMinutes: 1380, quietEndMinutes: 420,
-            launchAtLogin: true, visionExcludedApps: ["1Password", "Banking"], screenHelpHotkeyEnabled: false,
-            companionEnabled: false, companionPlacement: placement, commandBarHotkeyEnabled: false, onboardingCompleted: true)
+            launchAtLogin: true, visionExcludedApps: ["1Password", "Banking"],
+            companionEnabled: false, companionPlacement: placement, onboardingCompleted: true)
         #expect(settings == expected)
 
         let encoded = try JSONEncoder().encode(settings)
@@ -35,8 +35,23 @@ struct SettingsMigrationTests {
             "pauseWakeWordWhenLocked", "loneIvyBargeIn", "proactiveEnabled", "proactiveReminders", "proactiveCalendar",
             "headsUpMinutes", "alwaysShowInDock", "visionTextOnly", "visionMaskSecrets", "visionKeepTextFromImages",
             "companionShowWhileIdle", "companionCorner",
+            // UI v2 slice 5: Summon replaced the command bar and screen-help hotkeys.
+            "screenHelpHotkeyEnabled", "commandBarHotkeyEnabled",
         ]
         #expect(keys.isDisjoint(with: cut))
+    }
+
+    @Test("the removed command-bar and screen-help hotkey keys are read past, whatever they said")
+    func removedHotkeyKeys() throws {
+        // The v1.1 fixture has both off; a file with both on loads the same way. Summon replaced both hotkeys.
+        let url = try #require(Bundle.module.url(forResource: "Settings-v1.1", withExtension: "json"))
+        let raw = String(decoding: try Data(contentsOf: url), as: UTF8.self)
+        #expect(raw.contains("\"screenHelpHotkeyEnabled\": false") && raw.contains("\"commandBarHotkeyEnabled\": false"))
+        let turnedOn = raw.replacingOccurrences(of: "\"screenHelpHotkeyEnabled\": false", with: "\"screenHelpHotkeyEnabled\": true")
+            .replacingOccurrences(of: "\"commandBarHotkeyEnabled\": false", with: "\"commandBarHotkeyEnabled\": true")
+        #expect(try JSONDecoder().decode(IvySettings.self, from: Data(turnedOn.utf8)) == (try v11()))
+        let onlyRemoved = #"{"screenHelpHotkeyEnabled":true,"commandBarHotkeyEnabled":true}"#
+        #expect(try JSONDecoder().decode(IvySettings.self, from: Data(onlyRemoved.utf8)) == .defaults)
     }
 
     @Test("vision and the Morning briefing land on the spec's values")

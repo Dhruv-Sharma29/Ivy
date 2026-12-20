@@ -112,10 +112,8 @@ struct OnboardingView: View {
                 .font(.system(size: 12)).foregroundStyle(.secondary)
             superpower("\u{201C}Hey Ivy\u{201D} wake word", detail: "Keeps the mic open with on-device recognition only; nothing leaves your Mac until you say \u{201C}Hey Ivy\u{201D}.",
                        isOn: model.wakeWordEnabled, set: model.setWakeWord)
-            superpower("Screen help \u{2303}\u{2325}\u{2318}S", detail: "Shows me your front window only when you press it. Screenshots are never saved.",
-                       isOn: model.screenHelpEnabled, set: model.setScreenHelp)
         case .done:
-            Text("Find Ivy's mark in your menu bar. Open my window with \u{2318}O from there, or \u{2303}\u{2325}\u{2318}K for a quick question. Risky actions always ask you first.")
+            Text("Find Ivy's mark in your menu bar. Open my window with \u{2318}O from there, or tap \(IvySettings.defaults.pushToTalkShortcut.label) to type a quick question. Risky actions always ask you first.")
                 .font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
         }
     }

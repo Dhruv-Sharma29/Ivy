@@ -1,15 +1,18 @@
 # Ivy keyboard map
 
-## Anywhere (global; switches in Settings › Voice / General)
+## Anywhere (global)
 
-Push-to-talk registration changes immediately when its Voice shortcut changes. It is voice-only:
-release submits speech and closes PTT capture. The removed Pointer feature has no selection shortcuts
-or screen-question menu action. Screen Help remains a separate explicit capture action.
+Ivy has two global keys. The voice shortcut's registration changes immediately when you change it in Settings ›
+Voice.
+
 | Keys | Does |
 |---|---|
-| ⌃⌥Space (hold, default) | Push-to-talk: talk while held, Ivy answers when you let go |
-| ⌃⌥⌘S | "What am I looking at?" — captures the front window, opens Ivy with it attached (during a voice session, shows it to Ivy Live) |
-| ⌃⌥⌘K | Command bar |
+| ⌃⌥Space, hold (default) | Push-to-talk: talk while held, Ivy answers when you let go |
+| ⌃⌥Space, tap | Summon: released within 0.35 s with nothing said, it sends nothing to Gemini and opens the Summon panel to type |
+| ⌃⌥⌘. | Stop the desktop task (registered only while a desktop session runs) |
+
+A quick press where you did speak is still a request, not a tap. The ⌃⌥⌘K command bar and ⌃⌥⌘S screen-help hotkeys
+are gone: Summon replaced the command bar, and screen help is Summon's **Attach screen** button.
 
 **Settings › Voice › Voice shortcut** also offers **⌃⌥⌘Space**. ⌘⇧Space was the default until macOS 27 gave it to
 Apple Intelligence; a saved ⌘⇧Space choice now falls back to ⌃⌥Space. Choosing ⌃⌥⌘Space replaces the default;
@@ -17,10 +20,12 @@ Ivy listens for one PTT shortcut at a time. The picker applies immediately. Sett
 failures, including an already-used shortcut. Quit the conflicting app or choose the other key. The selected PTT shortcut requests exclusive registration.
 
 Global shortcuts avoid ⌘⇧S and ⌘K on purpose: as global hotkeys they would stop working in every other app.
+⌘⇧S works only inside Summon, so other apps keep Save As.
 
 ## Menu bar shortcut
 | Keys | Does |
 |---|---|
+| Summon | Open the Summon panel (the menu shows ⌃⌥Space, your voice shortcut) |
 | ⌘O | Open Activity |
 | ⌘, | Open Ivy Settings |
 | Trust… | Open the Trust window (no shortcut) |
@@ -54,15 +59,16 @@ The full card is a sheet on Activity, so these apply to it whatever the timeline
 | Esc twice, within 0.6 s, in any app | Stop the desktop task |
 | ⌃⌥⌘. | Stop the desktop task (registered only while the panel is up) |
 
-## Command bar
+## Summon
+Tap ⌃⌥Space, or choose **Summon** in the menu bar. The panel floats in the upper third of the screen with the pointer.
+
 | Keys | Does |
 |---|---|
-| Return | Ask (the reply appears in the bar) |
-| ⌘Return | Continue in the window |
-| Esc | Close |
+| Return | Send (`/agent <goal>` plans a task and opens it in Activity; `/shortcut` expands yours) |
+| ⌘⇧S / Attach screen | Attach the front window, never Ivy's or an excluded app's; nothing is sent until Return |
+| Esc | Close (it also closes when you click elsewhere or Ivy becomes inactive) |
+| Tab | Move to Attach screen and the mic (with Keyboard navigation on in System Settings) |
 
-## Floating Command Bar
-
-Open with **⌃⌥⌘K**. While the bar is focused, **⌘⇧S** (or its screen button) attaches the front
-non-Ivy window to the preview tray. It stays unsent until Return submits the message; remove it or
-continue in Activity to review it there. This is a local shortcut, so other apps keep Save As.
+The line under the field shows Ivy's latest reply; click it to open that conversation in Activity. When an approval
+is waiting, the line says **Approval waiting in Ivy** and opens Activity, where the approval sheet is. Summon never
+shows or answers an approval.

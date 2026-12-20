@@ -50,16 +50,13 @@ struct IvyApp: App {
             environment.router.open(url, library: environment.library, isBusy: busy)
             MainWindowController.shared?.show()
         }
-        // The screen-help hotkey attached a capture: show it in the window, ready for the user to send.
-        environment.onScreenHelp = { MainWindowController.shared?.show() }
-        // Phase 17b: the on-screen companion and the ⌃⌥⌘K command bar.
+        // Phase 17b: the on-screen companion.
         IvyAppDelegate.companion = CompanionController(environment: environment)
         // Phase 17c: the introduction on a fresh install only (existing installs are marked done at launch).
         OnboardingWindowController.shared = OnboardingWindowController(model: environment.onboarding)
         self.environment = environment
-        let commandBar = CommandBarController(environment: environment)
-        IvyAppDelegate.commandBar = commandBar
-        environment.onCommandBar = { commandBar.toggle() }
+        // Tapping the voice shortcut opens Summon; Summon's Attach screen is screen help.
+        IvyAppDelegate.summon = SummonController(environment: environment, activity: activity)
         environment.observeSystemEvents()
         let needsOnboarding = environment.needsOnboarding
         DispatchQueue.main.async {
@@ -91,6 +88,9 @@ struct IvyApp: App {
         }
 
         MenuBarExtra {
+            // The hint only: the global shortcut itself is the Carbon hotkey (tap to summon, hold to talk).
+            Button("Summon") { IvyAppDelegate.summon?.show() }
+                .keyboardShortcut(.space, modifiers: settings.settings.pushToTalkShortcut.menuModifiers)
             Button("Open Activity", action: openActivity)
                 .keyboardShortcut("o")
             Button("Work in Background") { MainWindowController.shared?.workInBackground() }
@@ -127,6 +127,16 @@ struct IvyApp: App {
 
 extension IvyApp {
     private func openActivity() { MainWindowController.shared?.show() }
+}
+
+extension PushToTalkShortcut {
+    /// The menu's hint for the global voice shortcut.
+    var menuModifiers: EventModifiers {
+        switch self {
+        case .controlOptionSpace: [.control, .option]
+        case .controlOptionCommandSpace: [.control, .option, .command]
+        }
+    }
 }
 
 /// Install workspace routing before the workspace exists; companion/menu actions must work on first launch.
@@ -170,7 +180,7 @@ final class IvyAppDelegate: NSObject, NSApplicationDelegate {
     @MainActor static var shutdown: (@MainActor () async -> Void)?
     /// Kept alive for the app's lifetime.
     @MainActor static var companion: CompanionController?
-    @MainActor static var commandBar: CommandBarController?
+    @MainActor static var summon: SummonController?
     @MainActor static var openURL: (@MainActor (URL) -> Void)?
 
     func application(_ application: NSApplication, open urls: [URL]) {

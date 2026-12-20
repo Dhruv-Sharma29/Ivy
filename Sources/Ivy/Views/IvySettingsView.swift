@@ -42,7 +42,7 @@ struct IvySettingsView: View {
             } header: {
                 Text("Voice")
             } footer: {
-                Text("Hold the shortcut to speak and release to send. Spoken answer length applies after restarting Ivy.")
+                Text("Hold the shortcut to speak and release to send, or tap it to type. Spoken answer length applies after restarting Ivy.")
             }
 
             Section("Ivy") {
@@ -82,14 +82,6 @@ struct IvySettingsView: View {
             Section {
                 Toggle("Open Ivy at login", isOn: openAtLogin)
                 CredentialRow(key: .geminiAPIKey, credentials: environment.credentials) { environment.brain.refreshCredentialStatus() }
-                Toggle(isOn: commandBarShortcut) {
-                    Text("Quick command bar")
-                    Text("Press ⌃⌥⌘K to open a quick prompt.")
-                }
-                Toggle(isOn: screenHelpShortcut) {
-                    Text("Screen-help shortcut")
-                    Text("Press ⌃⌥⌘S to show Ivy your screen.")
-                }
                 Button("Show introduction") {
                     environment.onboarding.restart()
                     OnboardingWindowController.shared?.show()
@@ -97,7 +89,7 @@ struct IvySettingsView: View {
             } header: {
                 Text("General")
             } footer: {
-                Text("Your Gemini key goes straight to the macOS Keychain. Restart Ivy after changing the command bar or screen-help shortcut.")
+                Text("Your Gemini key goes straight to the macOS Keychain.")
             }
 
             Section {
@@ -127,8 +119,6 @@ struct IvySettingsView: View {
     var quietStart: Binding<Int> { $settings.settings.quietStartMinutes }
     var quietEnd: Binding<Int> { $settings.settings.quietEndMinutes }
     var openAtLogin: Binding<Bool> { $settings.settings.launchAtLogin }
-    var commandBarShortcut: Binding<Bool> { $settings.settings.commandBarHotkeyEnabled }
-    var screenHelpShortcut: Binding<Bool> { $settings.settings.screenHelpHotkeyEnabled }
     /// Personality and answer length, plus the "More about you" extras it renders.
     var personalChoices: PersonalizationPanel { PersonalizationPanel(model: personalization) }
 
