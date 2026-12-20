@@ -13,6 +13,9 @@ public struct ConfirmationRequest: Identifiable, Sendable, Equatable {
     /// Set only when the owner may grant standing trust for this call's category (the card then offers
     /// "Allow for this session" and "Always allow"); nil for locked categories and for voice.
     public internal(set) var trustCategory: TrustCategory?
+    /// The exact content matters more than the intent (a fact kept forever): the compact companion card can't
+    /// approve it and only offers to open the full card, where `detail` is shown. Set by the gate from the tool.
+    public let requiresFullReview: Bool
 
     /// The compact companion explains intent while the workspace retains the complete action payload.
     public var companionReason: String {
@@ -37,7 +40,8 @@ public struct ConfirmationRequest: Identifiable, Sendable, Equatable {
         prompt: String,
         detail: String,
         reason: String? = nil,
-        trustCategory: TrustCategory? = nil
+        trustCategory: TrustCategory? = nil,
+        requiresFullReview: Bool = false
     ) {
         self.id = id
         self.callId = callId
@@ -48,6 +52,7 @@ public struct ConfirmationRequest: Identifiable, Sendable, Equatable {
         self.detail = detail
         self.reason = Self.normalizedReason(reason)
         self.trustCategory = trustCategory
+        self.requiresFullReview = requiresFullReview
     }
 }
 
@@ -307,7 +312,8 @@ public final class InteractiveSafetyGate: SafetyGateProtocol, Sendable {
                 reason: reason
             )
         } else if let custom = tool.confirmation(for: call.args) {
-            return ConfirmationRequest(callId: call.id, toolName: tool.name, title: custom.title, prompt: custom.prompt, detail: custom.detail)
+            return ConfirmationRequest(callId: call.id, toolName: tool.name, title: custom.title, prompt: custom.prompt, detail: custom.detail,
+                                       requiresFullReview: custom.requiresFullReview)
         } else {
             return ConfirmationRequest(
                 callId: call.id,

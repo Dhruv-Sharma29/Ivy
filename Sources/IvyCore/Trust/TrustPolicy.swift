@@ -18,7 +18,7 @@ public struct TrustCategory: Sendable, Hashable {
 /// - all desktop control (`control_app`, `ui_*`);
 /// - private reads that go to the model (`notes:read`, `contacts`, `mail:search`, `clipboard:read`, `screenshot`);
 /// - quiet tampering: `clipboard:write` (pastejacking), `schedule_followup` (lasting notifications in the
-///   model's words with a pre-filled prompt) and `remember_preference` (lasting memories);
+///   model's words with a pre-filled prompt) and `remember` (lasting memory: every later request carries it);
 /// - `network_bluetooth:wifi_off` (it cuts Ivy off, so Ivy can't undo it).
 public enum TrustPolicy {
     static let grantable: [String: String] = [

@@ -62,7 +62,12 @@ Provider selection must not transfer private history to a different endpoint wit
 - [ ] 21.5 Production computer control and hardware acceptance. Wired in source with offline scope,
   permission, stale-target, takeover, Stop and prompt-injection tests; real-app acceptance pending.
 - [ ] 21.6 Generated-file gallery.
-- [ ] 21.7 Memory controls audit and additions.
+- [x] 21.7 Memory controls (D3). Facts about projects, people, goals and preferences with provenance;
+  stored only from an approved `remember` card or Settings; edit, delete and delete all in Settings, applied to
+  the next chat request (also within a turn) and the next voice session (an open one ends); learned
+  preferences moved in once, recorded so a deleted fact never returns; profile imports bring none. Sent with
+  chat and voice only, not planning, briefings, titles, summaries or computer control.
+  Offline and render tests only. Not built: per-assistant sharing, since Ivy has one assistant.
 - [ ] 21.8 Usage/performance dashboard audit and additions.
 - [ ] 21.9 Reviewed example export.
 

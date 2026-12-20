@@ -164,6 +164,11 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
     private var wakeWatchdogTask: Task<Void, Never>? = nil
     private var lastHeardVoiceAt: ContinuousClock.Instant? = nil
     private var currentSessionToken: UUID? = nil
+    /// Builds the system instruction when a session starts, so profile and memory changes reach the next voice
+    /// session. Live takes its instruction once, at setup: an open session keeps the one it started with.
+    public var systemInstructionProvider: (() -> String)?
+    /// The instruction the current (or last) session started with; nil without a provider.
+    public private(set) var sessionSystemInstruction: String?
 
     private var confirmationContinuation: CheckedContinuation<Bool, Never>? = nil
     private var executedToolCallIds: Set<String> = []
@@ -559,6 +564,11 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
 
         if let credentials {
             updateApiKey(credentials.credential(for: .geminiAPIKey) ?? "")
+        }
+        if let systemInstructionProvider {
+            let instruction = systemInstructionProvider()
+            sessionSystemInstruction = instruction
+            (session as? GeminiLiveClient)?.updateSystemInstruction(instruction)
         }
         let token = UUID()
         self.currentSessionToken = token

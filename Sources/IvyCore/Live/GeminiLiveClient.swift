@@ -12,7 +12,10 @@ public final class GeminiLiveClient: GeminiLiveSession, @unchecked Sendable {
     }
     public let model: String
     public let voiceName: String
-    public let systemInstruction: String?
+    /// Sent once per connection, in the setup message. The coordinator replaces it before each session starts.
+    public var systemInstruction: String? {
+        state.withLock { $0.systemInstruction }
+    }
     public let tools: [ToolDeclarationWrapper]?
     /// Ask the server for text transcripts of both sides (for saving voice sessions into the conversation).
     public let transcribesAudio: Bool
@@ -23,6 +26,7 @@ public final class GeminiLiveClient: GeminiLiveSession, @unchecked Sendable {
 
     private struct State {
         var apiKey: String
+        var systemInstruction: String?
         var webSocket: WebSocketTransport? = nil
         var currentConnectionId: UUID? = nil
         var isConnected: Bool = false
@@ -48,10 +52,9 @@ public final class GeminiLiveClient: GeminiLiveSession, @unchecked Sendable {
         session: URLSession = .shared,
         webSocketFactory: WebSocketFactory? = nil
     ) {
-        self.state = OSAllocatedUnfairLock(initialState: State(apiKey: apiKey))
+        self.state = OSAllocatedUnfairLock(initialState: State(apiKey: apiKey, systemInstruction: systemInstruction))
         self.model = model
         self.voiceName = Self.liveVoiceName
-        self.systemInstruction = systemInstruction
         self.tools = tools
         self.transcribesAudio = transcribesAudio
         self.silenceDurationMs = silenceDurationMs
@@ -69,6 +72,10 @@ public final class GeminiLiveClient: GeminiLiveSession, @unchecked Sendable {
         state.withLock { s in
             s.apiKey = newKey
         }
+    }
+
+    public func updateSystemInstruction(_ instruction: String) {
+        state.withLock { $0.systemInstruction = instruction }
     }
 
     public var isConnected: Bool {

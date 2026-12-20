@@ -109,6 +109,9 @@ struct SettingsWindowView: View {
             }
         case .personalization:
             PersonalizationPanel(model: environment.personalization)
+            MemorySection(memory: environment.memory, personalization: environment.personalization) {
+                MemorySection.titles(environment.conversationStore.list())
+            }
         case .screen:
             VisionSettingsSection(settings: settings)
         case .proactive:

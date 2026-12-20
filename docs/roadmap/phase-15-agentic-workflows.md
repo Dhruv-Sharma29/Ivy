@@ -128,7 +128,7 @@ Eval goals meet targets; executor tests cover every status transition; manual ch
 ## Implementation status (2026-10-01)
 | Slice | Status | Where |
 |---|---|---|
-| 15.1 Plan model + validator | Done | `Agent/TaskPlan.swift`: steps must name a registered tool and pass that tool's own `validate`; ids unique, dependencies known and acyclic, ≤ 20 steps; `fileExists` checks must be paths `file_op` could use. Tasks may not call `enable_tools`, `remember_preference` or `schedule_followup` |
+| 15.1 Plan model + validator | Done | `Agent/TaskPlan.swift`: steps must name a registered tool and pass that tool's own `validate`; ids unique, dependencies known and acyclic, ≤ 20 steps; `fileExists` checks must be paths `file_op` could use. Tasks may not call `enable_tools`, `remember_preference` (now `remember`, D3) or `schedule_followup` |
 | 15.2 Planner + fallback | Done | `GeminiTaskPlanner` (one REST call, JSON in the reply; fences/prose tolerated). An invalid plan is re-asked once with the reason; then the task ends with a message. **Not done:** the 30-goal eval (needs real model calls) |
 | 15.3 Executor | Done | `TaskEngine` (@MainActor), sequential, one step at a time |
 | 15.4 Per-step SafetyGate + plan approval | Done | Steps go through the brain's own `ToolDispatcher`, so every risky step shows its normal card with its exact arguments; approving the plan approves the order only. Declining a card pauses the task (never retried by itself) |

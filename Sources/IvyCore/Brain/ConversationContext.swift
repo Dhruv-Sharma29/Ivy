@@ -67,8 +67,13 @@ public enum ToolNote {
     public static let resultLimit = 200
     static let argumentLimit = 80
 
+    /// Arguments a note may keep, per tool; others keep all. A `remember` note keeps only the kind: the fact would
+    /// otherwise outlive its deletion in the saved conversation and in later prompts.
+    static let keptArguments: [String: Set<String>] = ["remember": ["kind"]]
+
     public static func text(call: FunctionCall, response: FunctionResponse) -> String {
-        let args = call.args.keys.sorted()
+        let kept = keptArguments[call.name]
+        let args = call.args.keys.sorted().filter { kept?.contains($0) ?? true }
             .map { "\($0): \(clip(describe(call.args[$0] ?? .null), argumentLimit))" }
             .joined(separator: ", ")
         let outcome: String

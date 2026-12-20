@@ -39,7 +39,7 @@ private final class DecisionScript: ConfirmationProvider, Sendable {
 }
 
 private let fixtureToolNames = ["reminders", "notes", "calendar_event", "run_shell", "run_applescript", "project_run",
-                                "control_app", "ui_click", "ui_type", "file_op", "github", "git_remote", "remember_preference",
+                                "control_app", "ui_click", "ui_type", "file_op", "github", "git_remote", "remember",
                                 "network_bluetooth", "mail", "brand_new_tool"]
 
 private struct Rig {
@@ -117,7 +117,7 @@ struct TrustCategoryTests {
           arguments: [("run_shell", nil), ("run_shell", "read"), ("run_applescript", nil), ("project_run", nil),
                       ("file_op", "delete"), ("file_op", "write"), ("github", "comment"), ("github", "create_draft_pr"),
                       ("git_remote", "push"), ("mail", "send"), ("control_app", nil), ("ui_click", nil), ("ui_type", nil),
-                      ("remember_preference", nil), ("network_bluetooth", "wifi_off"), ("brand_new_tool", nil),
+                      ("remember", nil), ("network_bluetooth", "wifi_off"), ("brand_new_tool", nil),
                       ("reminders", "delete"), ("notes", "delete"),
                       // Hook-running git, private reads, quiet tampering (owner decisions, review round 1).
                       ("git_write", "commit"), ("git_write", "create_branch"), ("git_write", "switch_branch"),
@@ -206,7 +206,7 @@ struct TrustGateTests {
         let rig = Rig(decisions: DecisionScript(then: .allowAlways))
         let locked: [(String, String?)] = [("run_shell", nil), ("run_applescript", nil), ("project_run", nil), ("control_app", nil),
                                            ("ui_click", nil), ("file_op", "delete"), ("file_op", "write"), ("github", "comment"),
-                                           ("git_remote", "push"), ("remember_preference", nil), ("network_bluetooth", "wifi_off"),
+                                           ("git_remote", "push"), ("remember", nil), ("network_bluetooth", "wifi_off"),
                                            ("brand_new_tool", nil)]
         for (tool, action) in locked {
             #expect(await rig.call(tool, action), "allowAlways still counts as allow once")

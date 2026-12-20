@@ -23,8 +23,11 @@ public final class IvyAppEnvironment {
     public let library: ConversationLibrary
     /// Main-window state and the Dock decision (Phase 17a).
     public let router: AppRouter
-    /// Tone, profile, shortcuts and remembered preferences (Phase 13). Prompt data only.
+    /// Tone, profile and shortcuts (Phase 13). Prompt data only.
     public let personalization: PersonalizationModel
+    /// Facts about the owner's projects, people, goals and preferences (D3), each with where it came from.
+    /// Stored only from an approved `remember` card or Settings; read into every chat request and voice session.
+    public let memory: MemoryModel
     /// Screenshots, images and PDFs attached to the message being written (Phase 14). Memory only.
     public let attachments: AttachmentTray
     /// Multi-step tasks (Phase 15): plan → approval → one step at a time through the brain's SafetyGate.
@@ -80,7 +83,8 @@ public final class IvyAppEnvironment {
         proactiveRelay: ProactiveRelay = ProactiveRelay(),
         routineStore: RoutineStore = RoutineStore(),
         personalizationStore: PersonalizationStore = InMemoryPersonalizationStore(),
-        personalizationRelay: PersonalizationRelay = PersonalizationRelay(),
+        memoryStore: MemoryStore = InMemoryMemoryStore(),
+        memoryRelay: MemoryRelay = MemoryRelay(),
         screenCapturer: ScreenContextCapturing = SystemScreenContext(),
         visionPipeline: VisionPipeline = VisionPipeline(),
         screenHelpHotkey: GlobalHotkeyManaging? = nil,
@@ -118,17 +122,22 @@ public final class IvyAppEnvironment {
                                                                            apps: runningApplications)
         // Desktop primitives join chat's registry so they reach the same SafetyGate and approval cards, but the
         // registry never declares them to a model; only the coordinator dispatches them.
-        let registry = Self.toolRegistry(relay: proactiveRelay, memory: personalizationRelay, workspace: workspaceScope, git: gitRunner,
+        let registry = Self.toolRegistry(relay: proactiveRelay, memory: memoryRelay, workspace: workspaceScope, git: gitRunner,
                                          reminders: remindersExecutor, geometry: screenGeometry, presenter: annotationPresenter)
             .registering(contentsOf: ComputerControlTools.all(session: desktopSession, driver: computerInputDriver,
                                                               observationProvider: observation, apps: runningApplications))
         let brain = IvyBrain(client: geminiClient, modelProvider: provider, toolRegistry: registry,
                              credentials: credentials, conversationStore: conversationStore, trust: trust)
         self.trust = trust
-        let personalization = PersonalizationModel(store: personalizationStore, now: now)
-        personalizationRelay.model = personalization
+        let personalization = PersonalizationModel(store: personalizationStore)
         self.personalization = personalization
         brain.personalization = personalization.profile
+        let memory = MemoryModel(store: memoryStore, personalization: personalization, now: now)
+        memory.migrate()
+        memoryRelay.model = memory
+        memoryRelay.conversationID = { [weak brain] in brain?.conversationID }
+        self.memory = memory
+        brain.memory = memory
         brain.persistsHistory = settings.settings.persistConversationHistory
         brain.autoTitles = settings.settings.autoTitleConversations
         brain.savesVoiceTranscripts = settings.settings.saveVoiceTranscripts
@@ -232,6 +241,28 @@ public final class IvyAppEnvironment {
             }
         }
         liveCoordinator.loneIvyInterrupts = settings.settings.loneIvyBargeIn
+        // Rebuilt at every voice session start, so profile, memory and voice-style changes reach the next session.
+        liveCoordinator.systemInstructionProvider = { [weak settings, weak personalization, weak memory] in
+            let voice = settings?.settings ?? .defaults
+            let prompt = SystemPromptBuilder.build(profile: personalization?.profile ?? PersonalizationProfile(),
+                                                   region: .current, memory: memory?.facts ?? [])
+            return LiveVoiceStyle.instruction(base: ScreenPointingGuidance.appending(to: prompt),
+                                              length: voice.voiceResponseLength, pace: voice.voiceSpeakingPace)
+        }
+        // An open voice session keeps the instruction it started with, so an edit or delete ends it: the next
+        // session starts without the old text. Adding a fact (even by voice) leaves the session open.
+        memory.onRetract = { [weak coordinator = liveCoordinator] in
+            guard let coordinator, coordinator.state.isLive else { return }
+            print("[MEMORY] voice_session_ended reason=memory_retracted")
+            Task { @MainActor in await coordinator.stopSession() }
+        }
+        // `remember` records the conversation open when it runs. A voice card still waiting when the owner switches
+        // chats would record the wrong one, so it is denied (nothing is kept); they can ask again.
+        brain.onConversationSwitch = { [weak coordinator = liveCoordinator] in
+            guard let coordinator, let pending = coordinator.pendingConfirmation, pending.toolName == "remember" else { return }
+            print("[MEMORY] voice_card_denied reason=conversation_switched")
+            coordinator.respondToPendingConfirmation(id: pending.id, approved: false)
+        }
         // Opt-in only: with the setting off (the default) launch never opens the microphone.
         let wakeWord = WakeWordController(listener: wakeWordListener, coordinator: liveCoordinator)
         wakeWord.setEnabled(settings.settings.wakeWordEnabled)
@@ -323,9 +354,9 @@ public final class IvyAppEnvironment {
 
     /// The production graph: Keychain credentials (environment fallback), UserDefaults settings, on-disk history.
     /// The full tool catalogue plus `schedule_followup`, which reaches the proactive engine through `relay`.
-    /// Also `remember_preference`, which reaches the personalization model through `memory`, and the developer
-    /// tools, which work in the active workspace (`file_op` writes are confined to it while one is active).
-    static func toolRegistry(relay: ProactiveRelay, memory: PreferenceMemory = PersonalizationRelay(),
+    /// Also `remember`, which reaches the memory model through `memory` (`byVoice` marks the voice registry's copy),
+    /// and the developer tools, which work in the active workspace (`file_op` writes are confined to it while one is active).
+    static func toolRegistry(relay: ProactiveRelay, memory: MemoryRelay = MemoryRelay(), byVoice: Bool = false,
                              workspace: WorkspaceScope = WorkspaceScope(), git: CommandRunning = SystemCommandRunner(),
                              reminders: RemindersExecuting = SystemRemindersExecutor(),
                              geometry: ScreenGeometryRelay = ScreenGeometryRelay(),
@@ -334,7 +365,7 @@ public final class IvyAppEnvironment {
             RemindersTool(executor: reminders),
             PointAtTool(geometry: geometry, presenter: presenter),
             ScheduleFollowUpTool(scheduler: relay),
-            RememberPreferenceTool(memory: memory),
+            RememberTool(memory: memory, byVoice: byVoice),
             FileOpTool(workspace: workspace),
             GitReadTool(scope: workspace, runner: git),
             GitWriteTool(scope: workspace, runner: git),
@@ -366,8 +397,7 @@ public final class IvyAppEnvironment {
             return environment
         }
         let relay = ProactiveRelay()
-        let memory = PersonalizationRelay()
-        let profileStore = FilePersonalizationStore()
+        let memory = MemoryRelay()
         let workspaceScope = WorkspaceScope()
         let geometry = ScreenGeometryRelay()
         let annotations = annotationPresenter
@@ -381,8 +411,9 @@ public final class IvyAppEnvironment {
             proactiveSignals: SystemProactiveSignals(),
             proactiveRelay: relay,
             routineStore: RoutineStore(directory: RoutineStore.defaultDirectory),
-            personalizationStore: profileStore,
-            personalizationRelay: memory,
+            personalizationStore: FilePersonalizationStore(),
+            memoryStore: FileMemoryStore(),
+            memoryRelay: memory,
             screenHelpHotkey: SystemGlobalHotkeyManager(),
             taskStore: FileTaskStore(),
             workspaceStore: FileWorkspaceStore(),
@@ -396,16 +427,14 @@ public final class IvyAppEnvironment {
             GeminiLiveVoiceCoordinator(
                 credentials: credentials,
                 echoCancellation: settings.echoCancellation,
-                // Live gets the same composed prompt as chat (read at launch; profile changes apply next launch).
-                systemInstruction: LiveVoiceStyle.instruction(
-                    base: ScreenPointingGuidance.appending(to: SystemPromptBuilder.build(profile: profileStore.load(), region: .current)),
-                    length: settings.voiceResponseLength, pace: settings.voiceSpeakingPace),
+                // The system instruction (same composed prompt as chat) is set at each session start: see init.
                 hotkeyManager: SystemGlobalHotkeyManager(exclusive: true),
                 // Always on: spoken commands ("Hey Ivy, goodbye") are read from the transcript. Whether
                 // transcripts are *saved* is the brain's decision (`saveVoiceTranscripts`).
                 transcribesAudio: true,
                 silenceDurationMs: settings.voicePatience.silenceDurationMs,
-                toolRegistry: toolRegistry(relay: relay, memory: memory, workspace: workspaceScope, geometry: geometry, presenter: annotations)
+                toolRegistry: toolRegistry(relay: relay, memory: memory, byVoice: true, workspace: workspaceScope,
+                                           geometry: geometry, presenter: annotations)
             )
         }
         deliverer.onAction = { [weak environment] action, trigger, kind, body in

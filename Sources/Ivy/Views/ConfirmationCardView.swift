@@ -5,13 +5,25 @@ public struct ConfirmationCardView: View {
     public let request: ConfirmationRequest
     public let onConfirm: (ConfirmationDecision) -> Void
     private let compact: Bool
+    /// Opens the full card (the main window's sheet). Offered instead of "Do it" when this card can't approve.
+    private let onReview: () -> Void
     @State private var hasResponded: Bool = false
 
-    public init(request: ConfirmationRequest, compact: Bool = false, onConfirm: @escaping (ConfirmationDecision) -> Void) {
+    public init(request: ConfirmationRequest, compact: Bool = false, onReview: @escaping () -> Void = {},
+                onConfirm: @escaping (ConfirmationDecision) -> Void) {
         self.request = request
         self.compact = compact
+        self.onReview = onReview
         self.onConfirm = onConfirm
     }
+
+    /// The compact card shows only the intent. A request whose exact content must be read is approved only where
+    /// that content is visible: the full card shows `detail` inline, the compact one sends the owner there.
+    static func canApprove(_ request: ConfirmationRequest, compact: Bool) -> Bool {
+        !(compact && request.requiresFullReview)
+    }
+
+    private var showsDetailInline: Bool { !compact && request.requiresFullReview }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -22,6 +34,14 @@ public struct ConfirmationCardView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .help([request.companionReason, request.title, request.prompt, request.detail].joined(separator: "\n\n"))
                 .accessibilityIdentifier("ivy.approval.reason")
+            if showsDetailInline {
+                Text(verbatim: request.detail)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("ivy.approval.details")
+            }
             HStack(spacing: 8) {
                 if !compact { Spacer(minLength: 0) }
                 decisionButtons
@@ -52,6 +72,25 @@ public struct ConfirmationCardView: View {
             .accessibilityHint("Refuses this action. Nothing will run.")
             .accessibilityIdentifier("ivy.approval.cancel")
 
+            if Self.canApprove(request, compact: compact) {
+                approveButton
+            } else {
+                Button(action: onReview) {
+                    Text("Review…")
+                        .bold()
+                        .frame(minWidth: 48, maxWidth: .infinity, minHeight: 28)
+                }
+                .companionApprovalButtonStyle(compact: compact, prominent: true)
+                // No keyboard shortcut: Command Return must never approve, or even look like it does, from here.
+                .disabled(hasResponded)
+                .accessibilityHint("Opens Ivy to show exactly what will be kept before you approve it.")
+                .accessibilityIdentifier("ivy.approval.review")
+            }
+        }
+    }
+
+    private var approveButton: some View {
+        Group {
             Button {
                 respond(.allowOnce)
             } label: {

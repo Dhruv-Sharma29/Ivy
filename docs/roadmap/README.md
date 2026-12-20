@@ -16,7 +16,7 @@ record the owner's planned work as of 2026-12-19. A phase file marked "not plann
 | 10 [Voice](phase-10-advanced-voice.md) | Partly built | Level meter, sleep/wake and voice commands done; turn-taking, barge-in and wake tuning partial; device picker not started. PTT activity markers were added later (build 22). No Phase 10 acceptance item was run on a real microphone | Hardware checks planned; other gaps not planned |
 | 11 [macOS tools](phase-11-macos-tools.md) | Built | 14 tools in `ToolRegistry.standardRegistry()`; `Phase11ToolsTests.swift`. Most tools never run on a real Mac | Done |
 | 12 [Proactive](phase-12-proactive-ivy.md) | Built except Focus | All slices done except macOS Focus filtering | Focus not planned |
-| 13 [Personalization](phase-13-personalization.md) | Partly built | Profile, personality, learned preferences done; spoken shortcuts, shortcut hotkeys and per-chat personality not built | Memory work continues as 21.7; other gaps not planned |
+| 13 [Personalization](phase-13-personalization.md) | Partly built | Profile, personality, learned preferences done; spoken shortcuts, shortcut hotkeys and per-chat personality not built | Memory moved to 21.7 (built); other gaps not planned |
 | 14 [Vision](phase-14-vision-screen-intelligence.md) | Partly built | Capture, OCR masking, attachments, PDFs done; region selector uses the system tool and a temp file; spoken "look at this" not built | Gaps not planned |
 | 15 [Agentic](phase-15-agentic-workflows.md) | Partly built | Planner, executor, per-step approval, Stop, history done; scoped allow-rules (15.9) and voice-spawned tasks (15.10) not built | 15.9 to be replaced by planned per-category trust levels; 15.10 not planned |
 | 16 [Developer mode](phase-16-developer-mode.md) | Built with gaps | Seven developer tools in `IvyCore/Developer/`; no output streaming, editor inference or non-git search | Gaps not planned |
@@ -61,7 +61,7 @@ record the owner's planned work as of 2026-12-19. A phase file marked "not plann
 | 21.4 Floating task panel | Not built (only the computer-control floating panel exists) | Planned |
 | 21.5 Computer control | Wired in source, offline tests only | Real-app acceptance planned |
 | 21.6 Generated files | Not built | Planned |
-| 21.7 Memory controls | Not built (learned preferences from 13.6 exist) | Planned |
+| 21.7 Memory controls | Built (D3): facts with provenance, approval card or Settings only, inspect/edit/delete in Settings, old preferences moved in. Per-assistant sharing not built (there is one assistant) | Offline tests only; per-assistant sharing waits for a second assistant |
 | 21.8 Usage dashboard | Not built | Planned |
 | 21.9 Reviewed examples | Not built | Planned |
 

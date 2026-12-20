@@ -76,7 +76,7 @@ struct CompanionView: View {
                     .accessibilityHidden(true)
             }
             if let approval = presentation.approval {
-                ConfirmationCardView(request: approval.request, compact: true) { decision in
+                ConfirmationCardView(request: approval.request, compact: true, onReview: onOpen) { decision in
                     onConfirm(approval, decision)
                 }
                 .frame(width: 228, height: 88)

@@ -133,7 +133,7 @@ private final class Harness {
         planner = ScriptedPlanner(replies)
         let registry = ToolRegistry(tools: [
             EchoTool(log: log, failures: failures), WriteTool(log: log), SlowTool(),
-            RememberPreferenceTool(memory: PersonalizationRelay()),
+            RememberTool(memory: MemoryRelay()),
         ])
         let dispatcher = ToolDispatcher(registry: registry, safetyGate: InteractiveSafetyGate(confirmationProvider: confirmer),
                                         permissions: MockPermissionManager())
@@ -171,7 +171,7 @@ private final class Harness {
 @Suite("Phase 15 - Plan validation")
 struct Phase15ValidationTests {
     private var registry: ToolRegistry {
-        ToolRegistry(tools: [EchoTool(log: RunLog()), WriteTool(log: RunLog()), RememberPreferenceTool(memory: PersonalizationRelay())])
+        ToolRegistry(tools: [EchoTool(log: RunLog()), WriteTool(log: RunLog()), RememberTool(memory: MemoryRelay())])
     }
 
     private func steps(_ json: String) throws -> [TaskStep] { try PlannerOutput.parse(json).steps() }
@@ -181,7 +181,7 @@ struct Phase15ValidationTests {
         let cases: [(String, PlanValidationError)] = [
             (plan(), .empty),
             (plan(step("1", "nope")), .unknownTool(step: "1", tool: "nope")),
-            (plan(step("1", "remember_preference", ["preference": "x"])), .forbiddenTool(step: "1", tool: "remember_preference")),
+            (plan(step("1", "remember", ["kind": "goal", "fact": "x"])), .forbiddenTool(step: "1", tool: "remember")),
             (plan(step("1", "echo"), step("1", "echo", ["text": "b"])), .duplicateID("1")),
             (plan(step("1", "echo", ["text": "a"], deps: ["9"])), .unknownDependency(step: "1", dependsOn: "9")),
             (plan(step("1", "echo", ["text": "a"], deps: ["2"]), step("2", "echo", ["text": "b"], deps: ["1"])), .cycle),
@@ -239,7 +239,7 @@ struct Phase15EngineTests {
         await h.engine.start(goal: "say a")
         #expect(h.engine.run?.phase == .awaitingApproval)
         #expect(h.log.all.isEmpty)
-        #expect(!h.planner.toolLists[0].contains("remember_preference"), "tools a task may not use aren't offered")
+        #expect(!h.planner.toolLists[0].contains("remember"), "tools a task may not use aren't offered")
     }
 
     @Test("an invalid plan is re-asked once with the reason; two invalid plans end the task")

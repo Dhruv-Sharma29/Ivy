@@ -80,7 +80,7 @@ public struct ToolArguments: Sendable {
         self.raw = raw
     }
 
-    private static let invisibleScalars: Set<UInt32> = [
+    static let invisibleScalars: Set<UInt32> = [
         0x200B, 0x200C, 0x200D, 0x200E, 0x200F, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2066, 0x2067, 0x2068, 0x2069, 0xFEFF,
     ]
 
@@ -186,11 +186,14 @@ public struct ToolConfirmation: Sendable, Equatable {
     public let title: String
     public let prompt: String
     public let detail: String
+    /// See `ConfirmationRequest.requiresFullReview`.
+    public let requiresFullReview: Bool
 
-    public init(title: String, prompt: String, detail: String) {
+    public init(title: String, prompt: String, detail: String, requiresFullReview: Bool = false) {
         self.title = title
         self.prompt = prompt
         self.detail = detail
+        self.requiresFullReview = requiresFullReview
     }
 }
 

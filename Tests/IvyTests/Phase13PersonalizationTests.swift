@@ -225,19 +225,25 @@ struct Phase13ModelTests {
         #expect(store.load().customInstructions == "Code first, explanation after.")
     }
 
+    // D3: remembering moved from the profile to `MemoryModel`; the same guarantees, checked there.
     @Test("remember: deduplicated, capped, sensitive refused, forget and forget everything")
     func memory() throws {
-        let model = PersonalizationModel(store: InMemoryPersonalizationStore())
-        let first = try model.remember("prefers metric units")
-        #expect(try model.remember("Prefers metric units").id == first.id)
-        #expect(throws: PersonalizationError.self) { try model.remember("my PIN is 4821") }
-        #expect(throws: PersonalizationError.self) { try model.remember(String(repeating: "x", count: 200)) }
-        try model.remember("likes short answers")
-        #expect(model.profile.learnedPreferences.count == 2)
-        model.forget(first.id)
-        #expect(model.profile.learnedPreferences.map(\.text) == ["likes short answers"])
-        model.forgetEverything()
-        #expect(model.profile.learnedPreferences.isEmpty)
+        let model = MemoryModel(store: InMemoryMemoryStore())
+        let first = try model.add(.preference, "prefers metric units", origin: .settings)
+        #expect(try model.add(.preference, "Prefers metric units", origin: .settings).id == first.id)
+        #expect(throws: PersonalizationError.self) { try model.add(.preference, "my PIN is 4821", origin: .settings) }
+        #expect(throws: PersonalizationError.self) { try model.add(.preference, String(repeating: "x", count: MemoryFact.maxLength + 1), origin: .settings) }
+        try model.add(.preference, "likes short answers", origin: .settings)
+        #expect(model.facts.count == 2)
+        try model.delete(first.id)
+        #expect(model.facts.map(\.text) == ["likes short answers"])
+        try model.deleteAll()
+        #expect(model.facts.isEmpty)
+
+        let profile = PersonalizationModel(store: InMemoryPersonalizationStore())
+        try profile.update { $0.learnedPreferences = [LearnedPreference(text: "likes short answers")] }
+        try profile.forgetEverything()
+        #expect(profile.profile.learnedPreferences.isEmpty)
     }
 
     @Test("shortcuts: validated triggers; typed shortcuts expand to their prompt, with any extra text")
@@ -269,19 +275,23 @@ struct Phase13ModelTests {
         #expect(client.prompts.first?.hasPrefix(IvyPersona.systemPrompt) == true)
     }
 
-    @Test("export leaves out remembered preferences unless asked; import validates like a load")
+    @Test("export leaves out remembered preferences; import drops them and validates like a load")
     func importExport() throws {
         let model = PersonalizationModel(store: InMemoryPersonalizationStore())
         try model.update { $0.sass = 3; $0.aboutMe = ["name": "Sam"] }
-        try model.remember("prefers metric units")
+        try model.update { $0.learnedPreferences = [LearnedPreference(text: "prefers metric units")] }
 
-        let without = try JSONDecoder().decode(PersonalizationProfile.self, from: model.exportData(includingPreferences: false))
+        let without = try JSONDecoder().decode(PersonalizationProfile.self, from: model.exportData())
         #expect(without.learnedPreferences.isEmpty && without.sass == 3)
 
+        // D3: an import never brings learned preferences in (memory takes facts only from a card or Settings).
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let withPreferences = try encoder.encode(model.profile)
         let other = PersonalizationModel(store: InMemoryPersonalizationStore())
-        let dropped = try other.importData(model.exportData(includingPreferences: true))
-        #expect(dropped.isEmpty)
-        #expect(other.profile.sass == 3 && other.profile.learnedPreferences.count == 1)
+        let dropped = try other.importData(withPreferences)
+        #expect(dropped == ["Remembered preferences in the file were not imported. Add them in Settings › Personalization › Memory."])
+        #expect(other.profile.sass == 3 && other.profile.learnedPreferences.isEmpty)
 
         var tainted = PersonalizationProfile()
         tainted.aboutMe = ["name": "Sam", "profession": "password: hunter22"]
@@ -311,26 +321,26 @@ struct Phase13ModelTests {
     }
 }
 
-// MARK: - remember_preference tool
+// MARK: - remember tool (was remember_preference; D3 renamed it and moved what it keeps into MemoryModel)
 
 @MainActor
-@Suite("Phase 13 - remember_preference")
+@Suite("Phase 13 - remember")
 struct Phase13ToolTests {
-    private func setUp() -> (PersonalizationModel, RememberPreferenceTool) {
-        let model = PersonalizationModel(store: InMemoryPersonalizationStore())
-        let relay = PersonalizationRelay()
+    private func setUp() -> (MemoryModel, RememberTool) {
+        let model = MemoryModel(store: InMemoryMemoryStore())
+        let relay = MemoryRelay()
         relay.model = model
-        return (model, RememberPreferenceTool(memory: relay))
+        return (model, RememberTool(memory: relay))
     }
 
     @Test("risky and always declared; the card shows exactly what will be kept")
     func classificationAndCard() throws {
         let (_, tool) = setUp()
-        #expect(SafetyPolicy().classification(for: tool, call: FunctionCall(name: tool.name, args: ["preference": "x"])) == .risky)
+        #expect(SafetyPolicy().classification(for: tool, call: FunctionCall(name: tool.name, args: ["kind": "preference", "fact": "x"])) == .risky)
         #expect(tool.group == .core)
-        let card = try #require(tool.confirmation(for: ["preference": "prefers metric units"]))
-        #expect(card.detail.contains("Preference: prefers metric units"))
-        #expect(IvyAppEnvironment.toolRegistry(relay: ProactiveRelay()).hasTool(named: "remember_preference"))
+        let card = try #require(tool.confirmation(for: ["kind": "preference", "fact": "prefers metric units"]))
+        #expect(card.detail.contains("Kind: Preference\nFact: prefers metric units"))
+        #expect(IvyAppEnvironment.toolRegistry(relay: ProactiveRelay()).hasTool(named: "remember"))
     }
 
     @Test("sensitive proposals are refused before any card; declined proposals store nothing")
@@ -345,23 +355,23 @@ struct Phase13ToolTests {
             }),
             permissions: MockPermissionManager())
 
-        let sensitive = await dispatcher.dispatch(FunctionCall(name: tool.name, args: ["preference": "card 4111 1111 1111 1111"], id: "1"))
+        let sensitive = await dispatcher.dispatch(FunctionCall(name: tool.name, args: ["kind": "preference", "fact": "card 4111 1111 1111 1111"], id: "1"))
         #expect(sensitive.isValidationError)
         #expect(asked.withLock { $0 } == 0)
 
-        let declined = await dispatcher.dispatch(FunctionCall(name: tool.name, args: ["preference": "prefers tabs"], id: "2"))
+        let declined = await dispatcher.dispatch(FunctionCall(name: tool.name, args: ["kind": "preference", "fact": "prefers tabs"], id: "2"))
         #expect(declined.isCancelled)
         #expect(asked.withLock { $0 } == 1)
-        #expect(model.profile.learnedPreferences.isEmpty)
+        #expect(model.facts.isEmpty)
     }
 
     @Test("an approved proposal is remembered and appears in later prompts")
     func approved() async throws {
         let (model, tool) = setUp()
-        let result = try await tool.execute(arguments: ["preference": "prefers metric units"])
+        let result = try await tool.execute(arguments: ["kind": "preference", "fact": "prefers metric units"])
         #expect(!result.isError)
-        #expect(result.summary == "remembered a preference")
-        #expect(model.systemPrompt.contains("Remembered: prefers metric units"))
+        #expect(result.summary == "remembered a fact")
+        #expect(SystemPromptBuilder.build(profile: PersonalizationProfile(), memory: model.facts).contains("- prefers metric units"))
     }
 
     @Test("the app environment keeps the brain's profile in sync with the model")
@@ -377,7 +387,7 @@ struct Phase13ToolTests {
         #expect(env.brain.personalization.isDefault)
         try env.personalization.update { $0.sass = 1 }
         #expect(env.brain.personalization.sass == 1)
-        #expect(env.brain.toolDispatcher.registry.hasTool(named: "remember_preference"))
+        #expect(env.brain.toolDispatcher.registry.hasTool(named: "remember"))
     }
 }
 

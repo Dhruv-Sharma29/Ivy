@@ -101,19 +101,12 @@ public final class PersonalizationModel: ObservableObject {
     @Published public private(set) var notice: String?
 
     private let store: PersonalizationStore
-    private let now: () -> Date
 
-    public init(store: PersonalizationStore, now: @escaping () -> Date = { Date() }) {
+    public init(store: PersonalizationStore) {
         self.store = store
-        self.now = now
         profile = store.load()
         let notices = store.drainRecoveryNotices()
         notice = notices.isEmpty ? nil : notices.joined(separator: " ")
-    }
-
-    /// The prompt the brain and Live use with this profile.
-    public var systemPrompt: String {
-        SystemPromptBuilder.build(profile: profile, region: .current)
     }
 
     /// Applies an edit. Text fields that look sensitive are refused with the reason; nothing is saved then.
@@ -137,32 +130,17 @@ public final class PersonalizationModel: ObservableObject {
         try? update { $0.useEmoji = on }
     }
 
-    /// Adds a remembered preference (from the confirmed tool, or typed in settings).
-    @discardableResult
-    public func remember(_ text: String) throws -> LearnedPreference {
-        let clean = PersonalizationProfile.singleLine(text, max: PersonalizationProfile.maxPreferenceLength + 1)
-        guard !clean.isEmpty else { throw PersonalizationError.invalid("There's nothing to remember.") }
-        guard clean.count <= PersonalizationProfile.maxPreferenceLength else {
-            throw PersonalizationError.invalid("Keep it under \(PersonalizationProfile.maxPreferenceLength) characters.")
-        }
-        if let reason = SensitiveDataDetector.reason(clean) { throw PersonalizationError.sensitive(reason) }
-        guard profile.learnedPreferences.count < PersonalizationProfile.maxPreferences else {
-            throw PersonalizationError.tooMany("remembered preferences")
-        }
-        if let existing = profile.learnedPreferences.first(where: { $0.text.caseInsensitiveCompare(clean) == .orderedSame }) {
-            return existing
-        }
-        let preference = LearnedPreference(text: clean, createdAt: now())
-        try update { $0.learnedPreferences.append(preference) }
-        return preference
+    /// Clears the learned preferences still in the profile (they live in `MemoryModel` once migrated). Written
+    /// directly: removing data never needs the whole-profile check `update` runs, which could refuse it.
+    public func forgetEverything() throws {
+        try forgetPreferences(Set(profile.learnedPreferences.map(\.id)))
     }
 
-    public func forget(_ id: UUID) {
-        try? update { $0.learnedPreferences.removeAll { $0.id == id } }
-    }
-
-    public func forgetEverything() {
-        try? update { $0.learnedPreferences = [] }
+    /// Removes these learned preferences (an old copy of a memory fact the owner deleted or edited).
+    public func forgetPreferences(_ ids: Set<UUID>) throws {
+        var next = profile
+        next.learnedPreferences.removeAll { ids.contains($0.id) }
+        try commit(next)
     }
 
     public func addShortcut(trigger: String, prompt: String) throws {
@@ -196,10 +174,10 @@ public final class PersonalizationModel: ObservableObject {
 
     // MARK: - Import / export
 
-    /// JSON of the profile. Remembered preferences only when asked for.
-    public func exportData(includingPreferences: Bool) throws -> Data {
+    /// JSON of the profile, without learned preferences: what Ivy remembers is exported from Memory.
+    public func exportData() throws -> Data {
         var copy = profile
-        if !includingPreferences { copy.learnedPreferences = [] }
+        copy.learnedPreferences = []
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
@@ -220,7 +198,12 @@ public final class PersonalizationModel: ObservableObject {
         guard imported.schemaVersion <= PersonalizationProfile.currentSchemaVersion else {
             throw PersonalizationError.invalid("That export comes from a newer version of Ivy.")
         }
-        let (clean, problems) = imported.sanitized()
+        var (clean, problems) = imported.sanitized()
+        // Memory takes a fact only from an approved card or Settings: a file is neither, so its preferences stay out.
+        clean.learnedPreferences = profile.learnedPreferences
+        if !imported.learnedPreferences.isEmpty {
+            problems.append("Remembered preferences in the file were not imported. Add them in Settings › Personalization › Memory.")
+        }
         try commit(clean)
         return problems
     }
@@ -246,23 +229,5 @@ public final class PersonalizationModel: ObservableObject {
             throw error
         }
         profile = next
-    }
-}
-
-// MARK: - remember_preference plumbing
-
-/// How the `remember_preference` tool reaches the profile (built before the model exists).
-public protocol PreferenceMemory: Sendable {
-    func remember(_ text: String) async throws -> String
-}
-
-public final class PersonalizationRelay: PreferenceMemory, Sendable {
-    @MainActor public weak var model: PersonalizationModel?
-
-    public init() {}
-
-    public func remember(_ text: String) async throws -> String {
-        guard let model = await model else { throw PersonalizationError.unavailable }
-        return try await model.remember(text).text
     }
 }

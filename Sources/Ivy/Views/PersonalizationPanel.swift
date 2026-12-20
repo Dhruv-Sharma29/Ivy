@@ -2,15 +2,14 @@ import SwiftUI
 import UniformTypeIdentifiers
 import IvyCore
 
-/// Settings › Personalization: personality, answer length, about me, favourite apps, custom instructions,
-/// shortcuts, and everything Ivy remembers. Nothing here can change what Ivy is allowed to do.
+/// Settings › Personalization: personality, answer length, about me, favourite apps, custom instructions and
+/// shortcuts. What Ivy remembers is in `MemorySection`. Nothing here can change what Ivy is allowed to do.
 struct PersonalizationPanel: View {
     @ObservedObject var model: PersonalizationModel
 
     @State private var instructions = ""
     @State private var about: [String: String] = [:]
     @State private var apps: [String: String] = [:]
-    @State private var newPreference = ""
     @State private var newTrigger = ""
     @State private var newPrompt = ""
     @State private var errorText: String?
@@ -83,28 +82,6 @@ struct PersonalizationPanel: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
 
-            DisclosureGroup("What Ivy remembers (\(model.profile.learnedPreferences.count))") {
-                ForEach(model.profile.learnedPreferences) { preference in
-                    HStack {
-                        Text(preference.text).font(.body)
-                        Spacer()
-                        Button { model.forget(preference.id) } label: { Image(systemName: "trash") }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Forget \(preference.text)")
-                    }
-                }
-                HStack {
-                    TextField("e.g. prefers metric units", text: $newPreference)
-                        .textFieldStyle(.roundedBorder)
-                        .onSubmit(addPreference)
-                    Button("Add", action: addPreference).controlSize(.small)
-                }
-                if !model.profile.learnedPreferences.isEmpty {
-                    Button("Forget everything", role: .destructive) { model.forgetEverything() }
-                        .controlSize(.small)
-                }
-            }
-
             HStack {
                 Button("Export…", action: exportProfile)
                 Button("Import…", action: importProfile)
@@ -121,7 +98,7 @@ struct PersonalizationPanel: View {
             if let notice = model.notice {
                 Text(notice).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
-            Text("Changes apply to chat now and to Ivy Live from the next launch.")
+            Text("Changes apply to chat now and to the next voice session.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         }
@@ -189,11 +166,6 @@ struct PersonalizationPanel: View {
         attempt("Saved.") { try model.update { $0.customInstructions = instructions } }
     }
 
-    private func addPreference() {
-        attempt("Remembered.") { try model.remember(newPreference) }
-        if errorText == nil { newPreference = "" }
-    }
-
     private func addShortcut() {
         attempt("Shortcut added.") { try model.addShortcut(trigger: newTrigger, prompt: newPrompt) }
         if errorText == nil {
@@ -205,17 +177,12 @@ struct PersonalizationPanel: View {
     // MARK: - Import / export (user-chosen files only)
 
     private func exportProfile() {
-        let includePreferences = NSAlert()
-        includePreferences.messageText = "Include what Ivy remembers?"
-        includePreferences.informativeText = "Remembered preferences are left out unless you include them."
-        includePreferences.addButton(withTitle: "Leave Out")
-        includePreferences.addButton(withTitle: "Include")
-        let include = includePreferences.runModal() == .alertSecondButtonReturn
+        // What Ivy remembers has its own export in the Memory section.
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "Ivy Personalization.json"
         panel.allowedContentTypes = [.json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        attempt("Exported.") { try model.exportData(includingPreferences: include).write(to: url, options: .atomic) }
+        attempt("Exported.") { try model.exportData().write(to: url, options: .atomic) }
     }
 
     private func importProfile() {
