@@ -1,6 +1,6 @@
 # Remaining work
 
-Updated 2026-10-08 for the v1.1.0 build-24 friend-testing build. Original phase checklists are acceptance criteria,
+Updated 2026-10-08 for the v1.1.0 build-24 friend-testing build. Status lines rechecked against source on 2026-12-20. Original phase checklists are acceptance criteria,
 not proof that every proposed feature has shipped. See [CHANGELOG](../CHANGELOG.md) for implemented scope.
 
 ## Implemented in this release
@@ -43,8 +43,8 @@ not proof that every proposed feature has shipped. See [CHANGELOG](../CHANGELOG.
   and approval guards. See [drafting verification](new-task-drafting.md).
 
 - Build 12 adds explicit background workspace controls and companion approval handoff while resident
-  work continues. See [background verification](background-companion.md). Recurring execution is planned as
-  20.3; login-time agents and the notch overview are not planned as of 2026-12-19.
+  work continues. See [background verification](background-companion.md). Recurring read-only execution was
+  built as 20.3 on 2026-12-20 (routines); login-time agents and the notch overview are not planned as of 2026-12-19.
 
 - Build 11 adds shortcut interruption and release-to-submit for a replacement question;
   see [PTT interruption verification](ptt-interrupt-reply.md). Physical cross-app audio checks remain pending.
@@ -76,7 +76,7 @@ not proof that every proposed feature has shipped. See [CHANGELOG](../CHANGELOG.
 - Build 6 fixes VS Code/vscode app aliases and keeps Insiders separate; see [app lookup verification](app-name-resolution.md).
 - Build 5 adds in-panel task conversations, follow-up plan context, separate drafts and live execution
   flows in active/saved tasks. See [the task-panel report](task-panel-flow.md). The Phase 20 floating
-  task panel and unattended/recurring execution remain pending.
+  task panel remains pending; unattended recurring execution exists only as read-only routines (2026-12-20).
 
 ## Before broader distribution
 
@@ -138,8 +138,8 @@ not proof that every proposed feature has shipped. See [CHANGELOG](../CHANGELOG.
 ## Planned assistant-workspace features
 
 Scope on 2026-12-19: the owner's planned work keeps four items: 20.1 and 20.2 (continuing as
-Phase 21.4 and 21.6), 20.3 and one read-only email connector from 20.8. The other open items below
-are not planned. See the
+Phase 21.4 and 21.6), 20.3 and one read-only email connector from 20.8. On 2026-12-20, 20.3 and that
+email connector were built, with offline tests only. The other open items below are not planned. See the
 [roadmap status table](../docs/roadmap/README.md#status-on-2026-12-19).
 
 Expanded 2026-10-04 to cover both requested feature lists (fourteen workstreams then, 20.12 later cancelled); existing
@@ -153,12 +153,12 @@ Planned workspace additions follow Ivy's identity/design requirement.
 
 - [ ] 20.1 Floating task panel — shared with the computer-control panel.
 - [ ] 20.2 Generated-file gallery and adjacent preview — real file outputs, Open/Reveal/drag-out.
-- [ ] 20.3 Recurring tasks — read-only work/results first; risky actions wait for review.
+- [x] 20.3 Recurring tasks — built 2026-12-20 as read-only routines (the Morning briefing); risky actions wait for review. Offline tests only.
 - [ ] 20.4 Screen-aware dictation — focused-app context, separate transcription/insertion mode and verified destination.
 - [ ] 20.5 Specialist assistants — coding/research/studying/writing contexts, goals and separately scoped approved memory.
 - [ ] 20.6 Compact Home/notch/menu-bar overview — assistants, suggestions, tasks and files; no-notch fallback.
 - [ ] 20.7 Step-by-step walkthroughs — Guide me mode; no automatic clicking.
-- [ ] 20.8 App connectors and multiple accounts — explicit scopes, account isolation and real auth status.
+- [ ] 20.8 App connectors and multiple accounts — explicit scopes, account isolation and real auth status. Partly built 2026-12-20: the read-only Apple Mail inbox reader (`mail_inbox`); no account sign-in, no multiple accounts.
 - [ ] 20.9 Personal agent creation — resumable goals interview and reviewed creation of several assistants.
 - [ ] 20.10 Daily suggestions — authorized goals/memory/integrations, Start/Edit/Later/Dismiss and deduplication.
 - [ ] 20.11 Concurrent work — bounded research/draft workers, linked finished-agent follow-ups and one desktop-input lane.

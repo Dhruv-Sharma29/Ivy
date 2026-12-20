@@ -13,7 +13,7 @@ If Mac App Store App Sandbox (`com.apple.security.app-sandbox = true`) were enab
 4. **Push-to-Talk Global Hotkey (`GlobalHotkeyManaging`)**: Modifier-only chords (`Option + Control`) require Accessibility permissions (`AXIsProcessTrusted`), which sandboxed apps cannot prompt for or use.
 
 #### Conclusion
-Ivy uses **Hardened Runtime (`--options runtime`) with Developer ID signing and Apple Notarization**, the standard macOS architecture for developer utilities (comparable to VS Code, Raycast, Docker, Terminal, and Antigravity).
+Ivy's release target is **Hardened Runtime (`--options runtime`) with Developer ID signing and Apple Notarization**, the standard macOS architecture for developer utilities (comparable to VS Code, Raycast, Docker, Terminal, and Antigravity). As of 2026-12-20 builds use Hardened Runtime and are development-signed, not notarized.
 
 ---
 
@@ -24,6 +24,7 @@ Ivy uses **Hardened Runtime (`--options runtime`) with Developer ID signing and 
 | `com.apple.security.network.client` | `true` | Outbound network connectivity for Gemini REST, Gemini Live WebSocket, and ElevenLabs TTS. |
 | `com.apple.security.device.audio-input` | `true` | Microphone capture for real-time Gemini Live conversational streaming. |
 | `com.apple.security.personal-information.calendars` | `true` | EventKit calendar scheduling for the `calendar_event` tool. |
+| `com.apple.security.personal-information.addressbook` | `true` | Contact lookups for the `contacts` tool (Phase 11). |
 | `com.apple.security.automation.apple-events` | `true` | AppleScript automation for the `run_applescript` tool (prompts per target application). |
 
 ---
@@ -59,7 +60,7 @@ Every permission below is requested only after the user has approved the specifi
 | Reminders | `reminders` (all) | `NSRemindersUsageDescription`, `NSRemindersFullAccessUsageDescription` | EventKit; covered by the existing calendars entitlement |
 | Contacts | `contacts` | `NSContactsUsageDescription`, entitlement `com.apple.security.personal-information.addressbook` | Every lookup is confirmed; only phone/email, at most 5 people |
 | Screen Recording | `screenshot` | prompted by macOS (no usage string) | Image stays in memory unless the user asks to save it |
-| Accessibility | `window` (move, tile) | prompted by macOS | Not needed for `window` list/focus |
+| Accessibility | `window` (move, tile); computer control (`/desktop`) | prompted by macOS | Not needed for `window` list/focus. Computer control pauses with Open Settings and Retry when it is missing or revoked |
 | Notifications | `notify` | prompted by macOS on first use | Requires the app bundle |
 | Automation (existing) | `notes`, `mail_inbox` (through `/usr/bin/osascript`; the prompt should name Ivy, not yet checked on hardware), `media`, `finder` selection | `NSAppleEventsUsageDescription` | macOS asks once per target app |
 
@@ -72,3 +73,11 @@ Not used: Location (so the Wi-Fi network name may be unavailable), Bluetooth (st
 Screen Recording (prompted by macOS on first capture) is also used by "What am I looking at?" (⌃⌥⌘S), the 📎
 capture menu and the region selector. Every capture follows a user action; none runs on a timer. Text recognition
 is on-device (Vision). No new usage string or entitlement is needed.
+
+## Later additions (2026-12)
+
+- Graduated trust, memory and routines need no new permission. A routine checks permissions and never asks for
+  one, because the owner may be away (`StatusOnlyPermissions` in `IvyCore/Routines/UnattendedSafetyGate.swift`);
+  a missing permission fails that step.
+- `mail_inbox` uses Automation for Mail (in the table above). Whether the prompt names Ivy rather than
+  `osascript` has not been checked on hardware.

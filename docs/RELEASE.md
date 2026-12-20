@@ -62,7 +62,7 @@ The packaging script (`scripts/package-release.sh`) automatically detects availa
 
 ## 5. Apple Notarization Workflow
 
-For the standard verified download experience, use Developer ID signing and notarization. The current friend-testing build is not notarized; see README.md for the manual installation flow.
+For the standard verified download experience, use Developer ID signing and notarization. The current friend-testing build is not notarized; see [INSTALL.md](INSTALL.md) for the manual installation flow.
 
 ### Step 5.1: Configure Notarytool Credentials
 

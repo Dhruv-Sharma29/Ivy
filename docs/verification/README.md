@@ -13,7 +13,10 @@ How to read the "How" column:
 - **Lead-checked**: checked by the lead developer session on the development Mac, as recorded in the note.
 
 None of these is the hardware acceptance in the [hardware checklist](hardware-checklist.md). As of
-2026-12-19 every row in that checklist is "not run".
+2026-12-20 every row in that checklist is "not run".
+
+Latest full offline run: 2026-12-20, `swift test --skip-build` after `swift build --build-tests`, no failures. The
+runner printed "1536 tests in 208 suites" (core) and "71 tests in 12 suites" (UI). Offline only.
 
 | Note | Build / feature | What was verified | How | Still manual or pending |
 |---|---|---|---|---|
@@ -45,7 +48,7 @@ None of these is the hardware acceptance in the [hardware checklist](hardware-ch
 | [companion-top-edge](../../tasks/companion-top-edge.md) | Build 24: companion reaches the top edge | 1,378 tests; AppKit frame-constraint regression; installed build 24 | Offline, native render | Real dragging; the relaunch waited on a Keychain prompt (see remaining.md for the later result) |
 | [model-readiness-foundation](../../tasks/model-readiness-foundation.md) | Source after build 24 (2026-10-09): model boundary, eight offline evaluations | 1,387 tests in 42.2 s; 107/107 changed lines covered; evaluations 8/8 | Offline | Live-provider comparison; own-model adapter; any installed-app or hardware check |
 | [remaining](../../tasks/remaining.md) ("Before broader distribution", "Planned computer-control feature") | 2026-12-19: stable local signing, second Mac, computer-control wiring | Re-signed relaunch raised no Keychain prompt; the development-signed build-24 DMG (`dist/release-v1.1.0/Ivy-1.1.0.dmg`) launches on another Apple silicon Mac; computer control wired with offline tests | Keychain relaunch: lead-checked after the owner answered the Keychain prompts. Second Mac: owner-reported. Computer control: offline | Real dragging and mic/speech grants after a rebuild; other macOS 14+ versions; all real-app computer control |
-| [hardware-checklist](hardware-checklist.md) | Build 24, development-signed (`dist/release-v1.1.0/Ivy-1.1.0.dmg`, 2026-12-19; `dist/Ivy-1.1.0.dmg` is the older ad-hoc build 24) | Nothing yet: 13 checks, all "not run" | Manual (to do) | Every row; computer-control real-app steps; v1.0 → v1.1 upgrade and rollback |
+| [hardware-checklist](hardware-checklist.md) | Build 24, development-signed (`dist/release-v1.1.0/Ivy-1.1.0.dmg`, 2026-12-19; `dist/Ivy-1.1.0.dmg` is the older ad-hoc build 24) | Nothing yet: 13 checks, all "not run" | Manual (to do) | Every row; computer-control real-app steps; the real-inbox email check; v1.0 → v1.1 upgrade and rollback |
 
 ## Other files in `tasks/`
 
@@ -54,6 +57,11 @@ These are plans and backlogs, not verification notes:
 - [plan.md](../../tasks/plan.md): implementation plan with dated build summaries.
 - [todo.md](../../tasks/todo.md): phase task list with completion ticks.
 - [remaining.md](../../tasks/remaining.md): open work and release blockers (also indexed above for its 2026-12-19 results).
+
+Graduated trust, routines, memory and read-only email (built 2026-12-19 and 2026-12-20) have no dedicated
+verification note either. Their offline evidence is `TrustTests.swift`, `RoutineTests.swift`, `MemoryTests.swift`
+and `MailInboxTests.swift` in `Tests/IvyTests`; their threats are T11 to T14 in the [threat model](../THREAT-MODEL.md).
+None has been checked on hardware.
 
 Computer control has no dedicated verification note. Its threats, mitigations and open gaps, each with code and test
 citations, are in the [threat model](../THREAT-MODEL.md). Its offline evidence is the `ComputerControl*`

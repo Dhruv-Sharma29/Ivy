@@ -128,7 +128,7 @@ Eval goals meet targets; executor tests cover every status transition; manual ch
 ## Implementation status (2026-10-01)
 | Slice | Status | Where |
 |---|---|---|
-| 15.1 Plan model + validator | Done | `Agent/TaskPlan.swift`: steps must name a registered tool and pass that tool's own `validate`; ids unique, dependencies known and acyclic, ≤ 20 steps; `fileExists` checks must be paths `file_op` could use. Tasks may not call `enable_tools`, `remember_preference` (now `remember`, D3) or `schedule_followup` |
+| 15.1 Plan model + validator | Done | `Agent/TaskPlan.swift`: steps must name a registered tool and pass that tool's own `validate`; ids unique, dependencies known and acyclic, ≤ 20 steps; `fileExists` checks must be paths `file_op` could use. Tasks may not call `enable_tools`, `remember_preference` (now `remember`, D3), `schedule_followup` or `mail_inbox` (added 2026-12-20) |
 | 15.2 Planner + fallback | Done | `GeminiTaskPlanner` (one REST call, JSON in the reply; fences/prose tolerated). An invalid plan is re-asked once with the reason; then the task ends with a message. **Not done:** the 30-goal eval (needs real model calls) |
 | 15.3 Executor | Done | `TaskEngine` (@MainActor), sequential, one step at a time |
 | 15.4 Per-step SafetyGate + plan approval | Done | Steps go through the brain's own `ToolDispatcher`, so every risky step shows its normal card with its exact arguments; approving the plan approves the order only. Declining a card pauses the task (never retried by itself) |
@@ -136,7 +136,7 @@ Eval goals meet targets; executor tests cover every status transition; manual ch
 | 15.6 Cancellation | Done | Stop (⌘.) cancels the running tool — `run_shell` now kills the command's process tree on cancellation — denies a waiting card, marks the rest cancelled; completed steps aren't undone (the report says so) |
 | 15.7 Progress UI | Done (window) | `TaskCardView` above the composer: plan, live step status, output tail, pause choices. **Not done:** spoken milestones; a compact popover card |
 | 15.8 History + re-run | Done | `FileTaskStore` (`Application Support/Ivy/Tasks/<id>.json`, 0600); outputs redacted and ≤ 4 KB per step; "Run again" plans afresh and needs approval again |
-| 15.9 Scoped allow-rules | Not built (on purpose) | They relax confirmation; left for an explicit decision |
+| 15.9 Scoped allow-rules | Not built as scoped rules; replaced by graduated trust (2026-12-19) | Per-category session and standing grants for an allowlist of categories, created only from the owner's click on a card (`IvyCore/Trust/`). Grants cover a whole category, not a call's arguments |
 | 15.10 Voice-spawned tasks | Not done | Tasks start from chat with `/agent <goal>` |
 
 Budgets: 20 steps, 40 tool calls, 15 minutes of running time, 2 re-plans; a budget pause offers Continue (one more

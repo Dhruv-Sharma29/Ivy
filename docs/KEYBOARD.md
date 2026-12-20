@@ -43,6 +43,12 @@ Global shortcuts avoid ⌘⇧S and ⌘K on purpose: as global hotkeys they would
 | ⌘Return | Approve ("Do it") — never plain Return, so a stray keypress can't approve |
 | Esc | Cancel |
 
+## Computer-control panel
+| Keys | Does |
+|---|---|
+| Esc twice, within 0.6 s, in any app | Stop the desktop task |
+| ⌃⌥⌘. | Stop the desktop task (registered only while the panel is up) |
+
 ## Command bar
 | Keys | Does |
 |---|---|

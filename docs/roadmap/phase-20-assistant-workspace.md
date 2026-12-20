@@ -1,8 +1,10 @@
 # Phase 20 — Assistant Workspace
 
-> **Scope, 2026-12-19:** none of the workstreams below is built. The owner's planned work as of
+> **Scope, 2026-12-19:** none of the workstreams below was built on that date. The owner's planned work as of
 > this date keeps four items: 20.1 and 20.2 (continuing as 21.4 and 21.6), 20.3 (routines) and one
 > read-only email connector from 20.8. The rest are not planned and kept here as a record.
+> **2026-12-20:** 20.3 (the Morning briefing as a read-only routine) and the read-only Apple Mail
+> reader from 20.8 (`mail_inbox`) are built, with offline tests only.
 > See the [status table](README.md#status-on-2026-12-19).
 
 > **2026-10-08, build 12:** Existing voice/chat/approved Tasks can continue with the workspace hidden

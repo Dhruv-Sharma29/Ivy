@@ -1,6 +1,6 @@
 # Capability map: Ivy (macOS assistant)
 
-Reviewed 2026-12-19 against `main`. This lists what exists in source, where it lives, and how it has
+Reviewed 2026-12-20 against `main`. This lists what exists in source, where it lives, and how it has
 been checked. It is not a plan. Planned and unbuilt work is in the [roadmap status](docs/roadmap/README.md);
 test evidence per build is in the [verification index](docs/verification/README.md).
 
@@ -14,7 +14,7 @@ Paths in the Where column are relative to `Sources/`, except paths starting with
 |---|---|---|---|
 | Chat | Gemini REST client (`gemini-3.8-flash`), turn loop with function calling, retries and quota handling | `IvyCore/Services/GeminiClient.swift`, `IvyCore/Brain/IvyBrain.swift` | Offline tests |
 | Model boundary | `ModelProvider` protocol with a Gemini adapter; chat, task planning and desktop decisions use it | `IvyCore/Services/ModelProvider.swift` | Offline tests; no second real provider exists |
-| Tools | v1.0 tools `open_app`, `run_applescript`, `calendar_event`, `file_op`, `run_shell`; 14 macOS tools (`notify`, `clipboard`, `system_settings`, `volume_brightness`, `network_bluetooth`, `window`, `screenshot`, `finder`, `file_search`, `media`, `reminders`, `notes`, `contacts`, `mail`); `point_at`, `schedule_followup`, `remember`, `enable_tools` | `IvyCore/Tools/`; `point_at` is `PointAtTool` in `IvyCore/Companion/Companion.swift` | Offline tests; most macOS tools not run on a real Mac (Phase 11 status) |
+| Tools | v1.0 tools `open_app`, `run_applescript`, `calendar_event`, `file_op`, `run_shell`; 14 macOS tools (`notify`, `clipboard`, `system_settings`, `volume_brightness`, `network_bluetooth`, `window`, `screenshot`, `finder`, `file_search`, `media`, `reminders`, `notes`, `contacts`, `mail`); `point_at`, `schedule_followup`, `remember`, `enable_tools`, `mail_inbox` (see Email) | `IvyCore/Tools/`; `point_at` is `PointAtTool` in `IvyCore/Companion/Companion.swift` | Offline tests; most macOS tools not run on a real Mac (Phase 11 status) |
 | Safety gate | Argument validation, per-call risk classification (risky unless declared safe), explicit approval for risky calls | `IvyCore/Tools/SafetyGate.swift`, `ToolDispatcher.swift`, `ToolSupport.swift` | Offline tests |
 | Approvals UI | Detailed sheet in the workspace; compact card on the companion that approves only a short detail it shows whole, otherwise offers Review | `Ivy/Views/ConfirmationSheetView.swift`, `Ivy/Companion/CompanionApproval.swift` | Offline and native render tests; physical click checks pending |
 | Live voice | Gemini Live (`models/gemini-3.8-live`, voice `en-us-tavi`), push-to-talk (⌘⇧Space or ⌃⌥⌘Space) with explicit activity markers, reply interruption, bounded reply deadlines | `IvyCore/Live/` | Offline tests and one synthetic-audio provider run; microphone, AirPods and cross-app keyboard checks pending |
@@ -23,7 +23,7 @@ Paths in the Where column are relative to `Sources/`, except paths starting with
 | Conversations | Schema-versioned store, library, search, titles, context compaction, Markdown/JSON export | `IvyCore/Persistence/ConversationStore.swift`, `ConversationLibrary.swift`, `IvyCore/Brain/ConversationContext.swift` | Offline tests |
 | Personalization | Profile (personality, answer length, about me, custom instructions), typed `/` shortcuts | `IvyCore/Personalization/`, `Ivy/Views/PersonalizationPanel.swift` | Offline tests |
 | Memory | Facts about the owner's projects, people, goals and preferences, each with its origin (chat card and conversation, voice, Settings, or moved from the old learned preferences). Stored only from an approved `remember` card (always asks; never grantable; tasks may not call it; routines can't produce it; the compact companion card can't approve it) or typed in Settings; profile imports bring none. Every write path refuses multi-line, hidden-character, fence-marker and sensitive-looking text. Every fact goes into every chat request (rebuilt for each request, also within a turn) and the next voice session, fenced as data, at most 100 facts of 200 characters. A `remember` tool note keeps only the kind. Settings › Personalization › Memory lists, edits, deletes, deletes all, adds and exports. An edit or delete ends an open voice session. Not sent with planning, briefings, titles, summaries or computer control | `IvyCore/Memory/`, `IvyCore/Tools/RememberTool.swift`, `Ivy/Views/MemorySection.swift` | Offline tests and render tests; no click-level UI tests. Threats: [threat model](docs/THREAT-MODEL.md) T13 |
-| Proactive | Reminders, follow-ups, calendar heads-up, daily briefing, quiet hours, login item. Notifications only; triggers never run tools | `IvyCore/Proactive/` | Offline tests with a virtual clock |
+| Proactive | Reminders, follow-ups, calendar heads-up, daily briefing (runs as the Morning briefing routine since 2026-12-20), quiet hours, login item. Notifications only; triggers never run tools | `IvyCore/Proactive/` | Offline tests with a virtual clock |
 | Screen and files | Explicit window/region/display capture, excluded apps, on-device OCR with secret masking, image/PDF attachments, EXIF stripping | `IvyCore/Vision/` | Offline tests; real capture permission checks pending |
 | Tasks | Planner, plan validator, sequential executor with per-step approval, Stop, budgets, saved history, follow-ups | `IvyCore/Agent/`, `Ivy/MainWindow/TasksWorkspaceView.swift` | Offline tests |
 | Developer tools | Workspaces; `git_read`, `git_write`, `git_remote`, `code_search`, `project_run`, `log_analyze`, `github` | `IvyCore/Developer/` | Offline tests |
@@ -35,7 +35,34 @@ Paths in the Where column are relative to `Sources/`, except paths starting with
 | Workspace UI | Main window (Home, Chat, Library, Tasks), Settings window (9 panes), command bar (⌃⌥⌘K), onboarding, screen annotation overlay | `Ivy/MainWindow/`, `Ivy/Views/`, `Ivy/Companion/CommandBar.swift`, `Ivy/Companion/AnnotationOverlay.swift` | Native render tests |
 | Credentials and data | Keychain credentials, permission status with Settings links, quarantine of corrupt files, diagnostics export, pre-upgrade data backup | `IvyCore/Security/`, `IvyCore/Persistence/` | Offline tests |
 | Evaluations | Eight versioned offline chat/tool fixtures and a JSON report | `Tests/IvyTests/Phase21TaskEvaluationTests.swift`, `scripts/run-task-evaluations.sh` | Offline only; no live-model comparison |
-| Packaging | Release build, signing (Developer ID, Apple Development or ad hoc), DMG with checksum | `scripts/package-release.sh`, `scripts/run-ivy-app.sh` | Local DMG builds; not notarized. `dist/release-v1.1.0/Ivy-1.1.0.dmg` (2026-12-19) is development-signed; `dist/Ivy-1.1.0.dmg` (2026-10-08) is the older ad-hoc build |
+| Packaging | Release build, signing (Developer ID, Apple Development or ad hoc), DMG with checksum | `scripts/package-release.sh`, `scripts/run-ivy-app.sh` | Local DMG builds; not notarized. `dist/release-v1.1.0/Ivy-1.1.0.dmg` (2026-12-19) is development-signed; `dist/Ivy-1.1.0.dmg` (2026-10-08) is the older ad-hoc build. Neither is published: the only GitHub release is v1.0.0 (checked with `gh release list`, 2026-12-20) |
+
+## Built and not built on 2026-12-20
+
+"Verified offline" means `swift test` with fakes. "Not yet checked by hand" names the rows of the
+[hardware checklist](docs/verification/hardware-checklist.md) or its owner steps. None of the 13 numbered checks
+has been run.
+
+| Capability | Status | Verified offline | Not yet checked by hand |
+|---|---|---|---|
+| Chat and tool loop | Built | Function calling, retries, quota handling | A live-provider comparison (Phase 21.3b) |
+| Live voice and push-to-talk | Built | Activity markers, interruption, reply deadlines, with mock audio, socket and hotkey; one synthetic-audio provider run | Checklist 1 to 7 (shortcut over another app, release cases, built-in mic, AirPods, device switching) |
+| Wake word | Built, off by default | Listener and controller | A real microphone |
+| Approval cards | Built | Gate decisions, compact card rule, render tests | Clicking Cancel / Do it on a real card (checklist 4) |
+| Graduated trust | Built | Allowlist, grant, use, expiry, revoke, audit log | Card grant buttons by hand (no UI test reaches them) |
+| Mac tools | Built | Each tool with fake executors | Most tools have never run on a real Mac |
+| Screen help and annotation arrow | Built | Capture mapping, OCR masking, overlay rendering | Checklist 9 and 10; Gemini pointing at a real window |
+| Tasks | Built | Planner, validator, executor, Stop, budgets | A real multi-step run |
+| Developer tools | Built | Fake runner, plus one test with real git hooks | Not on the checklist |
+| Computer control | Wired in source | Scope, permissions, stale targets, takeover, Stop, prompt injection | Every real-app step (Calculator, TextEdit, Stop, takeover, Accessibility off) |
+| Routines (Morning briefing) | Built | Unattended gate, queued Review, untrusted tagging, tool-less summary | A week of unattended daily runs |
+| Memory | Built | Every write path, fencing, caps, deletion reaching the next request | Settings › Memory and the `remember` card by hand |
+| Email (read-only) | Built | Synthetic mail, injection fixtures, cleaning | The real-inbox check in the checklist's owner steps |
+| Companion | Built | Placement, captions, compact approvals, render tests | Checklist 10 and 11 (displays, dragging) |
+| Credentials and upgrade | Built | Keychain fakes, backup before first load, quarantine | Checklist 8, 12 and 13 (grants after rebuild, upgrade, rollback) |
+| Packaging | Built | Local DMG builds | Notarization not done; the second-Mac launch is owner-reported once |
+| Floating task panel, generated-file gallery, usage dashboard, reviewed examples, own-model adapter | Not built | n/a | n/a |
+| Voice-started computer control (`control_app`) | Not registered | Only in tests | n/a |
 
 ## Known gaps in source
 
@@ -46,7 +73,7 @@ Paths in the Where column are relative to `Sources/`, except paths starting with
 
 ## Not in source
 
-Routines that run any tool (routines run only fixed, read-only steps; anything risky waits for Review), per-category trust levels, external connectors with their own account sign-in (email is read only through Apple Mail),
+Routines that run anything beyond their fixed, read-only steps (anything risky waits for Review), standing grants scoped to a call's arguments (graduated trust grants a whole category), external connectors with their own account sign-in (email is read only through Apple Mail), sending email,
 a general floating task panel (only the computer-control floating panel, `ComputerControlFloatingPanel`
 in `Ivy/ComputerControl/ComputerControlPanel.swift`, exists), the generated-file gallery, the usage dashboard and an own-model adapter.
 See the [roadmap status](docs/roadmap/README.md).

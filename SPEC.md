@@ -565,21 +565,21 @@ Confirmation uses a native sheet in the desktop window or an in-popover confirma
 
 ## 13. Computer Control Architecture (Phase 19)
 
-The following describes the computer-control subsystem design and source components. It is not a
-shipped capability: the production `IvyAppEnvironment` does not configure a `ComputerControlCoordinator`
-on its `TaskEngine`, so adaptive desktop runs fail without that dependency. Source/fixture tests do not
-establish real-app or hardware acceptance. Integrate and verify the entry points before claiming completion.
+The following describes the computer-control subsystem design and source components. Status on 2026-12-20:
+since 2026-12-19 the production `IvyAppEnvironment` builds a `ComputerControlCoordinator` and sets it on its
+`TaskEngine`. Source/fixture tests do not establish real-app or hardware acceptance, which has not been run.
+Verify the entry points on real apps before claiming completion.
 The removed Pointer visual and hover/circle selectors remain outside this design's scope:
 
 1. **Explicit Session Authorization & Exclusivity**:
    - Desktop control requires explicit user consent scoped to a specific target application and window.
    - The session model enforces strict validity tokens; expired, stopped, or paused sessions cannot emit input events.
    - Exclusivity: Enforces a single desktop-input lane (`isDesktopControlActive`). Concurrent desktop sessions cannot race and are rejected with explicit user-facing conflict explanations.
-   - Intended entry points: Main Window Chat (`/desktop <goal>`), Command Bar and Gemini Live Voice. Their production coordinator/tool wiring and end-to-end acceptance remain pending.
+   - Entry points: Main Window Chat and the Command Bar (`/desktop [bundle id] <goal>`; without a bundle ID the frontmost other app is used) are wired. Gemini Live Voice is not: `control_app` is constructed only in tests. End-to-end acceptance on real apps remains pending.
 
 2. **SafetyGate Invariants & Injection Defense**:
    - All synthetic input actions (`ui_click`, `ui_type`, `ui_key`, `ui_scroll`, `ui_move`, `ui_drag`) default to risky and require exact SafetyGate confirmation or explicit session bounds.
-   - Physical takeover: Physical user input (mouse movement, key press) or focus change immediately pauses the session and yields control without cursor fighting.
+   - Physical takeover: a physical click or key press in another app while Ivy is posting approved input (plus a 0.25 s grace) pauses the session and yields control without cursor fighting. Moving the pointer, and clicks while a card waits, do not pause.
    - Voice safety: Voice interaction cannot approve risky action cards; approval requires direct user interaction with the confirmation sheet.
    - Prompt injection defense: Adversarial text embedded within document bodies or web pages cannot expand authorization scope, bypass confirmation, or trigger unapproved actions.
    - Prohibited applications: Credential surfaces, security dialogs, and system utilities (`Keychain Access`, `System Settings`, `CoreAuthUI`, `SecurityAgent`, `loginwindow`) are strictly barred from computer control.
@@ -595,7 +595,7 @@ The removed Pointer visual and hover/circle selectors remain outside this design
    - Tool card presentation (`ToolActivity`) and persistent task records (`TaskStep`, `TaskRun`, `FileTaskStore`) mask typed text in `ui_type` and replace observation payloads with redacted placeholders.
 
 5. **Measured Limits & Platform Support**:
-   - **Supported OS**: macOS 14.0+ (Sonoma) and macOS 15.0+ (Sequoia).
+   - **Deployment target**: macOS 14.0. Not exercised across macOS versions.
    - **Tested Architecture**: Apple Silicon (`arm64`); Intel (`x86_64`) untargeted and untested.
    - **Windows / Linux**: Explicitly unsupported (macOS native AppKit / CoreGraphics only).
    - **Execution Budgets**: 20 actions/steps, 40 total primitive calls (including observation), 15-minute duration cap, and maximum 2 replans per task run.
@@ -608,4 +608,4 @@ The removed Pointer visual and hover/circle selectors remain outside this design
 6. **Distribution & Packaging**:
    - Release builds packaged via `scripts/package-release.sh`.
    - Friend-test builds packaged via `scripts/package-friend-test.sh`, generating standalone testing DMGs under `dist/Previous-Builds/Friend-Test-Computer-Control-<date>/` while preserving release artifacts.
-   - Signing: Developer ID, Apple Development, or ad-hoc (`-`) with Hardened Runtime and minimal entitlements. Notarization is deferred for friend-test builds (requires manual Gatekeeper override via right-click Open).
+   - Signing: Developer ID, Apple Development, or ad-hoc (`-`) with Hardened Runtime and minimal entitlements. Notarization is deferred for friend-test builds (requires a manual Gatekeeper override: System Settings › Privacy & Security › Open Anyway).

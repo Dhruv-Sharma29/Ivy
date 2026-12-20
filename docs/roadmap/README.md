@@ -4,7 +4,7 @@ Current source audit and prioritized backlog: [remaining work](../../tasks/remai
 
 ## Status on 2026-12-19
 
-Checked against source on `main`. "Built" means the code exists and has offline tests. It does not
+Checked against source on `main`; rechecked 2026-12-20 for graduated trust, routines, memory and read-only email. "Built" means the code exists and has offline tests. It does not
 mean checked on hardware; see the [verification index](../verification/README.md). "Planned" and "not planned"
 record the owner's planned work as of 2026-12-19. A phase file marked "not planned" is kept as a record.
 
@@ -18,14 +18,14 @@ record the owner's planned work as of 2026-12-19. A phase file marked "not plann
 | 12 [Proactive](phase-12-proactive-ivy.md) | Built except Focus | All slices done except macOS Focus filtering | Focus not planned |
 | 13 [Personalization](phase-13-personalization.md) | Partly built | Profile, personality, learned preferences done; spoken shortcuts, shortcut hotkeys and per-chat personality not built | Memory moved to 21.7 (built); other gaps not planned |
 | 14 [Vision](phase-14-vision-screen-intelligence.md) | Partly built | Capture, OCR masking, attachments, PDFs done; region selector uses the system tool and a temp file; spoken "look at this" not built | Gaps not planned |
-| 15 [Agentic](phase-15-agentic-workflows.md) | Partly built | Planner, executor, per-step approval, Stop, history done; scoped allow-rules (15.9) and voice-spawned tasks (15.10) not built | 15.9 to be replaced by planned per-category trust levels; 15.10 not planned |
+| 15 [Agentic](phase-15-agentic-workflows.md) | Partly built | Planner, executor, per-step approval, Stop, history done; scoped allow-rules (15.9) and voice-spawned tasks (15.10) not built | 15.9 replaced by graduated trust (built, see below); 15.10 not planned |
 | 16 [Developer mode](phase-16-developer-mode.md) | Built with gaps | Seven developer tools in `IvyCore/Developer/`; no output streaming, editor inference or non-git search | Gaps not planned |
 | 17 [UI/UX 2.0](phase-17-ui-ux-2.md) | Built with gaps | Main window, companion, command bar, Settings, onboarding in `Sources/Ivy`; 17a.1 snapshot tests, 17c.3 error-copy review and 17c.5 VoiceOver walkthrough partly done; 17a.6 slim popover not done on purpose, and `IvyPopoverView.swift` is now unreferenced | To be replaced by a planned UI rebuild |
 | 18 [Release](phase-18-final-integration.md) | Partly built | `dist/release-v1.1.0/Ivy-1.1.0.dmg` (2026-12-19) is 1.1.0 (24), development-signed; the older `dist/Ivy-1.1.0.dmg` (2026-10-08) is the ad-hoc build; no v1.1.0 GitHub release; upgrade, rollback, security and performance sign-off open | Release publish deferred; not notarized; release signing identity not decided (see the [hardware checklist](../verification/hardware-checklist.md)) |
 | 19 [Computer control](phase-19-computer-control.md) | Partly built | Coordinator wired into `IvyAppEnvironment` (2026-12-19); offline tests only; real-app acceptance not run; voice entry (`control_app`) not registered | Planned (21.5) |
-| 20 [Assistant workspace](phase-20-assistant-workspace.md) | Partly built | Routines (20.3, the Morning briefing as fixed read-only steps) and the read-only email connector from 20.8 are built, with offline tests only. No general task-panel or file-gallery code in source (the computer-control floating panel exists, see Phase 19); see items below | Four items planned (20.1 and 20.2 as 21.4 and 21.6, 20.3, and one read-only email connector from 20.8); rest not planned or dropped |
-| 21 [Model readiness](phase-21-model-readiness.md) | Partly built | 21.1a, 21.2a, 21.3a done (`Phase21ModelProviderTests.swift`, `Phase21TaskEvaluationTests.swift`); 21.5 wired, offline only | Planned; see items below |
-| New: per-category trust levels | Not built | No trust-level code in source | Planned |
+| 20 [Assistant workspace](phase-20-assistant-workspace.md) | Partly built | Routines (20.3, the Morning briefing as fixed read-only steps) and the read-only email connector from 20.8 are built, with offline tests only. No general task-panel or file-gallery code in source (the computer-control floating panel exists, see Phase 19); see items below | 20.3 and the read-only email connector from 20.8 built; 20.1 and 20.2 planned as 21.4 and 21.6; rest not planned or dropped |
+| 21 [Model readiness](phase-21-model-readiness.md) | Partly built | 21.1a, 21.2a, 21.3a and 21.7 done (`Phase21ModelProviderTests.swift`, `Phase21TaskEvaluationTests.swift`, memory tests); 21.5 wired, offline only | Planned; see items below |
+| New: per-category trust levels (graduated trust) | Built (2026-12-19) | `IvyCore/Trust/`: always ask, allow for this session, always allow, for an allowlist of categories; offline tests only; card buttons not exercised by UI tests | Done |
 | New: UI rebuild that consolidates the workspace, command bar and settings | Not built | Branch `ui-v2` has no commits beyond `main` | Planned |
 
 ### Phase 20 items
@@ -142,7 +142,7 @@ Numbering is kept as agreed, but a few dependencies shape the build order:
 ## Invariants every phase must keep
 
 1. **SafetyGate is authoritative.** Every tool call: Gemini → argument validation → safety classification →
-   SafetyGate → explicit user confirmation if risky → execution → result → Gemini. Natural language, voice,
+   SafetyGate → explicit user confirmation if risky (or a standing grant the owner clicked earlier for an allowlisted category) → execution → result → Gemini. Natural language, voice,
    macros, plans, schedules and personalization can never approve a risky action.
 2. **Tavi stays the locked Live voice** (`models/gemini-3.8-live`). ElevenLabs stays for TTS.
 3. **Privacy by default.** Microphone, screen and background features are opt-in, visibly indicated, and

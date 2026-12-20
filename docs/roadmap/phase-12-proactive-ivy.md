@@ -128,7 +128,7 @@ section added to `docs/PERSISTENCE_AND_SECURITY.md`.
 | 12.5 `schedule_followup` + UI | Done | Risky → approval card with exact timing and text; refused *before* the card while Proactive Ivy is off (`ProactiveRelay.isAcceptingTriggers`) |
 | 12.6 Calendar heads-up | Done | Only calendars named in settings; title and start time only |
 | 12.7 Conditions | Done (app, battery, folder) | App launched/quit, battery below, new item in a folder chosen with `NSOpenPanel` ("Watch a folder…"). Task finished/failed/stopped notifications arrived with Phase 15 (`ProactiveEngine.notifyTaskFinished`, kind `taskUpdate`, same gatekeeper) |
-| 12.8 Daily briefing | Done | Local data only; one Gemini call (redacted), plain list when there is no key or quota; added to the conversation |
+| 12.8 Daily briefing | Done | Local data only; one Gemini call (redacted), plain list when there is no key or quota; added to the conversation. Since 2026-12-20 it runs as the Morning briefing routine (`IvyCore/Routines/`) |
 | 12.9 Activity log + login item | Done | Settings › Proactive Ivy: triggers with remove, last 10 activity entries with reason and outcome; `SMAppService` login item |
 
 UI: `Sources/Ivy/Views/ProactivePanel.swift` (inside the settings panel). Opening a notification with a suggested

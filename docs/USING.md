@@ -1,0 +1,176 @@
+# Using Ivy
+
+How Ivy behaves day to day. For what is built and how it was checked, see the
+[capability map](../CAPABILITY-MAP.md). For shortcuts, see the [keyboard map](KEYBOARD.md).
+
+This describes the current source. The published v1.0.0 release has voice, push-to-talk and approval cards
+only. The companion, workspace, tasks, graduated trust, routines, memory, email and computer control need a
+source build (see the [README](../README.md#build-from-source)).
+
+## Launch, companion and workspace
+
+Opening Ivy starts only the on-screen companion and the menu-bar icon. Ivy has no Dock or Command-Tab entry.
+Click the companion or choose **Open Ivy** from the menu bar to open the workspace (Home, Chat, Library, Tasks).
+
+Choose **Work in Background** from the File menu or the menu-bar icon, or close the workspace with its red
+button, and Ivy keeps voice and approved tasks running with the companion visible. Approvals then appear on
+the companion, and suggestions don't reopen the workspace. **Quit Ivy** stops the app. Quit and relaunch after
+installing an update, because closing the workspace only switches to background work.
+
+The companion can be dragged anywhere on screen, including up to the top edge. It plays short idle
+animations (a phone, a laptop, clasped hands) when nothing is happening. Turn on the companion and "Keep
+visible when idle" in Settings › General, then leave Ivy ready: the first animation starts after a quiet
+12 to 24 seconds. Real activity, dragging and Reduce Motion stop them.
+
+## Chat
+
+Return sends and Shift-Return adds a new line. Drafts are kept per conversation while the workspace is open.
+The composer takes images and PDFs.
+
+- `/agent <goal>` plans a multi-step task (see Tasks below).
+- `/desktop [bundle id] <goal>` starts a computer-control task. Without a bundle ID it uses the frontmost
+  other app, or Finder when there is none.
+- Typed `/` shortcuts you define in Settings › Personalization expand to their saved prompt.
+
+Library lists saved conversations and finished task reports. You can pin, archive and export conversations
+there; archived ones appear only under the Archived filter.
+
+Links of the form `ivy://new` and `ivy://conversation/<UUID>` open Chat. A link never sends a message or runs a
+tool. Active requests, approvals, tasks and voice sessions block switching conversations.
+
+## Approval cards
+
+A risky tool call waits for an approval card. There are two places to answer it.
+
+The full card in the workspace shows the action, an explanation and the details in a scrollable area, such
+as a calendar event's title and time. Scripts, shell commands and deletes are shown whole. A file write shows
+the first 300 characters and the total length, and a desktop typing card shows a 40-character preview (see T1
+in the [threat model](THREAT-MODEL.md)). **Cancel** and **Do it**
+stay visible while you scroll. ⌘Return approves; plain Return never does. Escape cancels.
+
+The compact card on the companion shows the action's reason and the detail it approves. It offers **Do it**
+only when that detail is at most 160 characters and 4 lines and fits the card whole. Anything longer, and any
+card marked for full review (memory writes, email reads), shows **Review…** instead, which opens the full card.
+Both cards answer the same pending request. Hovering over, dragging, opening or hiding the companion never
+approves anything.
+
+For a few low-risk categories the full card also offers **Allow for this session** and **Always allow…**.
+"Always allow" asks once more before it takes effect. The compact card offers only the session choice, from
+its menu. A session grant ends when Ivy quits or after 8 hours. List and revoke grants in Settings ›
+Permissions. Calls run under a grant are marked in the activity feed.
+
+## Tool cards
+
+A tool card appears in the chat timeline when Ivy starts a tool, under the message that asked for it. Click
+the disclosure arrow to expand it.
+
+| Card detail | Meaning | Example |
+|---|---|---|
+| Tool name | The action being used | `file_op` |
+| Arguments | Inputs supplied to the action | Read `notes.txt` |
+| Status | Running, succeeded or failed | Succeeded |
+| Output | The result or error | File contents, or "file not found" |
+
+A running card may be waiting for your approval. Expanding a card never approves or reruns anything.
+Credential fields are masked and long details are clipped with a notice. Detailed cards last for the
+current session. Saved history keeps only a short, redacted note per tool call.
+
+A diff's **Apply…** button drafts a `file_op` change into the composer for you to review. It does not write
+anything on its own.
+
+## Voice
+
+Live voice uses Gemini Live with the Tavi voice. Push to talk is on by default (Settings › General). Hold
+⌘⇧Space (or ⌃⌥⌘Space if you picked it in Settings) from any app, speak and release. Releasing submits the
+request and closes the push-to-talk microphone. You don't need to hold the keys while Ivy answers.
+
+Hold the shortcut again while Ivy is thinking or speaking to stop that reply and ask something else. A new
+hold also cancels a pending approval; it never approves one. Speech never approves a card. While a card is
+open, voice can stop or cancel, and approval needs a click.
+
+Settings › General shows whether the shortcut registered. If another app holds it, quit that app, pick the
+other shortcut, or switch Push to talk off and on to retry.
+
+"Hey Ivy" wake listening is a separate feature, off by default. It uses on-device speech recognition.
+
+### Voice recovery
+
+| Situation | What Ivy does |
+|---|---|
+| A silent press | Closes without submitting a voice turn |
+| Sound was captured, but no transcript, tool call or reply arrived | After 8 seconds, closes with "I couldn't confirm what you said. Please try again." |
+| A recognized request or reply stops making progress | After 15 seconds without progress, closes with "Ivy's voice reply stalled. Please try again." |
+| Reply content is still arriving | Renews the inactivity deadline |
+| An approval is pending or a tool is still running | Leaves that review or execution outside the reply deadline |
+| Generation finished and audio is still playing | Lets playback finish |
+
+Ivy never repeats a failed command by itself, because the action may already have run before its spoken
+confirmation stalled. These deadlines bound recovery. They don't promise an 8 or 15 second response, and they
+don't catch every misheard question. Microphone, AirPods and cross-app shortcut checks are still on the
+[hardware checklist](verification/hardware-checklist.md) as not run.
+
+## Screen help and the annotation arrow
+
+Attach a screenshot, a window, a region (through the macOS screenshot picker), an image or a PDF. ⌃⌥⌘S
+captures the front window and opens Ivy with it attached. In the command bar (⌃⌥⌘K), ⌘⇧S attaches the front
+window without sending it.
+
+Share a window and ask, for example, "Find the Export button and point to it in this shared window." When Ivy
+uses its `point_at` tool, an arrow comes in from the screen edge toward a highlighted area with a short label.
+The overlay lasts about six seconds or until another highlight replaces it. With Reduce Motion on, the arrow
+appears without moving.
+
+The arrow uses the last screenshot you shared. It takes no new capture and never clicks. Your clicks pass
+through the overlay. If the window moved since the capture, share it again. Each capture has its own image ID
+and pixel size, so Ivy can pick the right one when several are attached. Uploaded files and text-only captures
+can be discussed but can't place an arrow on your desktop.
+
+If screen capture is denied, the error offers **Open Settings** (Screen & System Audio Recording) and
+**Retry Capture**. Retrying only attaches the image; you still send the question yourself.
+
+## Tasks
+
+Choose **Tasks › New task**, or type `/agent <goal>` in chat. Ivy proposes numbered steps with live statuses
+and expandable, redacted tool details. Review the plan and choose **Run this plan**. Approving the plan
+approves the order only: each risky step still shows its own card. Stop (⌘.) ends a running task. After a task
+finishes you can type a follow-up to plan the next one from its result. Recent tasks keep their threads.
+
+## Computer control
+
+`/desktop [bundle id] <goal>` in chat or the command bar plans a desktop task for one app. The plan card's
+**Allow control of <app>** button authorizes that app only, and every click, keystroke or scroll still has
+its own card. macOS asks for Accessibility the first time. Stop with the floating panel's Stop button,
+Escape pressed twice, or ⌃⌥⌘. (Control-Option-Command-Period). A physical click or key press while Ivy is
+sending input pauses the task.
+
+This is wired into the app and covered by offline tests only. It has not been accepted on real apps yet. The
+steps are in the [hardware checklist](verification/hardware-checklist.md). Voice can't start it.
+
+## Routines, memory and email
+
+### Routines
+
+The Morning briefing runs once a day at the time you pick, in Settings › Proactive. It reads the steps you
+picked: today's events from the calendars you chose (this step needs calendar heads-ups on), Apple reminders
+due today, and what is waiting for you. A briefing carried over from before routines existed starts with the
+Apple Reminders step off. One model call with no tools then writes the summary. Anything risky waits under
+"Waiting for you" until you review it on a normal card.
+
+### Memory
+
+Ivy remembers facts about your projects, people, goals and preferences only when you approve a `remember` card
+on the full card or type the fact in Settings › Personalization › Memory. That section lists, edits, deletes and
+exports facts.
+
+### Email
+
+Ask something like "What needs my reply today?" and Ivy asks to read the recent Apple Mail inbox (at most the
+30 newest messages). A separate model request with no tools reads them; chat gets only its cleaned answer. Ivy
+never sends mail. The `mail` tool only opens a draft for you to send yourself.
+
+How each of these resists prompt injection is in the [threat model](THREAT-MODEL.md) (T12, T13, T14).
+
+## App lookup
+
+"Open VS Code" finds `Visual Studio Code.app`. `vscode` and an optional `.app` suffix also work, and the
+Insiders edition has its own names. An exact installed name wins, and Ivy never substitutes another edition.

@@ -41,7 +41,7 @@ UserDefaults under `ivy.settings.v1`:
 | `restoreLastConversation` | on | next launch |
 | `showLiveTranscript` | on | immediately |
 | `echoCancellation` | on | next launch |
-| `pushToTalkEnabled` | on | next launch |
+| `pushToTalkEnabled` | on | immediately |
 
 Corrupt bytes or a wrong type fall back to defaults; a missing or invalid single field falls back to its own
 default while valid fields are kept. `SettingsModel` (MainActor, observable) saves on every change.
@@ -52,9 +52,13 @@ default while valid fields are kept. `SettingsModel` (MainActor, observable) sav
 conversation in `~/Library/Application Support/Ivy/Conversations/` (directory `0700`, files `0600`, atomic writes).
 
 - In memory: `IvyBrain.messages` (active conversation, `conversationID` is its boundary).
-- On disk: `Conversation` → `[StoredMessage]` with id, role, text, timestamp, isError.
-- Persisted: user and model text only. **Not** persisted: tool-call turns, tool arguments and results,
-  thought signatures, audio, credentials. Text passes through `SecretRedactor` first.
+- On disk: `Conversation` → `[StoredMessage]` with id, role, text, timestamp, isError and kind.
+- Persisted: user and model text; voice transcripts (setting `saveVoiceTranscripts`, on by default);
+  briefings Ivy produced; and one condensed tool note per tool call (`ToolNote` in
+  `Brain/ConversationContext.swift`: arguments clipped to 80 characters and results to 200, or only the
+  tool's summary for personal data; a `remember` note keeps only the kind and a `mail_inbox` note only the
+  hours). **Not** persisted: raw tool arguments and results, thought signatures, audio, credentials. Text passes
+  through `SecretRedactor` first.
 - Saved after every turn (success or error), so an abrupt quit loses nothing. Clear (trash) deletes the saved
   copy and starts a new conversation. Unreadable files are skipped, never fatal.
 
@@ -78,8 +82,21 @@ the hotkey is unregistered. Nothing about a Live session is persisted, so no sta
 - A trigger can only show a notification or pre-fill the input field. The engine holds no tool dispatcher; a
   suggested prompt goes through the normal chat path and SafetyGate only after the user sends it.
 - Local signals only: running app names, battery level, the item names of a folder the user picked, and events
-  of calendars the user named (title and start time). The daily briefing is the only proactive data that leaves
-  the Mac, as one redacted Gemini request, and only when the briefing is turned on.
+  of calendars the user named (title and start time). The daily briefing (since 2026-12-20 the Morning briefing
+  routine) is the only proactive data that leaves the Mac, as one redacted Gemini request with no tools, and only
+  when the briefing is turned on.
+
+## Later stores (2026-12)
+
+Each is a JSON file in its own folder under `~/Library/Application Support/Ivy/` (folder 0700, file 0600). An
+unreadable file is reported and never written over. Trust and routines files are moved to a dated `Quarantine`
+folder; memory keeps its file and refuses to save over it.
+
+| Store | File | Holds |
+|---|---|---|
+| Graduated trust (`Trust/TrustStore.swift`) | `Trust/grants.json`, `Trust/audit.jsonl` | "Always allow" grants (session grants stay in memory); an audit line per grant, use, expiry and revoke, with no call arguments |
+| Memory (`Memory/MemoryStore.swift`) | `Memory/memory.json` | At most 100 facts, each with where it came from |
+| Routines (`Routines/RoutineStore.swift`) | `Routines/routines.json` | Routines, the last 30 runs of each, and calls waiting for Review |
 
 ## Security boundaries
 

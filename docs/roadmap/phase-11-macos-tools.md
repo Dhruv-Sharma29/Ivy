@@ -122,10 +122,10 @@ All 14 catalogue tools and the 11.0 framework are implemented with mocks and tes
 | `reminders` | list | create, complete | no |
 | `notes` | search titles | read, create | no |
 | `contacts` | — | find | no |
-| `mail` | — | draft, search | no |
+| `mail` | — | draft (search removed 2026-12-20) | no |
 
 Deviations from the plan:
-- **No "confirm once per task / once per note".** Every risky call shows its own card.
+- **No "confirm once per task / once per note".** Every risky call shows its own card. Since 2026-12-19 graduated trust lets the owner grant a few categories (for example `reminders:create`, `notes:create`, `mail:draft`) for the session or always; see `IvyCore/Trust/TrustPolicy.swift`.
 - **Brightness** always returns a structured "unsupported" error (no public API).
 - **`file_search`** uses `mdfind` (the Spotlight CLI) rather than `NSMetadataQuery`.
 - **`screenshot`** captures the main display only (no window or region).
