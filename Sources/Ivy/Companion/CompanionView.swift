@@ -26,8 +26,10 @@ struct CompanionView: View {
 
     static let panelSize = CGSize(width: 280, height: 224)
     static func panelSize(hasApproval: Bool) -> CGSize {
-        hasApproval ? CGSize(width: 280, height: 240) : panelSize
+        hasApproval ? CGSize(width: 280, height: 240 + approvalCardSize.height - 88) : panelSize
     }
+    /// Room for the reason, up to `ConfirmationCardView.compactDetailLimit` of detail, and the buttons.
+    static let approvalCardSize = CGSize(width: 228, height: 150)
     private var mood: CompanionMood { presentation.mood }
 
     var body: some View {
@@ -79,7 +81,7 @@ struct CompanionView: View {
                 ConfirmationCardView(request: approval.request, compact: true, onReview: onOpen) { decision in
                     onConfirm(approval, decision)
                 }
-                .frame(width: 228, height: 88)
+                .frame(width: Self.approvalCardSize.width, height: Self.approvalCardSize.height)
                 .ivyGlass(cornerRadius: 16, forceOpaque: true)
                 .overlay {
                     RoundedRectangle(cornerRadius: 16).strokeBorder(Color.primary.opacity(0.08))

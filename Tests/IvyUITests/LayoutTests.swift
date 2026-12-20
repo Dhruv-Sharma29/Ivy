@@ -475,7 +475,9 @@ struct LayoutTests {
                 #expect(CGRect(origin: .zero, size: size).contains(visibleBounds))
                 #expect(visibleBounds.width >= 228 && visibleBounds.height >= 190,
                         "placement must include the review card, not only the character")
-                #expect(visibleBounds.width <= 228 && visibleBounds.height <= 224,
+                // The card grew by exactly the room it needs to show a short detail in full (it approves nothing
+                // it doesn't show); a long preview still can't make it any taller.
+                #expect(visibleBounds.width <= 228 && visibleBounds.height <= 224 + CompanionView.approvalCardSize.height - 88,
                         "approval must replace the status pill and stay compact even for long previews")
                 #expect(responses.isEmpty, "rendering or layout cannot approve an action")
             }

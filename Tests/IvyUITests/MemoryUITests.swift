@@ -100,7 +100,7 @@ struct MemoryUITests {
 
         var answers: [ConfirmationDecision] = []
         var reviews = 0
-        for (compact, size) in [(true, NSSize(width: 228, height: 88)), (false, NSSize(width: 420, height: 200))] {
+        for (compact, size) in [(true, CompanionView.approvalCardSize), (false, NSSize(width: 420, height: 200))] {
             let card = ConfirmationCardView(request: request, compact: compact, onReview: { reviews += 1 }) { answers.append($0) }
             let window = try await host(card, size: size)
             window.close()

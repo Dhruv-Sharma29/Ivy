@@ -25,6 +25,39 @@ struct CompanionApprovalTests {
         #expect(predicate())
     }
 
+    @Test("the compact card approves only a detail it shows in full; anything longer goes to the full card")
+    func compactCardShowsWhatItApproves() async throws {
+        func card(_ detail: String) -> ConfirmationRequest {
+            ConfirmationRequest(toolName: "file_op", title: "File Operation", prompt: "?", detail: detail)
+        }
+        let limit = ConfirmationCardView.compactDetailLimit
+        let short = card("Action: delete\nTarget Path: /tmp/a.txt")
+        let longest = card(String(repeating: "x", count: limit.characters))
+        let tooLong = card(String(repeating: "x", count: limit.characters + 1))
+        let maxLines = card(Array(repeating: "l", count: limit.lines).joined(separator: "\n"))
+        let tooManyLines = card(Array(repeating: "l", count: limit.lines + 1).joined(separator: "\n"))
+        #expect(ConfirmationCardView.canApprove(short, compact: true))
+        #expect(ConfirmationCardView.canApprove(longest, compact: true))
+        #expect(ConfirmationCardView.canApprove(maxLines, compact: true))
+        #expect(!ConfirmationCardView.canApprove(tooLong, compact: true), "a file write's content would be cut off")
+        #expect(!ConfirmationCardView.canApprove(tooManyLines, compact: true))
+        for request in [short, tooLong, tooManyLines] {
+            #expect(ConfirmationCardView.canApprove(request, compact: false), "the full card always shows the detail")
+        }
+
+        var answers: [ConfirmationDecision] = []
+        for request in [short, tooLong] {
+            let view = ConfirmationCardView(request: request, compact: true) { answers.append($0) }
+            let window = NSWindow(contentRect: CGRect(origin: .zero, size: CompanionView.approvalCardSize),
+                                  styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: view)
+            window.layoutIfNeeded()
+            window.close()
+        }
+        #expect(answers.isEmpty, "rendering answers nothing")
+    }
+
     @Test("only the exact chat request can be answered, even after replacement or repeated clicks")
     func chatResponses() async throws {
         let brain = IvyBrain(client: ApprovalOfflineClient(), credentials: FixedCredentialProvider([:]))

@@ -17,24 +17,80 @@ public struct ConfirmationCardView: View {
         self.onConfirm = onConfirm
     }
 
-    /// The compact card shows only the intent. A request whose exact content must be read is approved only where
-    /// that content is visible: the full card shows `detail` inline, the compact one sends the owner there.
+    /// The longest `detail` the compact card tries to show. Anything longer is approved on the full card.
+    static let compactDetailLimit = (characters: 160, lines: 4)
+
+    /// Nothing is approved without its content on screen. The compact card can approve only a short `detail`, and
+    /// only when the laid-out text fits whole (see `compactBody`); a longer one, or one whose exact text matters most
+    /// (`requiresFullReview`), is approved on the full card, which the compact card offers to open instead.
     static func canApprove(_ request: ConfirmationRequest, compact: Bool) -> Bool {
-        !(compact && request.requiresFullReview)
+        guard compact else { return true }
+        return !request.requiresFullReview && fitsCompact(request.detail)
     }
 
-    private var showsDetailInline: Bool { !compact && request.requiresFullReview }
+    static func fitsCompact(_ detail: String) -> Bool {
+        detail.count <= compactDetailLimit.characters
+            && detail.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).count <= compactDetailLimit.lines
+    }
 
     public var body: some View {
+        Group {
+            if compact { compactBody } else { fullBody }
+        }
+        .padding(compact ? 10 : 12)
+        .tint(IvyTheme.leaf)
+    }
+
+    private var reasonText: some View {
+        Text(compact ? request.companionReason : request.title)
+            .font(.system(size: compact ? 12 : 13, weight: .medium))
+            .foregroundStyle(.primary)
+            .lineLimit(2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .help([request.companionReason, request.title, request.prompt, request.detail].joined(separator: "\n\n"))
+            .accessibilityIdentifier("ivy.approval.reason")
+    }
+
+    /// The real layout decides: "Do it" appears only in the arrangement that shows every line of the detail, and
+    /// `ViewThatFits` picks it only when that whole arrangement fits the card. Otherwise the card offers Review.
+    @ViewBuilder private var compactBody: some View {
+        if Self.canApprove(request, compact: true) {
+            ViewThatFits(in: .vertical) {
+                compactLayout(showingDetail: true)
+                compactLayout(showingDetail: false)
+            }
+        } else {
+            compactLayout(showingDetail: false)
+        }
+    }
+
+    private func compactLayout(showingDetail: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(compact ? request.companionReason : request.title)
-                .font(.system(size: compact ? 12 : 13, weight: .medium))
-                .foregroundStyle(.primary)
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .help([request.companionReason, request.title, request.prompt, request.detail].joined(separator: "\n\n"))
-                .accessibilityIdentifier("ivy.approval.reason")
-            if showsDetailInline {
+            reasonText
+            if showingDetail, !request.detail.isEmpty {
+                Text(verbatim: request.detail)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("ivy.approval.details")
+            }
+            HStack(spacing: 8) {
+                cancelButton
+                if showingDetail {
+                    approveButton
+                    if let category = request.trustCategory { compactGrantMenu(category) }
+                } else {
+                    reviewButton
+                }
+            }
+        }
+    }
+
+    private var fullBody: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            reasonText
+            if request.requiresFullReview {
                 Text(verbatim: request.detail)
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -43,50 +99,42 @@ public struct ConfirmationCardView: View {
                     .accessibilityIdentifier("ivy.approval.details")
             }
             HStack(spacing: 8) {
-                if !compact { Spacer(minLength: 0) }
-                decisionButtons
-                if compact, let category = request.trustCategory {
-                    compactGrantMenu(category)
-                }
+                Spacer(minLength: 0)
+                cancelButton
+                approveButton
             }
-            if !compact, let category = request.trustCategory {
+            if let category = request.trustCategory {
                 TrustGrantButtons(category: category, respond: respond).disabled(hasResponded)
             }
         }
-        .padding(compact ? 10 : 12)
-        .tint(IvyTheme.leaf)
     }
 
-    private var decisionButtons: some View {
-        Group {
-            Button(role: .cancel) {
-                respond(.deny)
-            } label: {
-                Text("Cancel")
-                    .frame(minWidth: compact ? 48 : 64, maxWidth: compact ? .infinity : nil,
-                           minHeight: compact ? 28 : nil)
-            }
-            .companionApprovalButtonStyle(compact: compact, prominent: false)
-            .keyboardShortcut(.escape, modifiers: [])
-            .disabled(hasResponded)
-            .accessibilityHint("Refuses this action. Nothing will run.")
-            .accessibilityIdentifier("ivy.approval.cancel")
-
-            if Self.canApprove(request, compact: compact) {
-                approveButton
-            } else {
-                Button(action: onReview) {
-                    Text("Review…")
-                        .bold()
-                        .frame(minWidth: 48, maxWidth: .infinity, minHeight: 28)
-                }
-                .companionApprovalButtonStyle(compact: compact, prominent: true)
-                // No keyboard shortcut: Command Return must never approve, or even look like it does, from here.
-                .disabled(hasResponded)
-                .accessibilityHint("Opens Ivy to show exactly what will be kept before you approve it.")
-                .accessibilityIdentifier("ivy.approval.review")
-            }
+    private var cancelButton: some View {
+        Button(role: .cancel) {
+            respond(.deny)
+        } label: {
+            Text("Cancel")
+                .frame(minWidth: compact ? 48 : 64, maxWidth: compact ? .infinity : nil,
+                       minHeight: compact ? 28 : nil)
         }
+        .companionApprovalButtonStyle(compact: compact, prominent: false)
+        .keyboardShortcut(.escape, modifiers: [])
+        .disabled(hasResponded)
+        .accessibilityHint("Refuses this action. Nothing will run.")
+        .accessibilityIdentifier("ivy.approval.cancel")
+    }
+
+    private var reviewButton: some View {
+        Button(action: onReview) {
+            Text("Review…")
+                .bold()
+                .frame(minWidth: 48, maxWidth: .infinity, minHeight: 28)
+        }
+        .companionApprovalButtonStyle(compact: compact, prominent: true)
+        // No keyboard shortcut: Command Return must never approve, or even look like it does, from here.
+        .disabled(hasResponded)
+        .accessibilityHint("Opens Ivy to show exactly what this will do before you approve it.")
+        .accessibilityIdentifier("ivy.approval.review")
     }
 
     private var approveButton: some View {
