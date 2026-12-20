@@ -81,7 +81,7 @@ not proof that every proposed feature has shipped. See [CHANGELOG](../CHANGELOG.
 ## Before broader distribution
 
 - Build 24's relaunch Keychain wait came from ad-hoc signing: each rebuild had a new code identity, so
-  Keychain asked again. Since 2026-12-19 local builds use the Apple Development identity that the scripts
+  Keychain asked again. Since 2026-12-19 local builds use a stable local signing identity, which the scripts
   already prefer. After "Always Allow" on each prompt (companion visible, voice replied), a re-signed
   relaunch raised no Keychain prompt. Real dragging and mic/speech grants after a rebuild remain unchecked.
 
@@ -95,7 +95,7 @@ not proof that every proposed feature has shipped. See [CHANGELOG](../CHANGELOG.
 - Test the rebuilt DMG's UI refresh, compact companion Cancel / Do it card and PTT release on hardware.
   The companion card implements tool approval access; the full Phase 20 floating task panel remains pending.
 - Second-Mac launch failure: **resolved for the current build, original cause unconfirmed.** On 2026-12-19
-  the owner reported that the build-24 DMG re-signed with the Apple Development identity and carrying
+  the owner reported that the build-24 DMG re-signed with a stable development identity and carrying
   `LSMinimumSystemVersion` 14.0 (`d59fe09`) launches on another Apple silicon Mac. Device registration was
   ruled out first (no provisioning profile, no restricted entitlements). The old ad-hoc DMG's error was
   never captured, so which change fixed it (signature or minimum-OS key) is not known. Other macOS 14+
@@ -108,9 +108,8 @@ not proof that every proposed feature has shipped. See [CHANGELOG](../CHANGELOG.
 - Reconcile all module-roadmap acceptance criteria against implemented behavior. In particular, the
   interactive region selector still uses a protected temporary capture file that is deleted after reading;
   a fully in-process selector remains future work.
-- Developer ID signing, notarization/stapling and clean-download Gatekeeper checks: not done, by decision
-  on 2026-12-19. Releases stay on the personal Apple Development certificate; see the
-  [hardware checklist](../docs/verification/hardware-checklist.md).
+- Developer ID signing, notarization/stapling and clean-download Gatekeeper checks: not done. Which identity
+  signs a public release is not decided; see the [hardware checklist](../docs/verification/hardware-checklist.md).
 - Publish a GitHub release only when requested; local artifacts/tags do not publish it automatically.
 
 ## Planned computer-control feature

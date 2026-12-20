@@ -6,7 +6,7 @@ Physical checks that offline tests cannot cover. Mock audio, socket and hotkey s
 Each result is pass, fail or n/a, with the date and the Mac it ran on. A result is filled in only after
 the check was run by hand. A fail links its follow-up note.
 
-**Build under test:** 1.1.0 (24), Apple Development-signed (`d59fe09`).
+**Build under test:** 1.1.0 (24), development-signed (`d59fe09`).
 **Before starting:** quit every other Ivy copy, install the build, confirm About shows the build above,
 and check Settings → General shows the push-to-talk shortcut as registered.
 
@@ -30,8 +30,7 @@ and check Settings → General shows the push-to-talk shortcut as registered.
 
 - ~~Second Mac launch failure~~: the new DMG launches on another Mac (owner-reported 2026-12-19); see
   [tasks/remaining.md](../../tasks/remaining.md).
-- ~~Signing certificate~~: decided 2026-12-19. Releases stay signed with the personal Apple Development identity,
-  not notarized. The college certificate can't sign releases; it is optional, for local builds on the owner's Mac.
+- **Release signing**: open. Releases are not notarized, and which identity signs a public release is not decided.
 - **Release v1.1.0** (deferred until the other tasks are done): approve the draft notes in `dist/release-v1.1.0/`.
 - **Computer control (wired in source; real-app acceptance).** Rebuild with `scripts/run-ivy-app.sh`.
   In chat type `/desktop com.apple.calculator add 2 and 2`, read the card, press "Allow control of

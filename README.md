@@ -218,7 +218,7 @@ The Swift package has no third-party package dependencies. Physical-device and c
 
 ### “Apple could not verify…”
 
-The current DMG contains an app signed with an Apple Development identity. It has not been notarized, so Gatekeeper still blocks it on first open. Signature verification checks integrity; it does not establish that Gatekeeper will accept the download.
+The current DMG contains an app signed with a development identity. It has not been notarized, so Gatekeeper still blocks it on first open. Signature verification checks integrity; it does not establish that Gatekeeper will accept the download.
 
 If you trust this build and its source, dismiss the warning with **Done**, open **System Settings → Privacy & Security**, and choose **Open Anyway** for the blocked item. Authenticate and confirm **Open**. The app may require its own approval after the DMG opens. Follow [Apple’s opening instructions](https://support.apple.com/en-us/102445).
 
@@ -248,7 +248,7 @@ From the repository root:
 ./scripts/run-ivy-app.sh
 ```
 
-The script builds a debug app in `.build/Ivy.app`, signs it with an available Apple Development identity (or ad-hoc fallback), and launches it. It replaces any running Ivy process, so finish active work first. Diagnostics go to `~/Library/Logs/Ivy.log`.
+The script builds a debug app in `.build/Ivy.app`, signs it with a local development identity if the Mac has one (or ad-hoc otherwise), and launches it. It replaces any running Ivy process, so finish active work first. Diagnostics go to `~/Library/Logs/Ivy.log`.
 
 Use the signed app bundle for microphone, speech recognition and macOS permission testing. `swift run Ivy` is useful for development, but the project disables speech-recognition interruption under that launch path.
 

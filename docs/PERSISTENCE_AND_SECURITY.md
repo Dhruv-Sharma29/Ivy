@@ -26,8 +26,8 @@ the Keychain automatically; the user saves a key explicitly in Settings (gear â†
 `export â€¦` / `scripts/run-ivy-app.sh` workflows keep working. Remove a Keychain copy with **Remove** (the
 environment fallback, if set, then applies again).
 
-Signing note: Keychain item access is tied to the app's code signature. `scripts/run-ivy-app.sh` signs with an
-Apple Development identity when one exists, so grants survive rebuilds; ad-hoc or unsigned (`swift run`) builds
+Signing note: Keychain item access is tied to the app's code signature. `scripts/run-ivy-app.sh` signs with a
+local development identity when one exists, so grants survive rebuilds; ad-hoc or unsigned (`swift run`) builds
 may trigger a Keychain access prompt after each rebuild.
 
 ## Settings

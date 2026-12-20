@@ -35,7 +35,7 @@ Paths in the Where column are relative to `Sources/`, except paths starting with
 | Workspace UI | Main window (Home, Chat, Library, Tasks), Settings window (9 panes), command bar (⌃⌥⌘K), onboarding, screen annotation overlay | `Ivy/MainWindow/`, `Ivy/Views/`, `Ivy/Companion/CommandBar.swift`, `Ivy/Companion/AnnotationOverlay.swift` | Native render tests |
 | Credentials and data | Keychain credentials, permission status with Settings links, quarantine of corrupt files, diagnostics export, pre-upgrade data backup | `IvyCore/Security/`, `IvyCore/Persistence/` | Offline tests |
 | Evaluations | Eight versioned offline chat/tool fixtures and a JSON report | `Tests/IvyTests/Phase21TaskEvaluationTests.swift`, `scripts/run-task-evaluations.sh` | Offline only; no live-model comparison |
-| Packaging | Release build, signing (Developer ID, Apple Development or ad hoc), DMG with checksum | `scripts/package-release.sh`, `scripts/run-ivy-app.sh` | Local DMG builds; not notarized. `dist/release-v1.1.0/Ivy-1.1.0.dmg` (2026-12-19) is Apple Development-signed; `dist/Ivy-1.1.0.dmg` (2026-10-08) is the older ad-hoc build |
+| Packaging | Release build, signing (Developer ID, Apple Development or ad hoc), DMG with checksum | `scripts/package-release.sh`, `scripts/run-ivy-app.sh` | Local DMG builds; not notarized. `dist/release-v1.1.0/Ivy-1.1.0.dmg` (2026-12-19) is development-signed; `dist/Ivy-1.1.0.dmg` (2026-10-08) is the older ad-hoc build |
 
 ## Known gaps in source
 
