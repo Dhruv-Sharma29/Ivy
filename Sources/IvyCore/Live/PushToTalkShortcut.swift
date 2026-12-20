@@ -1,20 +1,21 @@
 import Combine
 import Foundation
 
-/// Explicit alternatives for the global voice shortcut; neither captures the screen.
+/// Explicit alternatives for the global voice shortcut; neither captures the screen. ⌘⇧Space was the default until
+/// macOS 27 gave it to Apple Intelligence; a saved "commandShiftSpace" no longer decodes, so it falls back to the default.
 public enum PushToTalkShortcut: String, Codable, CaseIterable, Sendable {
-    case commandShiftSpace, controlOptionCommandSpace
+    case controlOptionSpace, controlOptionCommandSpace
 
     public var label: String {
         switch self {
-        case .commandShiftSpace: "⌘⇧Space"
+        case .controlOptionSpace: "⌃⌥Space"
         case .controlOptionCommandSpace: "⌃⌥⌘Space"
         }
     }
 
     public var hotkey: HotkeyShortcut {
         switch self {
-        case .commandShiftSpace: .defaultPushToTalk
+        case .controlOptionSpace: .defaultPushToTalk
         case .controlOptionCommandSpace: HotkeyShortcut(keyCode: 49, modifiers: [.control, .option, .command])
         }
     }

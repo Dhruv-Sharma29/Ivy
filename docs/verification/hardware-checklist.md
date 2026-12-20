@@ -12,8 +12,8 @@ and check Settings → General shows the push-to-talk shortcut as registered.
 
 | # | Check | Steps | Expected | Result |
 |---|---|---|---|---|
-| 1 | Push-to-talk over another app | Focus Safari or TextEdit. Hold ⌘⇧Space, ask a short question, release. | Listening shows while held; mic closes on release; Ivy answers once. | not run |
-| 2 | Interrupt a reply | While Ivy answers, hold ⌘⇧Space again, ask a new question, release. | Old reply stops; new question answered once. | not run |
+| 1 | Push-to-talk over another app | Focus Safari or TextEdit. Hold ⌃⌥Space, ask a short question, release. | Listening shows while held; mic closes on release; Ivy answers once. | not run |
+| 2 | Interrupt a reply | While Ivy answers, hold ⌃⌥Space again, ask a new question, release. | Old reply stops; new question answered once. | not run |
 | 3 | Release edge cases | Quick silent press; release Space before the modifiers; then the reverse; then Stop. | Input closes every time; no extra turn; holding never reconnects. | not run |
 | 4 | Key release during approval | Ask for something that needs approval; release while the card is up. | Card stays; nothing approved; Cancel / Do it still work. | not run |
 | 5 | Built-in microphone | Use the Mac's own mic for checks 1–2. | Recognised and answered. | not run |

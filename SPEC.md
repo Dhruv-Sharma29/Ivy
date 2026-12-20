@@ -550,7 +550,8 @@ Confirmation uses a native sheet in the desktop window or an in-popover confirma
 - Enabling/disabling push-to-talk updates the global registration immediately. Disabling during a held
   press uses the existing release watchdog to close capture without approving or cancelling a reply.
 - Explicit screen attachments and screen-help tools continue using their existing permission and review flow.
-- Build 3 adds a persisted choice of ⌘⇧Space (default) or ⌃⌥⌘Space for voice-only PTT.
+- Build 3 adds a persisted choice of ⌘⇧Space (default) or ⌃⌥⌘Space for voice-only PTT. Since 2026-12-20 the
+  default is ⌃⌥Space, because macOS 27 uses ⌘⇧Space for Apple Intelligence; a saved ⌘⇧Space choice falls back to it.
   Changing the key re-registers immediately and ends any old held press without closing a newer press.
   Production PTT registration requests exclusive ownership; a conflict remains unregistered and its
   error is visible in General settings. Existing settings recover to the default when the choice is

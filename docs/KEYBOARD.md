@@ -7,11 +7,12 @@ release submits speech and closes PTT capture. The removed Pointer feature has n
 or screen-question menu action. Screen Help remains a separate explicit capture action.
 | Keys | Does |
 |---|---|
-| ⌘⇧Space (hold, default) | Push-to-talk: talk while held, Ivy answers when you let go |
+| ⌃⌥Space (hold, default) | Push-to-talk: talk while held, Ivy answers when you let go |
 | ⌃⌥⌘S | "What am I looking at?" — captures the front window, opens Ivy with it attached (during a voice session, shows it to Ivy Live) |
 | ⌃⌥⌘K | Command bar |
 
-In build 3, **General → Voice shortcut** also offers **⌃⌥⌘Space**. Choosing it replaces the default;
+**General → Voice shortcut** also offers **⌃⌥⌘Space**. ⌘⇧Space was the default until macOS 27 gave it to
+Apple Intelligence; a saved ⌘⇧Space choice now falls back to ⌃⌥Space. Choosing ⌃⌥⌘Space replaces the default;
 Ivy listens for one PTT shortcut at a time. The picker applies immediately. General shows registration
 failures, including an already-used shortcut. Quit the conflicting app or choose the other key;
 toggling Push to talk off/on retries. The selected PTT shortcut requests exclusive registration.

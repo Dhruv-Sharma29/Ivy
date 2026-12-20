@@ -99,7 +99,8 @@ struct OnboardingView: View {
             keyRow("Gemini API key", key: .geminiAPIKey, draft: $geminiDraft)
             keyRow("ElevenLabs API key (optional)", key: .elevenLabsAPIKey, draft: $elevenDraft)
         case .voice:
-            Text("Hold \u{2318}\u{21E7}Space anywhere and talk; let go when you're done. Or press the mic in my window.")
+            // Onboarding runs before any shortcut choice, so it names the default.
+            Text("Hold \(IvySettings.defaults.pushToTalkShortcut.label) anywhere and talk; let go when you're done. Or press the mic in my window.")
                 .font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
             Text("For that I need the microphone. macOS will ask you next; I only listen while you hold the keys or a voice session is open.")
                 .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

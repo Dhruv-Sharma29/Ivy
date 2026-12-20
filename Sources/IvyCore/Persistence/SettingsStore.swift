@@ -100,7 +100,7 @@ public struct IvySettings: Codable, Equatable, Sendable {
         echoCancellation: Bool,
         pushToTalkEnabled: Bool,
         showLiveTranscript: Bool,
-        pushToTalkShortcut: PushToTalkShortcut = .commandShiftSpace,
+        pushToTalkShortcut: PushToTalkShortcut = .controlOptionSpace,
         wakeWordEnabled: Bool = false,
         saveVoiceTranscripts: Bool = true,
         autoTitleConversations: Bool = true,

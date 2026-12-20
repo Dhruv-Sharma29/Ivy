@@ -83,7 +83,7 @@ complete capability matrix, fourteen active workstreams (20.12 cancelled) and co
 not shipped; the first milestone is reviewed Calculator/TextEdit control with a shared floating panel.
 
 v1.0 (Phases 1–7) shipped the core: menu-bar chat on Gemini REST, five SafetyGate-guarded macOS tools,
-ElevenLabs TTS, Gemini Live voice (Kore in v1.0; Tavi since v1.1 build 21) with "Hey Ivy" barge-in and idle wake, ⌘⇧Space push-to-talk,
+ElevenLabs TTS, Gemini Live voice (Kore in v1.0; Tavi since v1.1 build 21) with "Hey Ivy" barge-in and idle wake, ⌃⌥Space push-to-talk (⌘⇧Space until 2026-12-20),
 Keychain credentials, persisted settings/history and hardened-runtime packaging. Since 2026-12-19 the
 friend-testing package `dist/release-v1.1.0/Ivy-1.1.0.dmg` is signed with a development identity;
 `dist/Ivy-1.1.0.dmg` and earlier builds were ad hoc. Neither is notarized.

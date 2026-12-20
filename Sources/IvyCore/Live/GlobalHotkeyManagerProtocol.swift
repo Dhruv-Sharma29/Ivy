@@ -31,10 +31,11 @@ public struct HotkeyShortcut: Sendable, Equatable, Hashable {
         self.modifiers = modifiers
     }
 
-    /// Default Push-to-Talk shortcut: Command + Shift + Space (Carbon, zero Accessibility permission required)
+    /// Default Push-to-Talk shortcut: Control + Option + Space (Carbon, zero Accessibility permission required).
+    /// Not ⌘⇧Space: macOS 27 uses it for Apple Intelligence.
     public static let defaultPushToTalk = HotkeyShortcut(
         keyCode: 49, // kVK_Space
-        modifiers: [.command, .shift]
+        modifiers: [.control, .option]
     )
 
     /// "What am I looking at?": Control + Option + Command + S. Not ⌘⇧S, which is Save As in most apps and a

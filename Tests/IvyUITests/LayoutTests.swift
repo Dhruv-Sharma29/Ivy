@@ -115,7 +115,7 @@ struct LayoutTests {
         let directory = URL(fileURLWithPath: "/private/tmp/ivy-ui-review")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         for scheme in [ColorScheme.light, .dark] {
-            settings.settings.pushToTalkShortcut = .commandShiftSpace
+            settings.settings.pushToTalkShortcut = .controlOptionSpace
             status.error = HotkeyError.registrationFailed(-9878).localizedDescription
             try await snapshot(GeneralSettingsSection(settings: settings, shortcutStatus: status)
                 .environment(\.ivyOpaqueSurfaces, true).padding(20).background(IvyTheme.canvas), scheme: scheme,

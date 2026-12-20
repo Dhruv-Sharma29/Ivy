@@ -11,7 +11,7 @@ struct Phase4CGlobalHotkeyTests {
     // MARK: - 1. Registration
     // =========================================================================
 
-    @Test("1. Global hotkey registration succeeds with default Command + Shift + Space shortcut")
+    @Test("1. Global hotkey registration succeeds with default Control + Option + Space shortcut")
     func testRegistrationSucceeds() throws {
         let mockHotkey = MockGlobalHotkeyManager()
         #expect(!mockHotkey.isRegistered)
@@ -20,8 +20,7 @@ struct Phase4CGlobalHotkeyTests {
         #expect(mockHotkey.isRegistered)
         #expect(mockHotkey.registeredShortcut == .defaultPushToTalk)
         #expect(mockHotkey.registeredShortcut?.keyCode == 49) // kVK_Space
-        #expect(mockHotkey.registeredShortcut?.modifiers.contains(.command) == true)
-        #expect(mockHotkey.registeredShortcut?.modifiers.contains(.shift) == true)
+        #expect(mockHotkey.registeredShortcut?.modifiers == [.control, .option])
         #expect(mockHotkey.registrationCount == 1)
     }
 

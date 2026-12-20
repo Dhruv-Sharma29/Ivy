@@ -481,8 +481,7 @@ struct Phase6GlobalHotkeyAndPTTTests {
     func defaultHotkeyUsesCarbonWithoutAccessibility() {
         let shortcut = HotkeyShortcut.defaultPushToTalk
         #expect(shortcut.keyCode == 49) // Space keycode
-        #expect(shortcut.modifiers.contains(.command))
-        #expect(shortcut.modifiers.contains(.shift))
+        #expect(shortcut.modifiers == [.control, .option], "⌃⌥Space; macOS 27 gives ⌘⇧Space to Apple Intelligence")
         // Because keyCode is non-nil, SystemGlobalHotkeyManager routes to Carbon (no Accessibility permission needed)
         #expect(shortcut.keyCode != nil)
     }

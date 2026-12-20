@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Push-to-talk now defaults to ⌃⌥Space (⌃⌥⌘Space stays available). macOS 27 uses ⌘⇧Space for Apple
+  Intelligence, so a saved ⌘⇧Space choice falls back to the new default.
+
 - Local v1.1.0 build 24 lets the visible companion reach the usable screen's top edge.
   AppKit no longer reserves the transparent panel margin above Ivy; existing visible-content
   placement keeps captions and approvals onscreen. Adds native regression tests and the phased

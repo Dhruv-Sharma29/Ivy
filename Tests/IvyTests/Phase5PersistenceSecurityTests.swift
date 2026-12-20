@@ -439,10 +439,12 @@ struct Phase5StartupTests {
         #expect(capture.startCaptureCallCount == 0)
         let decoded = try JSONDecoder().decode(IvySettings.self, from: JSONEncoder().encode(env.settings.settings))
         #expect(decoded.pushToTalkShortcut == .controlOptionCommandSpace)
-        #expect(PushToTalkShortcut.commandShiftSpace.label == "⌘⇧Space")
+        #expect(PushToTalkShortcut.controlOptionSpace.label == "⌃⌥Space")
+        #expect(HotkeyShortcut.defaultPushToTalk == HotkeyShortcut(keyCode: 49, modifiers: [.control, .option]),
+                "⌃⌥Space: macOS 27 gives ⌘⇧Space to Apple Intelligence")
         #expect(PushToTalkShortcut.controlOptionCommandSpace.label == "⌃⌥⌘Space")
         env.settings.settings.pushToTalkEnabled = false
-        env.settings.settings.pushToTalkShortcut = .commandShiftSpace
+        env.settings.settings.pushToTalkShortcut = .controlOptionSpace
         #expect(!hotkey.isRegistered && hotkey.registrationCount == 2)
         env.settings.settings.pushToTalkEnabled = true
         #expect(hotkey.registeredShortcut == .defaultPushToTalk)
@@ -477,10 +479,12 @@ struct Phase5StartupTests {
 
     @Test("missing, unknown and wrongly typed shortcut choices recover to the default")
     func shortcutChoiceCompatibility() throws {
+        // "commandShiftSpace" was the default until macOS 27 gave ⌘⇧Space to Apple Intelligence.
         for text in ["{}", #"{"pushToTalkShortcut":"retired","pushToTalkEnabled":false}"#,
+                     #"{"pushToTalkShortcut":"commandShiftSpace","pushToTalkEnabled":false}"#,
                      #"{"pushToTalkShortcut":3,"pushToTalkEnabled":false}"#] {
             let decoded = try JSONDecoder().decode(IvySettings.self, from: Data(text.utf8))
-            #expect(decoded.pushToTalkShortcut == .commandShiftSpace)
+            #expect(decoded.pushToTalkShortcut == .controlOptionSpace)
             if text != "{}" { #expect(!decoded.pushToTalkEnabled) }
         }
         #expect(HotkeyError.registrationFailed(-9878).localizedDescription.contains("choose another"))

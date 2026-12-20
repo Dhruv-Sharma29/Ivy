@@ -81,7 +81,7 @@ anything on its own.
 ## Voice
 
 Live voice uses Gemini Live with the Tavi voice. Push to talk is on by default (Settings › General). Hold
-⌘⇧Space (or ⌃⌥⌘Space if you picked it in Settings) from any app, speak and release. Releasing submits the
+⌃⌥Space (or ⌃⌥⌘Space if you picked it in Settings) from any app, speak and release. Releasing submits the
 request and closes the push-to-talk microphone. You don't need to hold the keys while Ivy answers.
 
 Hold the shortcut again while Ivy is thinking or speaking to stop that reply and ask something else. A new
