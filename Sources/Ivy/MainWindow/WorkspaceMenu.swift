@@ -1,7 +1,8 @@
 import SwiftUI
 import IvyCore
 
-/// Sidebar footer: which project Ivy's developer tools work in, its commands, and the developer task templates.
+/// Activity's toolbar: which project Ivy's developer tools work in, its commands, and the developer task templates.
+/// The menu bar's Workspace menu has the same items, except "Commands…", which needs this window's sheet.
 struct WorkspaceMenu: View {
     @ObservedObject var workspaces: WorkspaceModel
     @ObservedObject var tasks: TaskEngine
@@ -9,44 +10,15 @@ struct WorkspaceMenu: View {
 
     var body: some View {
         Menu {
-            Section("Workspace") {
-                ForEach(workspaces.workspaces) { workspace in
-                    Button {
-                        workspaces.activate(workspace.id)
-                    } label: {
-                        if workspace.id == workspaces.activeID {
-                            Label(workspace.name, systemImage: "checkmark")
-                        } else {
-                            Text(workspace.name)
-                        }
-                    }
-                }
-                Button("None") { workspaces.activate(nil) }
-                Button("Add Folder…", action: addFolder)
-            }
-            if let active = workspaces.active {
-                Section(active.name) {
-                    Button("Commands…") { editing = active }
-                    Button("Remove from Ivy") { workspaces.remove(active.id) }
-                }
-                Section("Tasks") {
-                    ForEach(DeveloperTemplates.all, id: \.title) { template in
-                        Button(template.title) {
-                            Task { await tasks.start(goal: template.goal(for: active)) }
-                        }
-                        .disabled(tasks.run?.isActive == true)
-                    }
-                }
-            }
+            WorkspaceMenuItems(workspaces: workspaces, tasks: tasks, onEditCommands: { editing = $0 })
         } label: {
-            Label(workspaces.active?.name ?? "No workspace", systemImage: "folder")
-                .font(.callout)
+            Label(workspaces.active?.name ?? "No Workspace", systemImage: "folder")
+                .labelStyle(.titleAndIcon)
                 .lineLimit(1)
                 .truncationMode(.middle)
         }
-        .menuStyle(.borderlessButton)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .help(workspaces.context ?? "Pick the project Ivy's git, build and test tools work in")
+        .accessibilityLabel("Workspace: \(workspaces.active?.name ?? "none")")
         .sheet(item: $editing) { workspace in
             WorkspaceCommandsSheet(workspaces: workspaces, workspace: workspace)
         }
@@ -54,6 +26,39 @@ struct WorkspaceMenu: View {
             Button("OK", role: .cancel) { workspaces.dismissError() }
         } message: {
             Text(workspaces.lastError ?? "")
+        }
+    }
+}
+
+/// The workspace choice and the developer tasks, for the toolbar menu and the menu bar.
+struct WorkspaceMenuItems: View {
+    @ObservedObject var workspaces: WorkspaceModel
+    @ObservedObject var tasks: TaskEngine
+    /// "Commands…" appears only where a sheet can edit them.
+    var onEditCommands: ((Workspace) -> Void)?
+
+    var body: some View {
+        Section("Workspace") {
+            ForEach(workspaces.workspaces) { workspace in
+                Toggle(workspace.name, isOn: Binding(get: { workspace.id == workspaces.activeID },
+                                                     set: { if $0 { workspaces.activate(workspace.id) } }))
+            }
+            Button("None") { workspaces.activate(nil) }
+            Button("Add Folder…", action: addFolder)
+        }
+        if let active = workspaces.active {
+            Section(active.name) {
+                if let onEditCommands { Button("Commands…") { onEditCommands(active) } }
+                Button("Remove from Ivy") { workspaces.remove(active.id) }
+            }
+            Section("Tasks") {
+                ForEach(DeveloperTemplates.all, id: \.title) { template in
+                    Button(template.title) {
+                        Task { await tasks.start(goal: template.goal(for: active)) }
+                    }
+                    .disabled(tasks.run?.isActive == true)
+                }
+            }
         }
     }
 
@@ -78,7 +83,7 @@ private struct WorkspaceCommandsSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Commands for \(workspace.name)").font(.headline)
             Text("Ivy asks before running any of these, every time. Detected kinds: \(workspace.kinds.isEmpty ? "none" : workspace.kinds.map(\.rawValue).joined(separator: ", ")).")
-                .font(.system(size: 11)).foregroundStyle(.secondary)
+                .font(IvyTheme.labelFont).foregroundStyle(.secondary)
             ForEach(Workspace.commandNames, id: \.self) { name in
                 HStack {
                     Text(name).frame(width: 50, alignment: .leading)

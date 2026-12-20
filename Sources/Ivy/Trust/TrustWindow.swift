@@ -37,10 +37,13 @@ enum TrustSection: String, CaseIterable, Identifiable {
 /// What Ivy may do without asking, what it remembers, the Mac permissions it has, and your data.
 struct TrustWindowView: View {
     let environment: IvyAppEnvironment
+    /// Shows Ivy's menu bar and Dock icon while this window is open.
+    let activationPolicy: WindowActivationPolicy?
     @AppStorage var selection: TrustSection
 
-    init(environment: IvyAppEnvironment, defaults: UserDefaults = .standard) {
+    init(environment: IvyAppEnvironment, defaults: UserDefaults = .standard, activationPolicy: WindowActivationPolicy? = nil) {
         self.environment = environment
+        self.activationPolicy = activationPolicy
         _selection = AppStorage(wrappedValue: .allowed, TrustSection.storageKey, store: defaults)
     }
 
@@ -63,6 +66,8 @@ struct TrustWindowView: View {
         .navigationSubtitle(selection.rawValue)
         .frame(minWidth: 640, minHeight: 440)
         .tint(IvyTheme.ivy)
+        .onAppear { activationPolicy?.opened(.trust) }
+        .onDisappear { activationPolicy?.closed(.trust) }
         .accessibilityIdentifier("ivy.trust")
     }
 

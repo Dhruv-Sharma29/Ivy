@@ -15,12 +15,12 @@ struct ToolCardView: View {
             VStack(alignment: .leading, spacing: 12) {
                 if let category = execution.allowedByGrant {
                     Label("Allowed by your standing grant (\(category)). Revoke it in Trust › Allowed without asking.", systemImage: "checkmark.shield")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(IvyTheme.labelFont).foregroundStyle(.secondary)
                 }
-                Text("Arguments").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Text("Arguments").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                 Text(execution.arguments).font(IvyTheme.codeFont).textSelection(.enabled)
                 if let output = execution.output {
-                    Text("Output").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Text("Output").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                     Text(output).font(IvyTheme.codeFont).textSelection(.enabled)
                 } else {
                     Text("Waiting for approval or running…").foregroundStyle(.secondary)
@@ -40,8 +40,8 @@ struct ToolCardView: View {
                 Spacer()
                 if execution.status == .running { ProgressView().controlSize(.mini) }
                 Label(execution.status.rawValue.capitalized, systemImage: symbol)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(execution.status == .failed ? Color.red : Color.secondary)
+                    .font(IvyTheme.labelFont)
+                    .foregroundStyle(execution.status == .failed ? IvyTheme.danger : Color.secondary)
             }
             .frame(minHeight: 28)
         }

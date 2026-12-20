@@ -11,8 +11,11 @@ struct SidebarView: View {
     @ObservedObject var workspaces: WorkspaceModel
     /// The day the timeline is grouped against; fixed in tests.
     var now: () -> Date = Date.init
+    /// The macOS 14 search field; set in tests to exercise it on newer systems.
+    let usesHeaderSearchField: Bool
 
-    init(model: ActivityModel, now: @escaping () -> Date = Date.init) {
+    init(model: ActivityModel, now: @escaping () -> Date = Date.init,
+         usesHeaderSearchField: Bool = ActivitySearch.needsHeaderField) {
         let environment = model.environment
         self.model = model
         self.library = environment.library
@@ -21,6 +24,7 @@ struct SidebarView: View {
         self.liveVoiceCoordinator = environment.liveCoordinator
         self.workspaces = environment.workspaces
         self.now = now
+        self.usesHeaderSearchField = usesHeaderSearchField
     }
 
     private var openConversation: ActivityRow {
@@ -41,14 +45,11 @@ struct SidebarView: View {
 
     var body: some View {
         timeline(groups)
-        .searchable(text: $model.query, placement: .sidebar, prompt: "Search conversations and tasks")
-        .modifier(ActivitySearchFocus(isFocused: $model.isSearchFocused))
-        .safeAreaInset(edge: .bottom) {
-            WorkspaceMenu(workspaces: workspaces, tasks: tasks)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-        }
+        .modifier(ActivitySearch(query: $model.query, isFocused: $model.isSearchFocused, usesHeaderField: usesHeaderSearchField))
         .toolbar {
+            ToolbarItem {
+                WorkspaceMenu(workspaces: workspaces, tasks: tasks)
+            }
             ToolbarItem {
                 Toggle(isOn: $model.showsArchived) { Label("Show Archived", systemImage: "archivebox") }
                     .help(model.showsArchived ? "Show the timeline" : "Show archived conversations")
@@ -145,6 +146,8 @@ struct SidebarView: View {
 struct ActivityRowView: View {
     let row: ActivityRow
     var onStop: (() -> Void)?
+    /// `.increased` on the selected row, whose ivy fill hides amber and green (1.04:1).
+    @Environment(\.backgroundProminence) private var prominence
 
     var body: some View {
         HStack(spacing: 8) {
@@ -154,16 +157,16 @@ struct ActivityRowView: View {
                     if !row.subtitle.isEmpty {
                         Text(row.subtitle)
                             .font(IvyTheme.labelFont)
-                            .foregroundStyle(row.needsAttention ? IvyTheme.attention : .secondary)
+                            .foregroundStyle(Self.subtitleColor(for: row, prominence: prominence))
                             .lineLimit(1)
                     }
                 }
             } icon: {
                 Image(systemName: row.symbol)
-                    .foregroundStyle(Self.iconColor(for: row))
+                    .foregroundStyle(Self.iconColor(for: row, prominence: prominence))
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel(row.needsAttention ? "Approval waiting: \(row.subtitle)" : "\(row.title), \(row.subtitle)")
+            .accessibilityLabel(Self.accessibilityLabel(for: row))
             Spacer(minLength: 0)
             if let onStop {
                 Button("Stop", role: .destructive, action: onStop)
@@ -175,33 +178,69 @@ struct ActivityRowView: View {
         .help(row.title)
     }
 
-    /// One colour, one meaning: amber needs you, red failed, grey was stopped, Ivy green for the rest.
-    static func iconColor(for row: ActivityRow) -> Color {
+    /// One colour, one meaning: amber needs you, red failed, grey was stopped, Ivy green for the rest. On a selected
+    /// row everything is `.primary`, the only colour that reads on the selection.
+    static func iconColor(for row: ActivityRow, prominence: BackgroundProminence = .standard) -> Color {
+        if prominence == .increased { return .primary }
         if row.needsAttention { return IvyTheme.attention }
         switch row.task?.phase {
-        case .finished(.failed)?: return IvyTheme.dangerRed
+        case .finished(.failed)?: return IvyTheme.danger
         case .finished(.cancelled)?: return .secondary
         default: return IvyTheme.ivy
         }
     }
+
+    static func subtitleColor(for row: ActivityRow, prominence: BackgroundProminence = .standard) -> Color {
+        if prominence == .increased { return .primary }
+        return row.needsAttention ? IvyTheme.attention : .secondary
+    }
+
+    /// The kind and pinned state come first, so VoiceOver says what the symbol shows.
+    static func accessibilityLabel(for row: ActivityRow) -> String {
+        if row.needsAttention { return "Approval waiting: \(row.subtitle)" }
+        let kind = row.task != nil ? "Task" : "Conversation"
+        let pinned = row.conversation?.isPinned == true ? ", pinned" : ""
+        return row.subtitle.isEmpty ? "\(kind)\(pinned): \(row.title)" : "\(kind)\(pinned): \(row.title), \(row.subtitle)"
+    }
 }
 
-/// ⌘F focuses the sidebar's search field. `searchFocused` needs macOS 15; on 14 the field is still one click away.
-struct ActivitySearchFocus: ViewModifier {
+/// The sidebar's search field, and ⌘F to focus it. `searchFocused` needs macOS 15; on 14 the field is a plain header
+/// `TextField`, which `@FocusState` can focus.
+struct ActivitySearch: ViewModifier {
+    @Binding var query: String
     @Binding var isFocused: Bool
+    /// The macOS 14 path; set in tests to exercise it on newer systems.
+    var usesHeaderField = ActivitySearch.needsHeaderField
     @FocusState private var focused: Bool
 
+    static var needsHeaderField: Bool {
+        if #available(macOS 15, *) { false } else { true }
+    }
+
+    static let prompt = "Search conversations and tasks"
+
     func body(content: Self.Content) -> some View {
-        focusable(content)
+        field(content)
             .onChange(of: isFocused, initial: true) { focused = isFocused }
             .onChange(of: focused) { isFocused = focused }
     }
 
-    @ViewBuilder private func focusable(_ content: Self.Content) -> some View {
-        if #available(macOS 15, *) {
-            content.searchFocused($focused)
-        } else {
+    @ViewBuilder private func field(_ content: Self.Content) -> some View {
+        if !usesHeaderField, #available(macOS 15, *) {
             content
+                .searchable(text: $query, placement: .sidebar, prompt: Self.prompt)
+                .searchFocused($focused)
+        } else {
+            content.safeAreaInset(edge: .top, spacing: 0) {
+                TextField(Self.prompt, text: $query, prompt: Text(Self.prompt))
+                    .textFieldStyle(.roundedBorder)
+                    .labelsHidden()
+                    .focused($focused)
+                    .onExitCommand { query = "" }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .accessibilityIdentifier("ivy.activity.search")
+            }
         }
     }
 }

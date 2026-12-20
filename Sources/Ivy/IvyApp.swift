@@ -35,7 +35,8 @@ struct IvyApp: App {
         // Audible cue that Ivy woke up and is now listening for the request (like Siri's chime).
         environment.wakeWord.onWake = { NSSound(named: "Tink")?.play() }
         IvyAppDelegate.shutdown = { await environment.shutdown() }
-        let mainWindowController = MainWindowController(proactive: environment.proactive, startsInBackground: true) {
+        let mainWindowController = MainWindowController(proactive: environment.proactive, startsInBackground: true,
+                                                        activationPolicy: .shared) {
             IvyAppDelegate.companion?.showForBackground()
         }
         self.mainWindowController = mainWindowController
@@ -65,7 +66,7 @@ struct IvyApp: App {
     }
 
     var body: some Scene {
-        Window("Ivy", id: "main") {
+        Window("Activity", id: "main") {
             IvyWindowRoot(environment: environment, windowController: mainWindowController)
         }
         .defaultSize(width: 1080, height: 760)
@@ -74,9 +75,13 @@ struct IvyApp: App {
         .ivyCompanionLaunch()
         .commands {
             SidebarCommands()
-            IvyConversationCommands()
+            CommandGroup(after: .sidebar) {
+                ActivityCommandButtons(.view, model: activity, openActivity: openActivity)
+            }
+            IvyConversationCommands(activity: activity, openActivity: openActivity)
             CommandGroup(replacing: .newItem) {
                 ActivityCommandButtons(.file, model: activity, openActivity: openActivity)
+                // Unlike Close, this keeps the window's unsent draft.
                 Button("Work in Background") { MainWindowController.shared?.workInBackground() }
             }
             CommandGroup(after: .textEditing) {
@@ -84,6 +89,10 @@ struct IvyApp: App {
             }
             CommandMenu("Task") {
                 ActivityCommandButtons(.task, model: activity, openActivity: openActivity)
+                ActivityCommandButtons(.review, model: activity, openActivity: openActivity)
+            }
+            CommandMenu("Workspace") {
+                WorkspaceMenuItems(workspaces: environment.workspaces, tasks: environment.tasks)
             }
         }
 
@@ -95,10 +104,9 @@ struct IvyApp: App {
                 .keyboardShortcut("o")
             Button("Work in Background") { MainWindowController.shared?.workInBackground() }
             Button("New Conversation", action: activity.newConversation)
+            ActivityCommandButtons(.review, model: activity, openActivity: openActivity)
             Divider()
-            if liveVoiceCoordinator.state.isLive {
-                Button("End Voice Session") { Task { await liveVoiceCoordinator.stopSession() } }
-            }
+            ActivityCommandButtons(.voice, model: activity, openActivity: openActivity)
             Button("Trust…", action: TrustWindow.show)
             SettingsLink { Text("Settings…") }
                 .keyboardShortcut(",")
@@ -112,7 +120,7 @@ struct IvyApp: App {
         .menuBarExtraStyle(.menu)
 
         Window("Trust", id: TrustWindow.id) {
-            TrustWindowView(environment: environment)
+            TrustWindowView(environment: environment, activationPolicy: .shared)
         }
         .defaultSize(width: 820, height: 600)
         .windowResizability(.contentMinSize)
@@ -166,9 +174,14 @@ extension Scene {
 }
 
 struct IvyConversationCommands: Commands {
+    let activity: ActivityModel
+    let openActivity: () -> Void
     @FocusedBinding(\.ivyChatInstructions) private var editingInstructions
     var body: some Commands {
         CommandMenu("Conversation") {
+            ActivityCommandButtons(.conversation, model: activity, openActivity: openActivity)
+            ActivityCommandButtons(.voice, model: activity, openActivity: openActivity)
+            Divider()
             Button("Chat Instructions…") { editingInstructions = true }
                 .disabled(editingInstructions == nil)
         }

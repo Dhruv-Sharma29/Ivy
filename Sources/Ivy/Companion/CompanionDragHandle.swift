@@ -27,12 +27,14 @@ struct CompanionDragHandle: NSViewRepresentable {
     let onDrop: () -> Void
     var onLayout: (CGRect) -> Void = { _ in }
     var isInteractive = true
+    var canEndVoice = false
+    var canStopTask = false
 
     func makeNSView(context: Context) -> CompanionDragSurface {
         let view = CompanionDragSurface()
         view.setAccessibilityElement(false) // The enclosing SwiftUI button supplies the accessible action.
         if isInteractive {
-            view.toolTip = "Drag Ivy to move. Click to open. Right-click for actions."
+            view.toolTip = "Drag Ivy to move. Click to open Activity. Right-click for actions."
             view.installMenu()
         }
         return view
@@ -47,13 +49,17 @@ struct CompanionDragHandle: NSViewRepresentable {
         view.onMoving = onMoving
         view.onDrop = onDrop
         view.onLayout = onLayout
+        view.canEndVoice = canEndVoice
+        view.canStopTask = canStopTask
         view.reportContentFrame()
     }
 }
 
 @MainActor
-final class CompanionDragSurface: NSView {
+final class CompanionDragSurface: NSView, NSMenuItemValidation {
     var isInteractive = true
+    var canEndVoice = false
+    var canStopTask = false
     var onOpen: (() -> Void)?
     var onEndVoice: (() -> Void)?
     var onStopTask: (() -> Void)?
@@ -124,13 +130,22 @@ final class CompanionDragSurface: NSView {
 
     func installMenu() {
         let menu = NSMenu()
-        for (title, action) in [("Open Ivy", #selector(openIvy)), ("End Voice Session", #selector(endVoice)),
+        for (title, action) in [("Open Activity", #selector(openIvy)), ("End Voice Session", #selector(endVoice)),
                                 ("Stop Task", #selector(stopTask)), ("Hide for Now", #selector(hideIvy))] {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
             item.target = self
             menu.addItem(item)
         }
         self.menu = menu
+    }
+
+    /// End Voice Session and Stop Task are greyed out when there is nothing to end or stop.
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        switch item.action {
+        case #selector(endVoice): canEndVoice
+        case #selector(stopTask): canStopTask
+        default: true
+        }
     }
 
     @objc func openIvy() { onOpen?() }

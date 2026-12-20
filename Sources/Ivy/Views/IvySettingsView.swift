@@ -86,7 +86,7 @@ struct IvySettingsView: View {
             Section {
                 Toggle("Open Ivy at login", isOn: openAtLogin)
                 CredentialRow(key: .geminiAPIKey, credentials: environment.credentials) { environment.brain.refreshCredentialStatus() }
-                Button("Show introduction") {
+                Button("Show Introduction") {
                     environment.onboarding.restart()
                     OnboardingWindowController.shared?.show()
                 }
@@ -97,12 +97,14 @@ struct IvySettingsView: View {
             }
 
             Section {
-                Button("Privacy, memory and permissions are in Trust…", action: TrustWindow.show)
+                Button("Open Trust", action: TrustWindow.show)
                     .buttonStyle(.link)
             } footer: {
-                Text("Ivy \(IvyVersion.displayVersion)")
-                    .frame(maxWidth: .infinity)
-                    .textSelection(.enabled)
+                VStack(spacing: 8) {
+                    Text("Save history, apps never shown to Ivy, memory and Mac permissions are in Trust.")
+                    Text("Ivy \(IvyVersion.displayVersion)").textSelection(.enabled)
+                }
+                .frame(maxWidth: .infinity)
             }
         }
         .formStyle(.grouped)

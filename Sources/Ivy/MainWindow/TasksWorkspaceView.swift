@@ -25,7 +25,7 @@ struct TasksWorkspaceView: View {
                                 HStack {
                                     Spacer(minLength: 32)
                                     VStack(alignment: .trailing, spacing: 6) {
-                                        Text("You").font(.caption).foregroundStyle(.secondary)
+                                        Text("You").font(IvyTheme.labelFont).foregroundStyle(.secondary)
                                         Text(run.goal).textSelection(.enabled)
                                             .padding(14).background(IvyTheme.indigo.opacity(0.10), in: RoundedRectangle(cornerRadius: IvyTheme.bubbleRadius))
                                     }
@@ -72,7 +72,7 @@ struct TasksWorkspaceView: View {
                     placeholder: session.selectedRun == nil ? "Describe a task…" : "Plan a follow-up…",
                     onSend: send)
                 Text(blocked ? "You can draft a task now. Finish or stop the active request before sending it." : "Send a goal to draft a plan. Review it before choosing Run this plan.")
-                    .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 24).padding(.bottom, 12)
+                    .font(IvyTheme.labelFont).foregroundStyle(.secondary).padding(.horizontal, 24).padding(.bottom, 12)
             }
             .frame(maxWidth: 900).frame(maxWidth: .infinity)
             .ivyGlassGroup()
@@ -97,7 +97,7 @@ struct TaskReportView: View {
                     .font(.callout.weight(.medium)).foregroundStyle(IvyTheme.moss)
                 if showsGoal { Text(run.goal).font(.title2.weight(.semibold)).textSelection(.enabled) }
                 Text(run.finishedAt ?? run.createdAt, format: .dateTime.month(.abbreviated).day().year().hour().minute())
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(IvyTheme.labelFont).foregroundStyle(.secondary)
             }
             Divider()
             TaskFlowDiagram(steps: run.plan.steps, phase: run.phase)

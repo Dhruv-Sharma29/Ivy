@@ -32,7 +32,7 @@ struct YourDataSection: View {
                 Text("Save conversations")
                 Text("Keep your chats, and what was said by voice, on this Mac.")
             }
-            Button("Delete all conversations…", role: .destructive) { confirmingDelete = true }
+            Button("Delete All Conversations…", role: .destructive) { confirmingDelete = true }
                 .disabled(!canDeleteAll)
                 .confirmationDialog("Delete all \(library.entries.count) conversations?", isPresented: $confirmingDelete) {
                     Button("Delete All", role: .destructive, action: deleteAll)
@@ -43,7 +43,7 @@ struct YourDataSection: View {
                 Text("An approval is waiting. Answer it before deleting conversations.").foregroundStyle(.secondary)
             }
             if let error = library.lastError {
-                Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                Text(error).foregroundStyle(IvyTheme.danger).fixedSize(horizontal: false, vertical: true)
             }
         } header: {
             Text("Conversation history")
@@ -58,8 +58,8 @@ struct YourDataSection: View {
         }
         Section {
             HStack(spacing: 12) {
-                Button("Export diagnostics…", action: exportDiagnostics)
-                Button("Show data folder") {
+                Button("Export Diagnostics…", action: exportDiagnostics)
+                Button("Show Data Folder") {
                     NSWorkspace.shared.open(FileConversationStore.defaultDirectory.deletingLastPathComponent())
                 }
             }

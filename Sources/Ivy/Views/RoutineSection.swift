@@ -20,8 +20,8 @@ struct RoutineSection: View {
             if part != .switchAndTime {
                 if let notice = routines.notice {
                     HStack(alignment: .top) {
-                        Text(notice).font(.caption).foregroundStyle(.red)
-                        Button("Dismiss", action: routines.dismissNotice).font(.caption)
+                        Text(notice).font(IvyTheme.labelFont).foregroundStyle(IvyTheme.danger)
+                        Button("Dismiss", action: routines.dismissNotice).font(IvyTheme.labelFont)
                     }
                 }
                 waitingList
@@ -47,21 +47,21 @@ struct RoutineSection: View {
                             .accessibilityLabel(Calendar.current.weekdaySymbols[day - 1])
                     }
                 }
-                Text("No days picked means every day.").font(.caption).foregroundStyle(.secondary)
+                Text("No days picked means every day.").font(IvyTheme.labelFont).foregroundStyle(.secondary)
                 ForEach(RoutineStep.allCases, id: \.self) { step in
                     Toggle(step.displayName, isOn: stepBinding(routine, step))
                 }
             }
             HStack {
-                Button("Run now") { Task { await runNow(routine.id) } }
+                Button("Run Now") { Task { await runNow(routine.id) } }
                     .disabled(routines.runningID != nil)
-                Text("Only reads; anything risky waits for your review below.").font(.caption).foregroundStyle(.secondary)
+                Text("Only reads; anything risky waits for your review below.").font(IvyTheme.labelFont).foregroundStyle(.secondary)
             }
             let recent = Array(routine.history.suffix(7).reversed())
             if !recent.isEmpty {
                 Text("Last runs").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
                 ForEach(recent) { run in
-                    Text(Self.describe(run)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    Text(Self.describe(run)).font(IvyTheme.labelFont).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
         }
@@ -71,15 +71,15 @@ struct RoutineSection: View {
         VStack(alignment: .leading, spacing: 3) {
             Text("Waiting for your review").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
             if routines.approvals.isEmpty {
-                Text("Nothing. Routines never run risky actions; they'd wait here.").font(.caption).foregroundStyle(.secondary)
+                Text("Nothing. Routines never run risky actions; they'd wait here.").font(IvyTheme.labelFont).foregroundStyle(.secondary)
             }
             ForEach(routines.approvals) { approval in
                 // Rebuilt from the tool and its arguments; the saved file holds no display text.
                 let card = routines.card(for: approval)
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(verbatim: card?.title ?? approval.toolName).font(.caption.weight(.medium))
-                        Text(verbatim: card?.detail ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                        Text(verbatim: card?.title ?? approval.toolName).font(IvyTheme.labelFont)
+                        Text(verbatim: card?.detail ?? "").font(IvyTheme.labelFont).foregroundStyle(.secondary).lineLimit(3)
                     }
                     Spacer()
                     Button("Review") { Task { await routines.review(approval.id) } }
@@ -87,7 +87,7 @@ struct RoutineSection: View {
                         .help("Shows the usual approval card in the conversation")
                     Button("Dismiss") { routines.dismiss(approval.id) }
                 }
-                .font(.caption)
+                .font(IvyTheme.labelFont)
             }
         }
     }

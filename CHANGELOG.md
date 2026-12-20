@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- UI v2 accessibility and copy pass. Approvals: every new approval or plan is announced to VoiceOver ("Ivy needs
+  your approval: …"); the companion's compact card is announced as a modal "Approval required" group and the
+  sheet's title is a heading. The text being approved is now 12 pt primary on the compact card (it was 11 pt
+  secondary, 3.95:1); the card's budget grows from 150 to 170 pt so the same details still fit, its surface now
+  hugs its content from the top, and the sheet's small labels are 11 pt. **Review Approval…** (⌘⇧Return) in the
+  menu bar and on Summon's approval line opens Activity on the approval and never answers it; with VoiceOver or
+  Full Keyboard Access on, Activity always comes forward. On a selected timeline row the amber, red and green
+  symbols and subtitles turn primary (they measured 1.04:1). Ivy now shows its menu bar and a Dock icon while
+  Activity or Trust is open, with a new Conversation menu (Pin, Rename…, Archive, Export, Delete…, Start Voice
+  Session, Attach…, Chat Instructions…), View › Show Archived, a Workspace menu, and Review Approval… in the
+  Task menu; the workspace picker moves from the sidebar footer to the toolbar. ⌘F now focuses search on macOS 14
+  as well. A new `danger` colour carries error text (6.5:1 on white, where system red is 3.57:1); warnings use
+  amber `attention`, whose light value is nudged to (0.63, 0.355, 0) so it reads 4.5:1 on `sprout`; good states
+  are primary text with a green symbol. Increase Contrast draws an edge on opaque surfaces, nothing on the new
+  surfaces is under 11 pt, and the settings choice cards move keyboard focus with the arrow keys. User bubbles,
+  Copy buttons and the storage notice use a plain fill instead of glass. Copy: the window is titled "Activity",
+  the companion offers "Open Activity", voice reads "Start Voice Session" / "End Voice Session" everywhere,
+  grant text points to Trust › Allowed without asking, Settings ends with "Open Trust", and buttons use title
+  case (Delete All Conversations…, Export Diagnostics…, Show Data Folder, Watch a Folder…, Revoke All, Delete
+  All, Move into Memory, Forget Them, Show Introduction, Run Now, Always Allow…). The companion's menu greys out
+  End Voice Session and Stop Task when they don't apply. The unused `IvySidebarBackground` is deleted.
+
 - UI v2 Presence. The companion keeps its character and moods; around it, the status pill, caption bubble and
   compact approval card take the UI v2 tokens. While an approval waits, the pill reads "Needs approval" in amber
   (it now stays visible above the compact card) and the card has an amber edge. The approval symbol is the same

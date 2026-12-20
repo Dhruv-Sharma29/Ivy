@@ -11,8 +11,8 @@ enum IvyTheme {
     static let sprout = adaptive(light: (0.90, 0.95, 0.91), dark: (0.16, 0.25, 0.19))
     /// Secondary accent for information (never an action).
     static let indigo = adaptive(light: (0.22, 0.33, 0.66), dark: (0.55, 0.67, 0.96))
-    /// A pending approval or a risk.
-    static let attention = adaptive(light: (0.64, 0.36, 0.00), dark: (0.98, 0.72, 0.30))
+    /// A pending approval, a risk or a warning. Light is nudged from (0.64, 0.36, 0.00) so it reads at 4.5:1 on `sprout`.
+    static let attention = adaptive(light: (0.63, 0.355, 0.00), dark: (0.98, 0.72, 0.30))
     /// The one symbol for "an approval is waiting", in `attention`, on every surface that shows it.
     static let attentionSymbol = "exclamationmark.triangle.fill"
     static let moss = adaptive(light: (0.22, 0.31, 0.54), dark: (0.72, 0.78, 0.90))
@@ -21,6 +21,9 @@ enum IvyTheme {
     static let sidebar = adaptive(light: (0.94, 0.95, 0.96), dark: (0.13, 0.14, 0.16))
     static let sectionAccent = moss
     static let riskAmber = attention
+    /// Error text and symbols: 4.5:1 or more on canvas and surface, where system red is 3.57:1 on white.
+    static let danger = adaptive(light: (0.72, 0.11, 0.11), dark: (1.0, 0.50, 0.47))
+    /// Destructive buttons only; text and status use `danger`.
     static let dangerRed = Color.red
 
     static let cardRadius: CGFloat = 12

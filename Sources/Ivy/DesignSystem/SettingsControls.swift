@@ -1,5 +1,19 @@
 import SwiftUI
 
+/// A good state: `.primary` words with a green symbol (green text measures 2.22:1 on white).
+struct PositiveLabel: View {
+    let title: String
+    var systemImage = "checkmark.circle.fill"
+
+    var body: some View {
+        Label {
+            Text(title).foregroundStyle(.primary)
+        } icon: {
+            Image(systemName: systemImage).foregroundStyle(IvyTheme.ivy)
+        }
+    }
+}
+
 /// One consistent surface and spacing rhythm for every Settings pane.
 struct SettingsCard<Content: View>: View {
     let title: String
@@ -41,7 +55,7 @@ struct SettingsDisclosureStyle: DisclosureGroupStyle {
                     configuration.label.font(.body.weight(.medium))
                     Spacer()
                     Image(systemName: configuration.isExpanded ? "chevron.up" : "chevron.down")
-                        .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        .font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -132,6 +146,8 @@ struct SettingsChoiceCards<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [(value: Value, title: String, detail: String)]
     @Environment(\.isEnabled) private var isEnabled
+    /// The card with keyboard focus, if any. The arrow keys move the selection, and focus moves with it.
+    @FocusState private var focused: Value?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -155,6 +171,7 @@ struct SettingsChoiceCards<Value: Hashable>: View {
         .accessibilityLabel(title)
         .onKeyPress(.leftArrow) { isEnabled && moveSelection(by: -1) ? .handled : .ignored }
         .onKeyPress(.rightArrow) { isEnabled && moveSelection(by: 1) ? .handled : .ignored }
+        .onChange(of: selection) { if focused != nil { focused = selection } }
     }
 
     private func optionButton(_ option: (value: Value, title: String, detail: String)) -> some View {
@@ -168,13 +185,14 @@ struct SettingsChoiceCards<Value: Hashable>: View {
                         .font(.callout).foregroundStyle(selected ? IvyTheme.ivy : Color.secondary)
                         .accessibilityHidden(true)
                 }
-                Text(option.detail).font(.caption).foregroundStyle(.secondary)
+                Text(option.detail).font(IvyTheme.labelFont).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(12).frame(maxWidth: .infinity, minHeight: 66, alignment: .leading)
             .contentShape(RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(SettingsChoiceButtonStyle(selected: selected))
+        .focused($focused, equals: option.value)
         .accessibilityLabel(title + ", " + option.title)
         .accessibilityHint(option.detail)
         .accessibilityAddTraits(selected ? .isSelected : [])

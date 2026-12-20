@@ -25,6 +25,27 @@ struct ThemeTokenTests {
         }
     }
 
+    @Test("danger text, and attention on sprout, read at 4.5:1 or more in every appearance; system colours don't")
+    func dangerAndAttentionOnSproutContrast() throws {
+        for name in Self.appearances {
+            let appearance = try #require(NSAppearance(named: name))
+            for (surfaceName, background) in [("canvas", IvyTheme.canvas), ("surface", IvyTheme.surface)] {
+                let ratio = Self.contrast(IvyTheme.danger, on: background, appearance: appearance)
+                #expect(ratio >= 4.5, "danger on \(surfaceName) in \(name.rawValue): \(ratio)")
+            }
+            let attention = Self.contrast(IvyTheme.attention, on: IvyTheme.sprout, appearance: appearance)
+            #expect(attention >= 4.5, "attention on sprout in \(name.rawValue): \(attention)")
+        }
+        let light = try #require(NSAppearance(named: .aqua))
+        let dark = try #require(NSAppearance(named: .darkAqua))
+        #expect(Self.close(Self.rgb(IvyTheme.danger, light), (0.72, 0.11, 0.11)))
+        #expect(Self.close(Self.rgb(IvyTheme.danger, dark), (1.0, 0.50, 0.47)))
+        // Why the tokens exist: system green, orange and red text fail on white.
+        for system in [Color.green, .orange, .red] {
+            #expect(Self.contrast(system, on: IvyTheme.surface, appearance: light) < 4.5)
+        }
+    }
+
     @Test("labels on an ivy fill: white, canvas and onIvy on light ivy; canvas and onIvy on dark ivy")
     func textOnIvyContrast() throws {
         let light = try #require(NSAppearance(named: .aqua))

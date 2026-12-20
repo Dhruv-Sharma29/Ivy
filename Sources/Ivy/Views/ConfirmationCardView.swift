@@ -19,6 +19,7 @@ public struct ConfirmationCardView: View {
 
     /// The longest `detail` the compact card tries to show. Anything longer is approved on the full card.
     static let compactDetailLimit = (characters: 160, lines: 4)
+    static let compactDetailFont = Font.system(size: 12)
 
     /// Nothing is approved without its content on screen. The compact card can approve only a short `detail`, and
     /// only when the laid-out text fits whole (see `compactBody`); a longer one, or one whose exact text matters most
@@ -68,9 +69,10 @@ public struct ConfirmationCardView: View {
         VStack(alignment: .leading, spacing: 8) {
             reasonText
             if showingDetail, !request.detail.isEmpty {
+                // What is being approved: full-strength text (secondary measured 3.95:1 on the light surface).
                 Text(verbatim: request.detail)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .font(Self.compactDetailFont)
+                    .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("ivy.approval.details")
@@ -196,18 +198,21 @@ struct TrustGrantButtons: View {
             Button(Self.sessionTitle(category)) { respond(.allowForSession) }
                 .help("Ivy may \(category.displayName) without asking until it quits, for at most 8 hours.")
                 .accessibilityIdentifier("ivy.approval.allowSession")
-            Button("Always allow…") { confirmingAlways = true }
-                .help("Ivy may \(category.displayName) without asking until you revoke it in Settings › Permissions.")
+            Button("Always Allow…") { confirmingAlways = true }
+                .help("Ivy may \(category.displayName) without asking until you revoke it in \(Self.revokePlace).")
                 .accessibilityIdentifier("ivy.approval.allowAlways")
         }
         .controlSize(.small)
         .confirmationDialog("Always allow Ivy to \(category.displayName) without asking?", isPresented: $confirmingAlways) {
-            Button("Always allow") { respond(.allowAlways) }
+            Button("Always Allow") { respond(.allowAlways) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("You can revoke this at any time in Settings › Permissions › Trust.")
+            Text("You can revoke this at any time in \(Self.revokePlace).")
         }
     }
+
+    /// Where standing answers are listed and revoked.
+    static let revokePlace = "Trust › \(TrustSection.allowed.rawValue)"
 
     static func sessionTitle(_ category: TrustCategory) -> String {
         "Allow for this session: \(category.displayName)"

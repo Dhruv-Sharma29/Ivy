@@ -56,7 +56,7 @@ struct OnboardingView: View {
             content
             Spacer(minLength: 0)
             if let message = model.message {
-                Text(message).font(.system(size: 12)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                Text(message).font(.system(size: 12)).foregroundStyle(IvyTheme.attention).fixedSize(horizontal: false, vertical: true)
             }
             controls
         }

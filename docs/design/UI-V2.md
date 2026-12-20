@@ -54,12 +54,14 @@ against Ivy's canvas.
 | `ivy` | (0.12, 0.40, 0.20) | (0.40, 0.74, 0.46) | Primary actions, selection, focus, links | 6.6:1 on light canvas; 7.3:1 on dark canvas; white text on light `ivy` 7.0:1; dark-canvas text on dark `ivy` 7.3:1 |
 | `sprout` | (0.90, 0.95, 0.91) | (0.16, 0.25, 0.19) | Selected-row and badge fill | `ivy` text on `sprout`: 6.1:1 light, 4.9:1 dark |
 | `indigo` | today's `leaf` | today's `leaf` | Secondary accent (links in chat, info badges) | unchanged |
-| `attention` | (0.64, 0.36, 0.00) | (0.98, 0.72, 0.30) | Pending approval, risk (amber) | text must measure at least 4.5:1; verify in tests |
-| `danger` | system red | system red | Destructive buttons only | system |
+| `attention` | (0.63, 0.355, 0.00) | (0.98, 0.72, 0.30) | Pending approval, risk, warnings (amber) | at least 4.5:1 on canvas, surface and `sprout`; verified in tests |
+| `danger` | (0.72, 0.11, 0.11) | (1.0, 0.50, 0.47) | Error text and symbols | at least 4.5:1 on canvas and surface; verified in tests |
+| `dangerRed` | system red | system red | Destructive buttons only | system |
 | `canvas`, `surface`, `sidebar` | unchanged | unchanged | Window backgrounds | unchanged |
 
 - Use semantic system colours (`.primary`, `.secondary`, `Divider()`) everywhere else.
-- Use one colour for one meaning. Green means "go / Ivy", amber means "needs you", red means "destructive".
+- Use one colour for one meaning. Green means "go / Ivy", amber means "needs you", red means "destructive" or an
+  error. Good states are `.primary` text with a green symbol.
 - Increase Contrast keeps the existing adaptive handling in `IvyTheme.adaptive`.
 
 **Type.** Use system San Francisco only. Four sizes:
@@ -112,7 +114,7 @@ The companion character, its sprite sheets and its moods stay exactly as they ar
 ### 3. Activity
 
 ```
-┌ Ivy ──────────────────────────────────────────────────────────────────┐
+┌ Activity ─────────────────────────────────────────────────────────────┐
 │ [search conversations and tasks]          │  conversation / task detail │
 │ NOW                                       │  …                          │
 │  ⚠ Approval waiting                       │  ┌ approval sheet ────────┐ │

@@ -14,10 +14,19 @@ final class MainWindowController: ObservableObject {
     private var windowCloseSubscription: AnyCancellable?
     private weak var window: NSWindow?
     private let onBackground: () -> Void
+    private let activationPolicy: WindowActivationPolicy?
     @Published private(set) var isWorkingInBackground = false
+    /// Speaks each new approval with VoiceOver, whichever surface shows it. Replaced in tests.
+    var announce: @MainActor (String) -> Void = MainWindowController.postAnnouncement
+    /// VoiceOver and Full Keyboard Access, read when an approval arrives. Replaced in tests.
+    var assistiveTechnology: @MainActor () -> (voiceOver: Bool, fullKeyboardAccess: Bool) = {
+        (NSWorkspace.shared.isVoiceOverEnabled, NSApp.isFullKeyboardAccessEnabled)
+    }
 
-    init(proactive: ProactiveEngine, startsInBackground: Bool = false, onBackground: @escaping () -> Void) {
+    init(proactive: ProactiveEngine, startsInBackground: Bool = false, activationPolicy: WindowActivationPolicy? = nil,
+         onBackground: @escaping () -> Void) {
         self.onBackground = onBackground
+        self.activationPolicy = activationPolicy
         self.isWorkingInBackground = startsInBackground
         promptSubscription = proactive.$pendingPrompt
             .compactMap { $0 }
@@ -53,11 +62,13 @@ final class MainWindowController: ObservableObject {
 
     private func enterBackground() {
         isWorkingInBackground = true
+        activationPolicy?.closed(.activity)
         onBackground()
     }
 
     func show() {
         isWorkingInBackground = false
+        activationPolicy?.opened(.activity)
         openWindow?()
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate()
@@ -73,16 +84,33 @@ final class MainWindowController: ObservableObject {
 
     /// Activity comes forward when a new approval arrives. If the user is in another app and the request came from
     /// voice, or Activity is hidden, the companion's compact card is the surface instead and focus stays put. With
-    /// "Show Ivy on screen" off there is no companion, so Activity always comes forward.
+    /// "Show Ivy on screen" off there is no companion, so Activity always comes forward. So it does with VoiceOver or
+    /// Full Keyboard Access on: the floating card never takes focus, so they couldn't reach it.
     nonisolated static func bringsForward(isLive: Bool, isWorkingInBackground: Bool, appIsActive: Bool,
-                                          companionVisible: Bool) -> Bool {
-        appIsActive || !companionVisible || !(isLive || isWorkingInBackground)
+                                          companionVisible: Bool, voiceOver: Bool = false,
+                                          fullKeyboardAccess: Bool = false) -> Bool {
+        appIsActive || !companionVisible || voiceOver || fullKeyboardAccess || !(isLive || isWorkingInBackground)
     }
 
-    func approvalArrived(isLive: Bool, appIsActive: Bool, companionVisible: Bool) {
+    /// Runs once per request or plan. The announcement goes first, so it is spoken even when focus stays put.
+    func approvalArrived(isLive: Bool, appIsActive: Bool, companionVisible: Bool, reason: String = "") {
+        announce(Self.announcement(reason))
+        let assistive = assistiveTechnology()
         guard Self.bringsForward(isLive: isLive, isWorkingInBackground: isWorkingInBackground,
-                                 appIsActive: appIsActive, companionVisible: companionVisible) else { return }
+                                 appIsActive: appIsActive, companionVisible: companionVisible,
+                                 voiceOver: assistive.voiceOver, fullKeyboardAccess: assistive.fullKeyboardAccess) else { return }
         show()
+    }
+
+    nonisolated static func announcement(_ reason: String) -> String {
+        reason.isEmpty ? "Ivy needs your approval." : "Ivy needs your approval: \(reason)"
+    }
+
+    static func postAnnouncement(_ text: String) {
+        NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested, userInfo: [
+            .announcement: text,
+            .priority: NSAccessibilityPriorityLevel.high.rawValue,
+        ])
     }
 
     /// The same chat and voice requests the companion shows (`CompanionApproval.pending`), and every plan waiting
@@ -92,17 +120,17 @@ final class MainWindowController: ObservableObject {
         let requests = environment.brain.$pendingConfirmation.combineLatest(environment.liveCoordinator.$pendingConfirmation)
             .map { CompanionApproval.pending(chat: $0, live: $1) }
             .removeDuplicates()
-            .compactMap { $0?.isLive }
+            .compactMap { $0.map { (isLive: $0.isLive, reason: $0.request.companionReason) } }
         let plans = environment.tasks.$run
-            .map { $0?.phase == .awaitingApproval ? $0?.id : nil }
-            .removeDuplicates()
+            .map { run in run?.phase == .awaitingApproval ? run.map { ($0.id, $0.goal) } : nil }
+            .removeDuplicates { $0?.0 == $1?.0 }
             .compactMap { $0 }
-            .map { _ in false }
+            .map { (isLive: false, reason: ActivityModel.planReason($0.1)) }
         approvalSubscription = requests.merge(with: plans)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self, settings = environment.settings] isLive in
-                self?.approvalArrived(isLive: isLive, appIsActive: isAppActive(),
-                                      companionVisible: settings.settings.companionEnabled)
+            .sink { [weak self, settings = environment.settings] arrival in
+                self?.approvalArrived(isLive: arrival.isLive, appIsActive: isAppActive(),
+                                      companionVisible: settings.settings.companionEnabled, reason: arrival.reason)
             }
     }
 }

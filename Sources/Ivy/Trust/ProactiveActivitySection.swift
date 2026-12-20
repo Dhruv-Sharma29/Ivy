@@ -17,17 +17,17 @@ struct ProactiveActivitySection: View {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(trigger.message).lineLimit(2)
-                        Text(Self.describe(trigger)).font(.caption).foregroundStyle(.secondary)
+                        Text(Self.describe(trigger)).font(IvyTheme.labelFont).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button("Remove") { proactive.remove(trigger.id) }
                         .accessibilityLabel("Remove \(trigger.message)")
                 }
             }
-            Button("Watch a folder…", action: watchFolder)
+            Button("Watch a Folder…", action: watchFolder)
                 .help("Notify me when something new appears in a folder I choose")
             if let errorText {
-                Text(errorText).foregroundStyle(.red)
+                Text(errorText).foregroundStyle(IvyTheme.danger)
             }
         } header: {
             Text("Waiting to notify you")
@@ -41,7 +41,7 @@ struct ProactiveActivitySection: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(entry.message).lineLimit(2)
                     Text("\(entry.date.formatted(date: .abbreviated, time: .shortened)) · \(Self.outcome(entry.outcome)) · \(entry.reason)")
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        .font(IvyTheme.labelFont).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
         } header: {

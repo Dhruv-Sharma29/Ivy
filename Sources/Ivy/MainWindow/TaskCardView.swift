@@ -15,7 +15,7 @@ struct TaskCardView: View {
                     Image(systemName: icon(run.phase)).foregroundStyle(color(run.phase))
                     Text(expanded ? "Task plan" : run.goal).font(expanded ? .headline : .system(size: 12, weight: .semibold)).lineLimit(2)
                     Spacer()
-                    Text(phaseText(run.phase)).font(expanded ? .caption : .system(size: 10)).foregroundStyle(.secondary)
+                    Text(phaseText(run.phase)).font(expanded ? IvyTheme.labelFont : .system(size: 11)).foregroundStyle(.secondary)
                 }
 
                 if run.phase == .planning {
@@ -41,9 +41,9 @@ struct TaskCardView: View {
                                 }
                             }
                             if case .failed(let why) = step.status {
-                                Text(why).font(expanded ? .callout : .system(size: 10)).foregroundStyle(.red).lineLimit(3)
+                                Text(why).font(expanded ? .callout : .system(size: 11)).foregroundStyle(IvyTheme.danger).lineLimit(3)
                             } else if case .skipped(let why) = step.status {
-                                Text(why).font(expanded ? .callout : .system(size: 10)).foregroundStyle(.secondary).lineLimit(2)
+                                Text(why).font(expanded ? .callout : .system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
                             } else if step.status == .running, let output = step.output, !output.isEmpty {
                                 Text(output.suffix(200)).font(.system(size: 9, design: .monospaced)).foregroundStyle(.secondary).lineLimit(3)
                             }
@@ -56,7 +56,7 @@ struct TaskCardView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         ForEach(review.lines, id: \.self) { Text($0) }
                     }
-                    .font(expanded ? .callout : .system(size: 10))
+                    .font(expanded ? .callout : .system(size: 11))
                     .foregroundStyle(.secondary)
                 }
 
@@ -76,7 +76,7 @@ struct TaskCardView: View {
             case .awaitingApproval:
                 let review = desktopReview(run)
                 if !expanded, review == nil {
-                    Text("Risky steps will still ask you one by one.").font(.system(size: 10)).foregroundStyle(.secondary)
+                    Text("Risky steps will still ask you one by one.").font(.system(size: 11)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button("Cancel", role: .cancel) { engine.cancel() }

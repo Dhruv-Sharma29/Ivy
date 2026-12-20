@@ -20,7 +20,7 @@ struct TrustSettingsSection: View {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Ivy may \(grant.displayName)")
-                        Text(Self.details(grant)).font(.caption).foregroundStyle(.secondary)
+                        Text(Self.details(grant)).font(IvyTheme.labelFont).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 0)
                     Button("Revoke") { revoke(grant) }
@@ -28,7 +28,7 @@ struct TrustSettingsSection: View {
                 }
             }
             if !grants.isEmpty {
-                Button("Revoke all", role: .destructive, action: trust.revokeAll)
+                Button("Revoke All", role: .destructive, action: trust.revokeAll)
             }
         } header: {
             Text("Your answers")

@@ -154,7 +154,8 @@ struct PresenceTests {
         func row(_ outcome: TaskOutcome) -> ActivityRow {
             .task(TaskRun(plan: TaskPlan(goal: "Tidy Downloads", steps: []), phase: .finished(outcome), createdAt: Self.start))
         }
-        #expect(ActivityRowView.iconColor(for: row(.failed)) == IvyTheme.dangerRed)
+        // Fix pass B: errors take `danger` (contrast-safe red); system red is kept for destructive buttons only.
+        #expect(ActivityRowView.iconColor(for: row(.failed)) == IvyTheme.danger)
         #expect(ActivityRowView.iconColor(for: row(.cancelled)) == .secondary)
         #expect(ActivityRowView.iconColor(for: row(.succeeded)) == IvyTheme.ivy)
         #expect(ActivityRowView.iconColor(for: .approval("Run a command", at: Self.start)) == IvyTheme.attention)

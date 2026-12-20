@@ -28,14 +28,14 @@ struct TaskFlowDiagram: View {
                 if step.id != steps.last?.id {
                     VStack(spacing: 0) {
                         Rectangle().frame(width: 1, height: 14)
-                        Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
+                        Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold))
                     }
                     .foregroundStyle(.secondary).frame(height: 24).padding(.leading, 26)
                     .accessibilityHidden(true)
                 }
             }
             Text("Ivy runs one step at a time. Risky actions still need your approval.")
-                .font(.caption).foregroundStyle(.secondary).padding(.top, 12)
+                .font(IvyTheme.labelFont).foregroundStyle(.secondary).padding(.top, 12)
         }
         .accessibilityIdentifier("ivy.task.flow")
     }
@@ -49,7 +49,7 @@ struct TaskFlowNode: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
-                Text(number, format: .number).font(.caption.weight(.semibold))
+                Text(number, format: .number).font(.system(size: 11, weight: .semibold))
                     .frame(width: 24, height: 24)
                     .background(IvyTheme.moss.opacity(0.12), in: Circle()).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
@@ -69,20 +69,20 @@ struct TaskFlowNode: View {
             }
             if !step.dependsOn.isEmpty {
                 Text("Depends on: " + step.dependsOn.joined(separator: ", "))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(IvyTheme.labelFont).foregroundStyle(.secondary)
             }
             DisclosureGroup(isExpanded: .init(get: { expandedDetails || detailsOpen }, set: { detailsOpen = $0 })) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Arguments").font(.caption.weight(.semibold))
-                    Text(arguments).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                    Text("Arguments").font(.system(size: 11, weight: .semibold))
+                    Text(arguments).font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
                     if let output = step.output, !output.isEmpty {
-                        Text("Output").font(.caption.weight(.semibold))
-                        Text(SecretRedactor.redact(output)).font(.system(.caption, design: .monospaced))
+                        Text("Output").font(.system(size: 11, weight: .semibold))
+                        Text(SecretRedactor.redact(output)).font(.system(size: 11, design: .monospaced))
                             .textSelection(.enabled)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
-            } label: { Text("Details").font(.caption) }
+            } label: { Text("Details").font(IvyTheme.labelFont) }
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
         .background(IvyTheme.canvas.opacity(0.55), in: RoundedRectangle(cornerRadius: 14))
@@ -95,7 +95,7 @@ struct TaskFlowNode: View {
     @State private var detailsOpen = false
 
     private var tool: some View {
-        Text(step.tool).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
+        Text(step.tool).font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
     }
 
     private var status: some View {
@@ -104,7 +104,7 @@ struct TaskFlowNode: View {
             else { Image(systemName: symbol).accessibilityHidden(true) }
             Text(statusText)
         }
-        .font(.caption.weight(.medium)).foregroundStyle(color)
+        .font(IvyTheme.labelFont).foregroundStyle(color)
     }
 
     private var statusText: String {

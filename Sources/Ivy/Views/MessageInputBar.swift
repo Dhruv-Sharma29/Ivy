@@ -64,8 +64,8 @@ public struct MessageInputBar: View {
                 }
                 .buttonStyle(ComposerControlStyle())
                 .disabled(!canToggleVoice)
-                .help(isVoiceActive ? "End the live voice session" : "Start a live voice conversation")
-                .accessibilityLabel(isVoiceActive ? "End Voice" : "Voice")
+                .help(VoiceSessionLabel.title(isLive: isVoiceActive))
+                .accessibilityLabel(VoiceSessionLabel.title(isLive: isVoiceActive))
                 .accessibilityIdentifier("ivy.voice")
             }
             Button(action: submit) {
@@ -88,6 +88,11 @@ public struct MessageInputBar: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
     }
+}
+
+/// The one name for starting and ending voice, on every surface and menu.
+enum VoiceSessionLabel {
+    static func title(isLive: Bool) -> String { isLive ? "End Voice Session" : "Start Voice Session" }
 }
 
 /// Quiet icon controls share one target size and immediate pointer feedback.

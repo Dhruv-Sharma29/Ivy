@@ -52,8 +52,8 @@ struct MessageBlocksView: View {
 
     private static func color(_ kind: DiffLineKind) -> Color {
         switch kind {
-        case .added: return .green
-        case .removed: return .red
+        case .added: return IvyTheme.ivy
+        case .removed: return IvyTheme.danger
         case .hunk: return .purple
         case .header: return .secondary
         case .context: return .primary
@@ -80,7 +80,7 @@ private struct CodeBlockView<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(label)
-                    .font(.caption.weight(.semibold))
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
                 if let onApply {
@@ -90,7 +90,7 @@ private struct CodeBlockView<Content: View>: View {
                 }
                 MessageCopyButton(text: text, accessibilityTitle: "Copy \(label)")
                 .buttonStyle(.borderless)
-                .font(.caption.weight(.medium))
+                .font(IvyTheme.labelFont)
                 .frame(minHeight: 28)
                 .foregroundStyle(IvyTheme.moss)
             }
@@ -124,7 +124,7 @@ struct DiffDraftSheet: View {
             Text("Choose the target. Ivy will read the file and request approval before writing. Nothing is sent yet.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             TextField("File path", text: $proposal.path).textFieldStyle(.roundedBorder)
-            if let error = proposal.error { Text(error).foregroundStyle(.red) }
+            if let error = proposal.error { Text(error).foregroundStyle(IvyTheme.danger) }
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel, action: onCancel)

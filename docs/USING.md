@@ -9,17 +9,20 @@ source build (see the [README](../README.md#build-from-source)).
 
 ## Launch, companion and Activity
 
-Opening Ivy starts only the on-screen companion and the menu-bar icon. Ivy has no Dock or Command-Tab entry.
-Click the companion or choose **Open Activity** (⌘O) from the menu bar to open the Activity window.
+Opening Ivy starts only the on-screen companion and the menu-bar icon. Ivy has no Dock or Command-Tab entry
+until you open a window: while Activity or Trust is open, Ivy shows a Dock icon and its own menus (File, Edit,
+View, Conversation, Task and Workspace), and both go away when the last of those windows closes. Click the
+companion or choose **Open Activity** (⌘O) from the menu bar to open the Activity window.
 
 Choose **Work in Background** from the File menu or the menu-bar icon, or close Activity with its red
-button, and Ivy keeps voice and approved tasks running with the companion visible. Approvals then appear on
+button, and Ivy keeps voice and approved tasks running with the companion visible. Work in Background also
+keeps an unsent draft in the composer; closing the window drops it. Approvals then appear on
 the companion, and suggestions don't reopen the window. **Quit Ivy** stops the app. Quit and relaunch after
 installing an update, because closing the window only switches to background work.
 
 ## The Activity window
 
-Activity is one window titled "Ivy": a timeline on the left, and the selected conversation or task on the
+Activity is one window titled "Activity": a timeline on the left, and the selected conversation or task on the
 right. It resizes down to 720×480 and supports full screen.
 
 The timeline starts with **Now**: an **Approval waiting** row (amber) while something needs your answer, the
@@ -29,12 +32,18 @@ marks a conversation, and a task shows its status symbol. Each row has a one-lin
 or the task's status and step.
 
 - Search (⌘F) covers conversations (titles and messages) and tasks (goal, report and status).
-- The archive button in the toolbar shows archived conversations instead of the timeline.
+- The archive button in the toolbar, or View › Show Archived, shows archived conversations instead of the
+  timeline.
 - Right-click a conversation to Pin, Archive, Rename, Export (Markdown or JSON) or Delete. Delete asks first.
+  The **Conversation** menu has the same actions for the selected conversation, plus Start Voice Session /
+  End Voice Session, Attach… (an image or PDF) and Chat Instructions….
+- The toolbar's folder menu (and the **Workspace** menu) picks the project Ivy's developer tools work in and
+  starts the developer tasks.
+- VoiceOver reads each row's kind first, for example "Conversation, pinned: Trip receipts, …".
 - With nothing selected, Activity shows a welcome and the composer. The last conversation or task you selected
   comes back when you reopen Ivy.
-- File › New Conversation (⌘N) and File › New Task, Task › Stop Task (⌘.), and File › Archive and Export act
-  on the selection. Reminders and the activity list stay in Trust › Your data.
+- File › New Conversation (⌘N) and File › New Task, Task › Stop Task (⌘.) and Task › Review Approval… (⌘⇧Return)
+  are in the menu bar; the Conversation menu acts on the selection. Reminders and the activity list stay in Trust › Your data.
 
 While an approval is pending you can't open or start another conversation, or archive or delete the open
 one, because that would cancel the approval.
@@ -52,7 +61,8 @@ nothing, so an idle Ivy costs almost no CPU. Real activity, dragging and Reduce 
 While an approval waits, the pill reads **Needs approval** in amber and the compact card below it has an amber
 edge. Activity's timeline shows "Approval waiting" at the top of Now, and Summon's line shows the same amber
 symbol. With **Show Ivy on screen** off (Settings › Ivy) the companion stays hidden and approvals go to
-Activity, which comes forward.
+Activity, which comes forward. The companion's menu greys out End Voice Session and Stop Task when there is
+nothing to end or stop.
 
 ## Chat
 
@@ -73,8 +83,10 @@ A risky tool call waits for an approval card. There are two places to answer it.
 
 The full card is a sheet on the Activity window. It stays up whatever the timeline selects, and Activity
 comes forward when it arrives, unless you are in another app and the request came from voice or the window
-is hidden: then the companion's card is the place to answer (with **Show Ivy on screen** off, Activity always
-comes forward). A task plan waiting for your OK follows the same rule. The sheet shows the action, an explanation and the details in a scrollable area, such
+is hidden: then the companion's card is the place to answer (with **Show Ivy on screen** off, or with VoiceOver
+or Full Keyboard Access on, Activity always comes forward). Every new approval is announced to VoiceOver ("Ivy
+needs your approval: …") wherever it appears. From the keyboard, **Review Approval…** in the menu bar (⌘⇧Return,
+also on Summon's approval line) opens Activity on the approval; it never answers it. A task plan waiting for your OK follows the same rule. The sheet shows the action, an explanation and the details in a scrollable area, such
 as a calendar event's title and time. Scripts, shell commands and deletes are shown whole. A file write shows
 the first 300 characters and the total length, and a desktop typing card shows a 40-character preview (see T1
 in the [threat model](THREAT-MODEL.md)). **Cancel** and **Do it**
@@ -246,11 +258,11 @@ How each of these resists prompt injection is in the [threat model](THREAT-MODEL
 - **Ivy:** personality, answer length, Show Ivy on screen, and **More about you** (emoji, region, about you,
   favourite apps, custom instructions, `/` shortcuts, and export, import or reset).
 - **Routines:** Morning briefing on or off and its time; under **Days, steps and review**, the days, steps,
-  Run now and what's waiting for your review; briefing calendars (these also drive the heads-up 10 minutes before each event; clear the field to stop
+  Run Now and what's waiting for your review; briefing calendars (these also drive the heads-up 10 minutes before each event; clear the field to stop
   heads-ups), and quiet hours.
-- **General:** Open Ivy at login, the Gemini API key, and Show introduction.
+- **General:** Open Ivy at login, the Gemini API key, and Show Introduction.
 
-The page ends with a link to Trust and Ivy's version and build.
+The page ends with **Open Trust**, a note on what lives in Trust, and Ivy's version and build.
 
 **Trust** (the menu bar's Trust…, or the link in Settings) is a window with four sections. It reopens on the
 last one you used.
@@ -259,9 +271,9 @@ last one you used.
 - **What Ivy remembers:** every fact, with where it came from; edit, delete, delete all, add and export.
 - **Mac permissions:** each permission's state, with Open System Settings beside any not granted, and Open
   Privacy & Security at the bottom.
-- **Your data:** Save conversations, Delete all conversations (asks first; it can't be undone, and it waits
+- **Your data:** Save conversations, Delete All Conversations (asks first; it can't be undone, and it waits
   while an approval is pending), apps never
-  shown to Ivy, Export diagnostics and Show data folder, and the reminders Ivy is holding plus what it did
+  shown to Ivy, Export Diagnostics and Show Data Folder, and the reminders Ivy is holding plus what it did
   on its own.
 
 ## App lookup

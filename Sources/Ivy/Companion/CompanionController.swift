@@ -67,6 +67,9 @@ final class CompanionController: NSObject {
         mood = next
         let displayedMood = hiddenMood == nil ? next : .hidden
         if presentation.mood != displayedMood { presentation.mood = displayedMood }
+        let canEndVoice = e.liveCoordinator.state.isLive, canStopTask = e.tasks.run?.isActive == true
+        if presentation.canEndVoice != canEndVoice { presentation.canEndVoice = canEndVoice }
+        if presentation.canStopTask != canStopTask { presentation.canStopTask = canStopTask }
         panel?.allowsKeyboard = approval != nil
         guard mood.isVisible, hiddenMood == nil else {
             presentation.isMoving = false

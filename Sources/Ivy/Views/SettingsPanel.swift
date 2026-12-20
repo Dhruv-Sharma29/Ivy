@@ -8,12 +8,12 @@ struct PushToTalkRegistrationView: View {
     var body: some View {
         if let error = status.error {
             Label(error, systemImage: "exclamationmark.triangle")
-                .font(.callout).foregroundStyle(.orange)
+                .font(.callout).foregroundStyle(IvyTheme.danger)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("ivy.ptt.registration-error")
         } else {
-            Label("Global shortcut registered", systemImage: "checkmark.circle")
-                .font(.callout).foregroundStyle(.secondary)
+            PositiveLabel(title: "Global shortcut registered", systemImage: "checkmark.circle")
+                .font(.callout)
                 .accessibilityIdentifier("ivy.ptt.registered")
         }
     }
@@ -83,11 +83,11 @@ struct PermissionRow: View {
     private var badge: some View {
         switch state {
         case .authorized:
-            Text("Allowed").font(.callout.weight(.medium)).foregroundStyle(.green)
+            PositiveLabel(title: "Allowed").font(.callout.weight(.medium))
         case .denied:
-            Text("Denied").font(.callout.weight(.medium)).foregroundStyle(.red)
+            Text("Denied").font(.callout.weight(.medium)).foregroundStyle(IvyTheme.danger)
         case .restricted:
-            Text("Restricted").font(.callout.weight(.medium)).foregroundStyle(.orange)
+            Text("Restricted").font(.callout.weight(.medium)).foregroundStyle(IvyTheme.attention)
         case .notDetermined:
             Text("Not requested").font(.callout).foregroundStyle(.secondary)
         case .unsupported:
@@ -131,8 +131,8 @@ struct CredentialRow: View {
             .font(.body)
             if let errorText {
                 Text(errorText)
-                    .font(.caption)
-                    .foregroundStyle(.red)
+                    .font(IvyTheme.labelFont)
+                    .foregroundStyle(IvyTheme.danger)
             }
         }
         .onAppear { source = credentials.source(for: key) }
@@ -142,18 +142,18 @@ struct CredentialRow: View {
     private var statusLabel: some View {
         switch source {
         case .keychain:
-            Label("Saved in Keychain", systemImage: "lock.fill").foregroundStyle(.green)
-                .font(.caption)
+            PositiveLabel(title: "Saved in Keychain", systemImage: "lock.fill")
+                .font(IvyTheme.labelFont)
         case .environment:
-            Label("From environment", systemImage: "terminal").foregroundStyle(.orange)
-                .font(.caption)
+            Label("From environment", systemImage: "terminal").foregroundStyle(IvyTheme.attention)
+                .font(IvyTheme.labelFont)
         case .missing:
-            Label("Not set", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                .font(.caption)
+            Label("Not set", systemImage: "exclamationmark.triangle.fill").foregroundStyle(IvyTheme.attention)
+                .font(IvyTheme.labelFont)
         case .keychainInaccessible:
             Label("Keychain access denied. Paste the key again to fix", systemImage: "lock.trianglebadge.exclamationmark")
-                .foregroundStyle(.red)
-                .font(.caption)
+                .foregroundStyle(IvyTheme.danger)
+                .font(IvyTheme.labelFont)
         }
     }
 

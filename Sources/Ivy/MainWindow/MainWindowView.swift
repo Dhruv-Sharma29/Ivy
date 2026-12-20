@@ -67,7 +67,7 @@ struct ChatPaneView: View {
                 }
                 .font(.callout)
                 .padding(12)
-                .ivyGlass(cornerRadius: 10)
+                .background(IvyTheme.sprout, in: RoundedRectangle(cornerRadius: 10))
             }
             if currentDestination == .home {
                 ScrollView { emptyState.padding(28) }
@@ -86,11 +86,11 @@ struct ChatPaneView: View {
                 if case .error(let reason) = liveVoiceCoordinator.state {
                     Label(reason, systemImage: "exclamationmark.triangle")
                         .font(.callout)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(IvyTheme.danger)
                         .padding(.horizontal, 16)
                 }
                 if liveVoiceCoordinator.state.isLive {
-                    Label("Voice session active. End voice to send a typed message.", systemImage: "waveform")
+                    Label("Voice session active. End the voice session to send a typed message.", systemImage: "waveform")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 16)
@@ -107,7 +107,7 @@ struct ChatPaneView: View {
             .frame(maxWidth: .infinity)
         }
         .ivyWindowBackground()
-        .navigationTitle("Ivy")
+        .navigationTitle("Activity")
         .navigationSubtitle(subtitle)
         .sheet(item: sheetPresentation) { sheet in
             switch sheet {
@@ -208,7 +208,7 @@ struct ChatPaneView: View {
                 .accessibilityLabel("Instructions for this conversation")
             if let instructionsError {
                 Label(instructionsError, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(IvyTheme.danger)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
@@ -430,20 +430,21 @@ struct MessageRowView: View {
             HStack(spacing: 8) {
                 if message.role != .user {
                     Image(systemName: message.isError ? "exclamationmark.triangle" : "leaf")
-                        .foregroundStyle(message.isError ? Color.red : IvyTheme.moss)
+                        .foregroundStyle(message.isError ? IvyTheme.danger : IvyTheme.moss)
                 }
                 Text(message.role == .user ? "You" : "Ivy")
                     .font(.callout.weight(.semibold))
                 Text(message.timestamp.formatted(date: .omitted, time: .shortened))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(IvyTheme.labelFont).foregroundStyle(.secondary)
             }
             if message.role == .user {
                 if !message.text.isEmpty {
                     Text(message.text)
                     .font(.body)
                     .textSelection(.enabled)
-                    .padding(14)
-                    .ivyGlass(cornerRadius: 16, tinted: true)
+                    .padding(12)
+                    // Content, not chrome: a plain fill, no glass.
+                    .background(IvyTheme.sprout, in: RoundedRectangle(cornerRadius: IvyTheme.bubbleRadius))
                 }
                 if !message.attachments.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -471,10 +472,21 @@ struct MessageRowView: View {
         HStack(spacing: 8) {
             MessageCopyButton(text: message.text)
         }
-        .ivyGlassButtonStyle()
-        .controlSize(.regular)
-        .font(.caption)
-        .foregroundStyle(.secondary)
+        .buttonStyle(SproutButtonStyle())
+        .font(IvyTheme.labelFont)
+        .foregroundStyle(.primary)
+    }
+}
+
+/// A content-layer button: a plain `sprout` fill, never glass.
+struct SproutButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(IvyTheme.sprout, in: Capsule())
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .contentShape(Capsule())
     }
 }
 

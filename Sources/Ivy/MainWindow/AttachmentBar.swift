@@ -44,7 +44,7 @@ struct AttachmentBar: View {
                         }
                     }
                     if !tray.attachments.isEmpty {
-                        Text(tray.summary).font(.system(size: 10)).foregroundStyle(.secondary)
+                        Text(tray.summary).font(.system(size: 11)).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -81,14 +81,15 @@ struct AttachmentMenu: View {
             Button("Whole Screen") { Task { await tray.capture(.display) } }
             Button("Select a Region…") { Task { await tray.capture(.region) } }
             Divider()
-            Button("Image or PDF…", action: pickFile)
+            Button("Image or PDF…") { Self.pickFiles(into: tray) }
         } label: {
             Image(systemName: "plus").font(.system(size: 18)).foregroundStyle(.primary)
         }
         .menuIndicator(.hidden)
     }
 
-    private func pickFile() {
+    /// Also the menu bar's Conversation › Attach….
+    static func pickFiles(into tray: AttachmentTray) {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image, .pdf]
         panel.allowsMultipleSelection = true
@@ -117,7 +118,7 @@ struct AttachmentChip: View {
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(attachment.label).font(.system(size: 11)).lineLimit(1)
-                Text(detail).font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1)
+                Text(detail).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
             }
             if let onRemove {
                 Button(action: onRemove) { Image(systemName: "xmark.circle.fill") }

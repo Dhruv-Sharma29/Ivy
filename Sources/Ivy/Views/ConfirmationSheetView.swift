@@ -20,11 +20,12 @@ struct ConfirmationSheetView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Approval required")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(IvyTheme.labelFont).foregroundStyle(.secondary)
                     Text(request.title)
                         .font(.title3.weight(.semibold))
                         .lineLimit(2)
                         .help(request.title)
+                        .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("ivy.approval.reason")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -69,7 +70,7 @@ struct ConfirmationSheetView: View {
             Divider().padding(.horizontal, 20)
             VStack(alignment: .leading, spacing: 12) {
                 Text("Nothing runs until you approve.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(IvyTheme.labelFont).foregroundStyle(.primary)
                 if let category = request.trustCategory {
                     TrustGrantButtons(category: category, respond: respond).disabled(hasResponded)
                 }

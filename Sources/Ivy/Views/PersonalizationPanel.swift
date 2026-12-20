@@ -33,7 +33,7 @@ struct PersonalizationPanel: View {
                 }
                 Button("Save", action: saveAbout).controlSize(.small)
                 Text("No addresses, ID numbers or passwords: Ivy refuses to store them.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(IvyTheme.labelFont).foregroundStyle(.secondary)
             }
 
             DisclosureGroup("Favourite apps") {
@@ -52,7 +52,7 @@ struct PersonalizationPanel: View {
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.secondary.opacity(0.3)))
                 HStack {
                     Text("\(instructions.count)/\(PersonalizationProfile.maxCustomInstructions)")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(IvyTheme.labelFont).foregroundStyle(.secondary)
                     Spacer()
                     Button("Save", action: saveInstructions).controlSize(.small)
                 }
@@ -62,7 +62,7 @@ struct PersonalizationPanel: View {
                 ForEach(model.profile.shortcuts) { shortcut in
                     HStack(alignment: .top) {
                         Text(shortcut.trigger).font(.system(size: 11, design: .monospaced))
-                        Text(shortcut.prompt).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        Text(shortcut.prompt).font(IvyTheme.labelFont).foregroundStyle(.secondary).lineLimit(2)
                         Spacer()
                         Button { model.removeShortcut(shortcut.id) } label: { Image(systemName: "xmark.circle") }
                             .buttonStyle(.plain)
@@ -75,7 +75,7 @@ struct PersonalizationPanel: View {
                     Button("Add", action: addShortcut).controlSize(.small)
                 }
                 Text("Type the shortcut as a message to send its text. It never approves anything for you.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(IvyTheme.labelFont).foregroundStyle(.secondary)
             }
 
             HStack {
@@ -87,15 +87,15 @@ struct PersonalizationPanel: View {
             .controlSize(.small)
 
             if let errorText {
-                Text(errorText).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                Text(errorText).font(IvyTheme.labelFont).foregroundStyle(IvyTheme.danger).fixedSize(horizontal: false, vertical: true)
             } else if let savedText {
-                Text(savedText).font(.caption).foregroundStyle(.green)
+                PositiveLabel(title: savedText).font(IvyTheme.labelFont)
             }
             if let notice = model.notice {
-                Text(notice).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                Text(notice).font(IvyTheme.labelFont).foregroundStyle(IvyTheme.attention).fixedSize(horizontal: false, vertical: true)
             }
             Text("Changes apply to chat now and to the next voice session.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(IvyTheme.labelFont).foregroundStyle(.secondary)
         }
         .font(.body)
         .disclosureGroupStyle(SettingsDisclosureStyle())

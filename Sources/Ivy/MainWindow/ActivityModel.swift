@@ -67,7 +67,19 @@ final class ActivityModel: ObservableObject {
         if let request = environment.liveCoordinator.pendingConfirmation ?? brain.pendingConfirmation {
             return .approval(request.companionReason, at: request.createdAt)
         }
-        return .approval("Review the plan: \(tasks.run?.goal ?? "")", at: tasks.run?.createdAt ?? Date())
+        return .approval(Self.planReason(tasks.run?.goal ?? ""), at: tasks.run?.createdAt ?? Date())
+    }
+
+    nonisolated static func planReason(_ goal: String) -> String { "Review the plan: \(goal)" }
+
+    /// "Review Approval…" (menu bar) and Summon's approval line: opens Activity on the waiting approval, whose sheet
+    /// is where it is answered. This never answers anything itself.
+    var canReviewApproval: Bool { approvalOwner != nil }
+
+    func reviewApproval() {
+        guard canReviewApproval else { return }
+        selection = .approval
+        onShow()
     }
 
     // MARK: - Selection

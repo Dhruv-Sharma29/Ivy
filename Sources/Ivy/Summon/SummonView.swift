@@ -88,8 +88,8 @@ struct SummonView: View {
                         .foregroundStyle(Self.controlColor)
                         .frame(width: 28, height: 28)
                 }
-                .help(live.state.isLive ? "End voice" : "Talk instead")
-                .accessibilityLabel(live.state.isLive ? "End voice" : "Start voice")
+                .help(VoiceSessionLabel.title(isLive: live.state.isLive))
+                .accessibilityLabel(VoiceSessionLabel.title(isLive: live.state.isLive))
                 .accessibilityIdentifier("ivy.summon.voice")
                 .disabled(!live.state.isLive && brain.isThinking)
             }
@@ -129,8 +129,10 @@ struct SummonView: View {
                 Label("Approval waiting in Ivy", systemImage: line.symbol ?? "")
                     .foregroundStyle(IvyTheme.attention)
             }
-            .help("Review it in Activity")
-            .accessibilityHint("Opens Activity, where you can review it")
+            // Opens Activity only. Approving still takes the sheet's own Do it (⌘Return there).
+            .keyboardShortcut(.return, modifiers: [.command, .shift])
+            .help("Review it in Activity (⌘⇧Return)")
+            .accessibilityHint("Opens Activity, where you can review it. Shortcut: Command Shift Return.")
             .accessibilityIdentifier("ivy.summon.approval")
         case .notice(let text):
             Label(text, systemImage: line.symbol ?? "")

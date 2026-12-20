@@ -10,7 +10,7 @@ struct RegionalPreferencesView: View {
                 Label("Region & language", systemImage: "globe")
                     .font(.body.weight(.medium))
                 Spacer()
-                Text("From macOS").font(.caption).foregroundStyle(.secondary)
+                Text("From macOS").font(IvyTheme.labelFont).foregroundStyle(.secondary)
             }
             Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
                 regionalRow("Time zone", value: region.timeZone.replacingOccurrences(of: "_", with: " "))
@@ -19,7 +19,7 @@ struct RegionalPreferencesView: View {
             }
             .font(.callout)
             Text("Ivy follows your Mac’s settings automatically.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(IvyTheme.labelFont).foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("ivy.systemRegion")

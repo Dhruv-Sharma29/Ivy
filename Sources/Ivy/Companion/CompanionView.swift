@@ -8,6 +8,9 @@ final class CompanionPresentation: ObservableObject {
     @Published var caption = ""
     @Published var isMoving = false
     @Published var approval: CompanionApproval?
+    /// Whether the menu's End Voice Session and Stop Task apply right now.
+    @Published var canEndVoice = false
+    @Published var canStopTask = false
 }
 
 /// A small pixel-art character with explicit status. Appearance never changes the approval flow.
@@ -29,8 +32,10 @@ struct CompanionView: View {
     static func panelSize(hasApproval: Bool) -> CGSize {
         hasApproval ? CGSize(width: 280, height: 240 + approvalCardSize.height - 88) : panelSize
     }
-    /// Room for the reason, up to `ConfirmationCardView.compactDetailLimit` of detail, and the buttons.
-    static let approvalCardSize = CGSize(width: 228, height: 150)
+    /// Room for the reason, up to `ConfirmationCardView.compactDetailLimit` of detail, and the buttons. Measured with the
+    /// 12 pt detail: four lines under a two-line reason need 154 pt, and 160 characters under a one-line reason 169 pt
+    /// (at 11 pt both fitted 150). The card's surface is only as tall as its content.
+    static let approvalCardSize = CGSize(width: 228, height: 170)
     /// The compact card's edge: amber, because it needs you.
     static let approvalEdge = IvyTheme.attention
     private var mood: CompanionMood { presentation.mood }
@@ -49,13 +54,19 @@ struct CompanionView: View {
                     ConfirmationCardView(request: approval.request, compact: true, onReview: onOpen) { decision in
                         onConfirm(approval, decision)
                     }
-                    .frame(width: Self.approvalCardSize.width, height: Self.approvalCardSize.height)
+                    // The card's surface hugs the arrangement `ViewThatFits` chose; the fixed slot around it still
+                    // offers the full height to choose in, and keeps the card at its top.
+                    .frame(width: Self.approvalCardSize.width)
                     .ivyGlass(cornerRadius: IvyTheme.cardRadius, forceOpaque: true)
                     .overlay {
                         RoundedRectangle(cornerRadius: IvyTheme.cardRadius).strokeBorder(Self.approvalEdge, lineWidth: 1.5)
                     }
-                    .id(approval.id)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel("Approval required")
+                    .accessibilityAddTraits(.isModal)
                     .accessibilityIdentifier("ivy.companion.approval")
+                    .frame(height: Self.approvalCardSize.height, alignment: .top)
+                    .id(approval.id)
                 }
             }
         }
@@ -82,20 +93,21 @@ struct CompanionView: View {
         }
         .buttonStyle(CompanionButtonStyle())
         .contextMenu {
-            Button("Open Ivy", action: onOpen)
-            Button("End Voice Session", action: onEndVoice)
-            Button("Stop Task", action: onStopTask)
+            Button("Open Activity", action: onOpen)
+            Button("End Voice Session", action: onEndVoice).disabled(!presentation.canEndVoice)
+            Button("Stop Task", action: onStopTask).disabled(!presentation.canStopTask)
             Divider()
             Button("Hide for Now", action: onHide)
         }
-        .help("Drag Ivy to move. Click to open. Right-click for actions.")
+        .help("Drag Ivy to move. Click to open Activity. Right-click for actions.")
         .accessibilityLabel(mood.accessibilityDescription)
-        .accessibilityHint("Click to open Ivy. Drag to move.")
+        .accessibilityHint("Click to open Activity. Drag to move.")
         .accessibilityIdentifier("ivy.companion")
         // Only the character and status pill drag. Approval controls retain normal pointer routing.
         .overlay {
             CompanionDragHandle(onOpen: onOpen, onEndVoice: onEndVoice, onStopTask: onStopTask, onHide: onHide,
-                                onMoving: { presentation.isMoving = $0 }, onDrop: onDrop)
+                                onMoving: { presentation.isMoving = $0 }, onDrop: onDrop,
+                                canEndVoice: presentation.canEndVoice, canStopTask: presentation.canStopTask)
                 .accessibilityHidden(true)
         }
     }
@@ -157,7 +169,8 @@ struct CompanionView: View {
         }
     }
 
-    /// The pill's symbol: amber while an approval waits, red for an error, Ivy green otherwise.
+    /// The pill's symbol: amber while an approval waits, red for an error, Ivy green otherwise. System red reads at
+    /// 3.57:1, enough for a symbol (3:1) but not for text.
     static func statusTint(for mood: CompanionMood) -> Color {
         switch mood {
         case .needsApproval: IvyTheme.attention
@@ -166,10 +179,11 @@ struct CompanionView: View {
         }
     }
 
-    /// The pill's words take the colour only when they need you.
+    /// The pill's words take a colour only when they need you; an error's words use `danger`, which reads as text.
     static func statusText(for mood: CompanionMood) -> Color {
         switch mood {
-        case .needsApproval, .error: statusTint(for: mood)
+        case .needsApproval: statusTint(for: mood)
+        case .error: IvyTheme.danger
         default: .primary
         }
     }

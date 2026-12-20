@@ -33,13 +33,13 @@ struct MemorySection: View {
             }
             addRow
             HStack {
-                Text("\(memory.facts.count) of \(MemoryFact.maxCount) facts").font(.caption).foregroundStyle(.secondary)
+                Text("\(memory.facts.count) of \(MemoryFact.maxCount) facts").font(IvyTheme.labelFont).foregroundStyle(.secondary)
                 Spacer()
                 Button("Export…", action: export)
                 if !memory.facts.isEmpty {
-                    Button("Delete all", role: .destructive) { confirmingDeleteAll = true }
+                    Button("Delete All", role: .destructive) { confirmingDeleteAll = true }
                         .confirmationDialog("Delete everything Ivy remembers?", isPresented: $confirmingDeleteAll) {
-                            Button("Delete all \(memory.facts.count) facts", role: .destructive) { attempt { try memory.deleteAll() } }
+                            Button("Delete All \(memory.facts.count) Facts", role: .destructive) { attempt { try memory.deleteAll() } }
                         } message: {
                             Text("This can't be undone.")
                         }
@@ -49,7 +49,7 @@ struct MemorySection: View {
             // A fact approved in a conversation saved since the section appeared gets its title.
             .onChange(of: memory.facts) { titles = loadConversationTitles() }
             if let errorText {
-                Text(errorText).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                Text(errorText).foregroundStyle(IvyTheme.danger).fixedSize(horizontal: false, vertical: true)
             }
         } header: {
             Text("Memory")
@@ -63,18 +63,18 @@ struct MemorySection: View {
     private var notices: some View {
         if let notice = memory.notice {
             HStack(alignment: .top) {
-                Text(notice).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-                Button("Dismiss", action: memory.dismissNotice).font(.caption)
+                Text(notice).font(IvyTheme.labelFont).foregroundStyle(IvyTheme.attention).fixedSize(horizontal: false, vertical: true)
+                Button("Dismiss", action: memory.dismissNotice).font(IvyTheme.labelFont)
             }
         }
         let waiting = personalization.profile.learnedPreferences.count
         if waiting > 0 {
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(waiting) older preference(s) haven't moved into memory yet. They still apply.")
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(IvyTheme.labelFont).foregroundStyle(IvyTheme.attention)
                 HStack {
-                    Button("Move into memory") { memory.migrate() }
-                    Button("Forget them", role: .destructive) { attempt { try memory.forgetOldPreferences() } }
+                    Button("Move into Memory") { memory.migrate() }
+                    Button("Forget Them", role: .destructive) { attempt { try memory.forgetOldPreferences() } }
                 }
                 .controlSize(.small)
             }
@@ -94,7 +94,7 @@ struct MemorySection: View {
                     Text(verbatim: fact.text)
                 }
                 Text(Self.details(fact, title: fact.origin.conversationID.flatMap { titles[$0] }))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(IvyTheme.labelFont).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
             if editingID == fact.id {
