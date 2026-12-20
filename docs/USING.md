@@ -73,7 +73,8 @@ A risky tool call waits for an approval card. There are two places to answer it.
 
 The full card is a sheet on the Activity window. It stays up whatever the timeline selects, and Activity
 comes forward when it arrives, unless you are in another app and the request came from voice or the window
-is hidden: then the companion's card is the place to answer. The sheet shows the action, an explanation and the details in a scrollable area, such
+is hidden: then the companion's card is the place to answer (with **Show Ivy on screen** off, Activity always
+comes forward). A task plan waiting for your OK follows the same rule. The sheet shows the action, an explanation and the details in a scrollable area, such
 as a calendar event's title and time. Scripts, shell commands and deletes are shown whole. A file write shows
 the first 300 characters and the total length, and a desktop typing card shows a 40-character preview (see T1
 in the [threat model](THREAT-MODEL.md)). **Cancel** and **Do it**
@@ -117,8 +118,10 @@ Voice). Hold
 request and closes the push-to-talk microphone. You don't need to hold the keys while Ivy answers.
 
 A tap is different from a hold. Released within 0.35 seconds with nothing said, the shortcut opens **Summon**
-instead, and nothing is sent to Gemini: the microphone audio of a tap is held back and discarded. A quick press
-where you did speak is still a request.
+instead, and it sends no audio and no request to Gemini: the microphone audio of a tap is held back and
+discarded (the voice connection opens and closes again without a turn). A quick press where you did speak is still
+a request. A tap opens Summon even if voice couldn't start (for example, microphone access is off). During a
+hands-free or "Hey Ivy" session, a tap opens Summon and leaves that session's turn alone.
 
 ### Summon
 
@@ -136,9 +139,10 @@ use it. With **Save conversations** on (Trust › Your data), what Ivy heard is 
 so you can see whether a word was misheard. Ivy is told to expect your Mac's language and accent, to follow
 you when you mix languages (for example Hindi and English), and to ask when it isn't sure what you said.
 
-Hold the shortcut again while Ivy is thinking or speaking to stop that reply and ask something else. A new
-hold also cancels a pending approval; it never approves one. Speech never approves a card. While a card is
-open, voice can stop or cancel, and approval needs a click.
+Hold the shortcut again while Ivy is thinking or speaking to stop that reply and ask something else. While a
+voice approval waits, the shortcut never answers or cancels it: a tap opens Summon, whose line says an approval is
+waiting, and a hold does nothing. Speech never approves a card. While a card is open, voice can stop or cancel,
+and approval needs a click.
 
 Settings › Voice shows whether the shortcut registered. If another app holds it, quit that app or pick the
 other shortcut.
@@ -149,7 +153,7 @@ other shortcut.
 
 | Situation | What Ivy does |
 |---|---|
-| A tap (released within 0.35 seconds, nothing heard) | Sends nothing and opens Summon |
+| A tap (released within 0.35 seconds, nothing heard) | Sends no audio and no request, and opens Summon |
 | A press shorter than half a second with nothing heard | Closes without submitting a voice turn. A longer press is submitted even if you spoke very quietly |
 | Sound was captured, but no transcript, tool call or reply arrived | After 8 seconds, closes with "I couldn't confirm what you said. Please try again." |
 | A recognized request or reply stops making progress | After 15 seconds without progress, closes with "Ivy's voice reply stalled. Please try again." |
@@ -255,7 +259,8 @@ last one you used.
 - **What Ivy remembers:** every fact, with where it came from; edit, delete, delete all, add and export.
 - **Mac permissions:** each permission's state, with Open System Settings beside any not granted, and Open
   Privacy & Security at the bottom.
-- **Your data:** Save conversations, Delete all conversations (asks first; it can't be undone), apps never
+- **Your data:** Save conversations, Delete all conversations (asks first; it can't be undone, and it waits
+  while an approval is pending), apps never
   shown to Ivy, Export diagnostics and Show data folder, and the reminders Ivy is holding plus what it did
   on its own.
 

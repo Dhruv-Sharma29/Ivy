@@ -14,7 +14,7 @@ struct ToolCardView: View {
         DisclosureGroup(isExpanded: $expanded) {
             VStack(alignment: .leading, spacing: 12) {
                 if let category = execution.allowedByGrant {
-                    Label("Allowed by your standing grant (\(category)). Revoke it in Settings › Permissions.", systemImage: "checkmark.shield")
+                    Label("Allowed by your standing grant (\(category)). Revoke it in Trust › Allowed without asking.", systemImage: "checkmark.shield")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Text("Arguments").font(.caption.weight(.semibold)).foregroundStyle(.secondary)

@@ -478,7 +478,7 @@ struct RoutineGateTests {
         h.edit { $0.steps = RoutineStep.allCases }
         await h.engine.tick()
         let steps = try #require(h.briefing.history.last?.steps)
-        #expect(steps[0].outcome == .failed("No calendars are chosen in Proactive settings."))
+        #expect(steps[0].outcome == .failed("No calendars are chosen in Settings › Routines."))
         #expect(steps[1].outcome == .failed("Reminders aren't available."))
         #expect(h.composed == ["Nothing scheduled for today."])
     }

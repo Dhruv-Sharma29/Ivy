@@ -7,8 +7,24 @@ struct YourDataSection: View {
     let environment: IvyAppEnvironment
     @ObservedObject var settings: SettingsModel
     @ObservedObject var library: ConversationLibrary
+    // Observed only so the delete button follows a waiting approval.
+    @ObservedObject private var brain: IvyBrain
+    @ObservedObject private var live: GeminiLiveVoiceCoordinator
+    @ObservedObject private var tasks: TaskEngine
     @State private var exportMessage: String?
     @State private var confirmingDelete = false
+
+    init(environment: IvyAppEnvironment, settings: SettingsModel, library: ConversationLibrary) {
+        self.environment = environment
+        self.settings = settings
+        self.library = library
+        brain = environment.brain
+        live = environment.liveCoordinator
+        tasks = environment.tasks
+    }
+
+    /// Deleting the open conversation clears it, which would silently deny a waiting approval. Answer it first.
+    var canDeleteAll: Bool { !library.entries.isEmpty && !environment.hasPendingApproval }
 
     var body: some View {
         Section {
@@ -17,12 +33,15 @@ struct YourDataSection: View {
                 Text("Keep your chats, and what was said by voice, on this Mac.")
             }
             Button("Delete all conversations…", role: .destructive) { confirmingDelete = true }
-                .disabled(library.entries.isEmpty)
+                .disabled(!canDeleteAll)
                 .confirmationDialog("Delete all \(library.entries.count) conversations?", isPresented: $confirmingDelete) {
                     Button("Delete All", role: .destructive, action: deleteAll)
                 } message: {
                     Text("This permanently removes every saved conversation, archived ones too. It can't be undone.")
                 }
+            if environment.hasPendingApproval {
+                Text("An approval is waiting. Answer it before deleting conversations.").foregroundStyle(.secondary)
+            }
             if let error = library.lastError {
                 Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
             }
@@ -62,7 +81,9 @@ struct YourDataSection: View {
     }
 
     /// Only after the confirmation. Each deletion is `ConversationLibrary.delete`, which reports its own failure.
+    /// An approval that arrived while the dialog was open is never denied this way: nothing is deleted.
     func deleteAll() {
+        guard !environment.hasPendingApproval else { return }
         library.refresh()
         for entry in library.entries { library.delete(entry.id) }
     }

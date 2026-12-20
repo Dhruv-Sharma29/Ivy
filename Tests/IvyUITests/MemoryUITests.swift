@@ -63,7 +63,7 @@ struct MemoryUITests {
         #expect(MemorySection.details(facts[1], title: nil) == "Approved on a card in a conversation that is no longer saved · \(date) · edited \(edited)")
         #expect(MemorySection.details(facts[2], title: nil).hasPrefix("Approved on a card during a voice session in a conversation that is no longer saved"))
         #expect(MemorySection.details(facts[3], title: nil).hasPrefix("Saved before memory existed"))
-        #expect(MemorySection.details(facts[4], title: nil).hasPrefix("Added by you in Settings"))
+        #expect(MemorySection.details(facts[4], title: nil).hasPrefix("Added by you"))
     }
 
     @Test("titles come from saved conversations; empty memory and an unreadable file still render")

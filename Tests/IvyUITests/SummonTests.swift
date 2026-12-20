@@ -14,7 +14,7 @@ struct SummonTests {
     /// A screen far left of every real display, so tests never flash a panel at the owner.
     private static let offscreen = CGRect(x: -10_000, y: 0, width: 1_440, height: 900)
 
-    @Test("tapping the voice shortcut opens Summon and sends nothing to Gemini")
+    @Test("tapping the voice shortcut opens Summon and sends no audio and no request to Gemini")
     func tapOpensPanel() async throws {
         let fixture = try Fixture()
         let summon = fixture.summon
@@ -26,6 +26,68 @@ struct SummonTests {
         await live.endPushToTalk()
         #expect(summon.isVisible)
         #expect(fixture.live.sentAudioChunks.isEmpty && fixture.live.audioInputEndCount == 0 && live.state == .idle)
+        await fixture.tearDown()
+    }
+
+    @Test("a tap while a voice approval waits opens Summon pointing at it, and the approval still waits")
+    func tapDuringVoiceApproval() async throws {
+        let fixture = try Fixture()
+        let live = fixture.environment.liveCoordinator
+        await live.startSession()
+        try await waitFor { live.state == .listening }
+        let request = ConfirmationRequest(toolName: "run_shell", title: "Run a command", prompt: "Fixture only", detail: "date")
+        let answer = Task { await live.handleConfirmation(request) }
+        try await waitFor { live.pendingConfirmation?.id == request.id }
+        await live.beginPushToTalk()
+        fixture.clock.advance(.milliseconds(120))
+        await live.endPushToTalk()
+        #expect(fixture.summon.isVisible && SummonView(summon: fixture.summon).line == .approval)
+        #expect(live.pendingConfirmation?.id == request.id && live.state == .toolConfirmation)
+        live.respondToPendingConfirmation(id: request.id, approved: false)
+        #expect(await answer.value == false)
+        await fixture.tearDown()
+    }
+
+    @Test("a tap doesn't move Activity's selection; a hold past the tap window opens the voice conversation")
+    func tapKeepsActivitySelection() async throws {
+        let fixture = try Fixture()
+        let live = fixture.environment.liveCoordinator
+        let activity = fixture.activity
+        activity.selection = .newTask
+        let window = try await host(ActivityView(model: activity), size: NSSize(width: 900, height: 600))
+        defer { window.close() }
+        await live.beginPushToTalk()
+        try await waitFor { live.state == .listening }
+        try await Task.sleep(for: .milliseconds(50))
+        fixture.clock.advance(.milliseconds(120))
+        await live.endPushToTalk()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(activity.selection == .newTask && live.state == .idle, "a tap's brief connection moves nothing")
+        fixture.summon.hide()
+
+        await live.beginPushToTalk()
+        try await waitFor { live.state == .listening }
+        fixture.clock.advance(.milliseconds(400))
+        let capture = try #require(live.audioCapture as? MockAudioCapture)
+        capture.simulateAudioChunk(Data((0..<640).map { $0.isMultiple(of: 2) ? UInt8(0) : UInt8(64) }))
+        try await waitFor { activity.selection == .conversation(fixture.environment.brain.conversationID) }
+        await live.stopSession()
+        await fixture.tearDown()
+    }
+
+    @Test("the panel's view doesn't keep Summon alive")
+    func noRetainCycle() async throws {
+        let fixture = try Fixture()
+        weak var released: SummonController?
+        do {
+            let summon = SummonController(environment: fixture.environment, activity: fixture.activity,
+                                          screenFrame: { Self.offscreen })
+            summon.show()
+            summon.hide()
+            released = summon
+        }
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(released == nil)
         await fixture.tearDown()
     }
 

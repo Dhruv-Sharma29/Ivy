@@ -41,7 +41,7 @@ struct IvyApp: App {
         self.mainWindowController = mainWindowController
         MainWindowController.shared = mainWindowController
         self.activity = mainWindowController.activity(for: environment)
-        mainWindowController.observeApprovals(brain: environment.brain, liveCoordinator: environment.liveCoordinator)
+        mainWindowController.observeApprovals(environment: environment)
         IvyAppDelegate.openURL = { url in
             guard AppRouter.parse(url) != nil else { return }
             let busy = environment.brain.isThinking || environment.brain.pendingConfirmation != nil

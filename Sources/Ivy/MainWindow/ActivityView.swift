@@ -54,9 +54,10 @@ struct ActivityView: View {
         .tint(IvyTheme.ivy)
         .frame(minWidth: 720, minHeight: 480)
         .onAppear {
-            if liveVoiceCoordinator.state.isLive || router.chatNavigationID != nil { model.showCurrentConversation() }
+            if liveVoiceCoordinator.isLiveRequest || router.chatNavigationID != nil { model.showCurrentConversation() }
         }
-        .onChange(of: liveVoiceCoordinator.state.isLive) { _, live in
+        // Not while a push-to-talk press may still be a tap: its brief connection would move the selection.
+        .onChange(of: liveVoiceCoordinator.isLiveRequest) { _, live in
             if live { model.showCurrentConversation() }
         }
         .onChange(of: router.chatNavigationID) { model.showCurrentConversation() }

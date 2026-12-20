@@ -57,7 +57,7 @@ public struct MemoryFact: Codable, Equatable, Identifiable, Sendable {
             switch self {
             case .chat: return "Approved on a card in \(place)"
             case .voice: return "Approved on a card during a voice session in \(place)"
-            case .settings: return "Added by you in Settings"
+            case .settings: return "Added by you"
             case .migratedPreference: return "Saved before memory existed"
             }
         }

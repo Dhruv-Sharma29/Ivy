@@ -42,7 +42,7 @@ struct IvySettingsView: View {
             } header: {
                 Text("Voice")
             } footer: {
-                Text("Hold the shortcut to speak and release to send, or tap it to type. Spoken answer length applies after restarting Ivy.")
+                Text("Hold the shortcut to speak and release to send, or tap it to type. Spoken answer length applies to the next voice session.")
             }
 
             Section("Ivy") {
@@ -65,6 +65,10 @@ struct IvySettingsView: View {
                 TextField("Briefing calendars", text: $calendarsText, prompt: Text("Calendar names, separated by commas"))
                     .onSubmit(saveCalendars)
                     .onChange(of: calendarsText) { saveCalendars() }
+                    // "Stop these" on a heads-up clears the calendars while this page may be open.
+                    .onChange(of: settings.settings.headsUpCalendars) { _, names in
+                        if Self.calendarNames(calendarsText) != names { calendarsText = names.joined(separator: ", ") }
+                    }
                 Toggle(isOn: quietHours) {
                     Text("Quiet hours")
                     Text("Notifications wait and arrive as one digest afterwards.")
@@ -76,7 +80,7 @@ struct IvySettingsView: View {
             } header: {
                 Text("Routines")
             } footer: {
-                Text("Briefing calendars also drive a heads-up 10 minutes before each event. Clear the field to stop heads-ups. Ivy reads only each event's title and start time.")
+                Text("Briefing calendars also drive a heads-up 10 minutes before each event. Clear the field to stop heads-ups; \"Stop these\" on a heads-up clears it too, which also drops the briefing's calendar step. Ivy reads only each event's title and start time.")
             }
 
             Section {
@@ -126,10 +130,12 @@ struct IvySettingsView: View {
         await environment.proactive.runRoutineNow(id)
     }
 
+    static func calendarNames(_ text: String) -> [String] {
+        text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+    }
+
     private func saveCalendars() {
-        let names = calendarsText.split(separator: ",")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
+        let names = Self.calendarNames(calendarsText)
         if names != settings.settings.headsUpCalendars {
             settings.settings.headsUpCalendars = names
         }

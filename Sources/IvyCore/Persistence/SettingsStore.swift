@@ -44,6 +44,16 @@ public struct IvySettings: Codable, Equatable, Sendable {
     public var companionPlacement: CompanionPlacement?
     /// The first-run introduction has been finished or skipped (Phase 17c). Existing users are marked done.
     public var onboardingCompleted: Bool
+    /// What a v1.1 (`main`) file said about the switches UI v2 removed, read only from such a file and never written
+    /// back. The launch that finds it applies it (`IvyAppEnvironment`) and clears it, which saves the settings without
+    /// the old keys, so it runs once.
+    public var legacyProactive: LegacyProactive?
+
+    /// The v1.1 "Proactive Ivy" master switch and its reminders switch. A missing key counts as on.
+    public struct LegacyProactive: Equatable, Sendable {
+        public var masterOn: Bool
+        public var remindersOn: Bool
+    }
 
     /// Text only and keeping image text are off, and secrets are always masked.
     public var visionPolicy: VisionPolicy {
@@ -88,9 +98,16 @@ public struct IvySettings: Codable, Equatable, Sendable {
         self.onboardingCompleted = onboardingCompleted
     }
 
-    /// v1.1 keys that only seed the Morning briefing routine.
+    /// Everything that is saved. `legacyProactive` never is.
+    private enum CodingKeys: String, CodingKey {
+        case persistConversationHistory, pushToTalkShortcut, wakeWordEnabled, voiceResponseLength, proactiveBriefing,
+             briefingMinutes, briefingIncludesCalendar, headsUpCalendars, quietHoursEnabled, quietStartMinutes,
+             quietEndMinutes, launchAtLogin, visionExcludedApps, companionEnabled, companionPlacement, onboardingCompleted
+    }
+
+    /// v1.1 keys that only seed the Morning briefing routine and the one-time upgrade (`legacyProactive`).
     private enum LegacyKeys: String, CodingKey {
-        case proactiveEnabled, proactiveCalendar
+        case proactiveEnabled, proactiveReminders, proactiveCalendar
     }
 
     /// Missing or wrongly-typed fields fall back to their defaults individually, so an older or
@@ -113,11 +130,15 @@ public struct IvySettings: Codable, Equatable, Sendable {
         voiceResponseLength = other(.voiceResponseLength, d.voiceResponseLength)
         // Files written since UI v2 have no master switch: only a v1.1 "off" folds the briefing off.
         let proactiveWasOn = (try? legacy.decodeIfPresent(Bool.self, forKey: .proactiveEnabled)) ?? true
+        let remindersWereOn = (try? legacy.decodeIfPresent(Bool.self, forKey: .proactiveReminders)) ?? true
+        let calendarWasOn = try? legacy.decodeIfPresent(Bool.self, forKey: .proactiveCalendar)
         proactiveBriefing = other(.proactiveBriefing, d.proactiveBriefing) && proactiveWasOn
         briefingMinutes = minutes(.briefingMinutes, d.briefingMinutes)
         briefingIncludesCalendar = (try? c.decodeIfPresent(Bool.self, forKey: .briefingIncludesCalendar))
-            ?? (try? legacy.decodeIfPresent(Bool.self, forKey: .proactiveCalendar)) ?? d.briefingIncludesCalendar
-        headsUpCalendars = other(.headsUpCalendars, d.headsUpCalendars)
+            ?? calendarWasOn ?? d.briefingIncludesCalendar
+        // Heads-ups are on whenever calendars are named. They were off in v1.1 behind either switch, so they stay off.
+        headsUpCalendars = proactiveWasOn && calendarWasOn != false ? other(.headsUpCalendars, d.headsUpCalendars) : []
+        legacyProactive = legacy.allKeys.isEmpty ? nil : LegacyProactive(masterOn: proactiveWasOn, remindersOn: remindersWereOn)
         quietHoursEnabled = other(.quietHoursEnabled, d.quietHoursEnabled)
         quietStartMinutes = minutes(.quietStartMinutes, d.quietStartMinutes)
         quietEndMinutes = minutes(.quietEndMinutes, d.quietEndMinutes)

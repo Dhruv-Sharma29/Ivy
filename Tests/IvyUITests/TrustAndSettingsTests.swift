@@ -145,6 +145,15 @@ struct TrustAndSettingsTests {
         let window = try await host(page, size: NSSize(width: 620, height: 2000))
         try submit("Work, Family", into: "Calendar names, separated by commas", in: window)
         #expect(store.load().headsUpCalendars == ["Work", "Family"])
+        // "Stop these" on a heads-up clears the calendars while the page is open: the field follows, and stays empty.
+        window.makeFirstResponder(nil) // the owner is in Notification Center, not typing in the field
+        try await Task.sleep(for: .milliseconds(100))
+        model.settings.headsUpCalendars = []
+        try await Task.sleep(for: .milliseconds(100))
+        func textFields(_ view: NSView) -> [NSTextField] { [(view as? NSTextField)].compactMap { $0 } + view.subviews.flatMap(textFields) }
+        let settingsView = try #require(window.contentView)
+        let calendars = try #require(textFields(settingsView).first { $0.placeholderString == "Calendar names, separated by commas" })
+        #expect(calendars.stringValue.isEmpty && store.load().headsUpCalendars.isEmpty)
         try submit("fixture-key", into: Self.secureField, in: window)
         // Quiet hours is on, the routine collapsed: the first time field is "From".
         func pickers(_ view: NSView) -> [NSDatePicker] { [(view as? NSDatePicker)].compactMap { $0 } + view.subviews.flatMap(pickers) }
@@ -163,6 +172,31 @@ struct TrustAndSettingsTests {
         try submit("1Password,  Keychain Access", into: "App names, separated by commas", in: dataWindow)
         dataWindow.close()
         #expect(store.load().visionExcludedApps == ["1Password", "Keychain Access"])
+        await fixture.environment.shutdown()
+    }
+
+    @Test("Delete all is unavailable while an approval waits, and never deletes (or denies it) if one arrived meanwhile")
+    func deleteAllWaitsForApproval() async throws {
+        let fixture = try Fixture()
+        let library = fixture.environment.library
+        #expect(library.entries.count == 1)
+        let data = YourDataSection(environment: fixture.environment, settings: fixture.settings, library: library)
+        #expect(data.canDeleteAll)
+        let request = ConfirmationRequest(toolName: "run_shell", title: "Fixture approval", prompt: "Fixture only", detail: "No executable command")
+        let pending = Task { await fixture.environment.brain.handleConfirmation(request) }
+        while fixture.environment.brain.pendingConfirmation == nil { try await Task.sleep(for: .milliseconds(1)) }
+        #expect(!data.canDeleteAll)
+        let window = try await host(Form { data }.formStyle(.grouped), size: NSSize(width: 640, height: 700))
+        window.close()
+        // The dialog was confirmed before the card arrived: the re-check inside still refuses.
+        data.deleteAll()
+        #expect(library.entries.count == 1 && fixture.store.list().count == 1)
+        #expect(fixture.environment.brain.pendingConfirmation?.id == request.id, "the approval still waits for a click")
+        fixture.environment.brain.respondToPendingConfirmation(id: request.id, decision: .deny)
+        #expect(await pending.value == false)
+        #expect(data.canDeleteAll)
+        data.deleteAll()
+        #expect(library.entries.isEmpty)
         await fixture.environment.shutdown()
     }
 

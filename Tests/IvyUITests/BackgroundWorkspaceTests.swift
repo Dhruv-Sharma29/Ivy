@@ -16,8 +16,9 @@ struct BackgroundWorkspaceTests {
 
     private func environment(directory: URL, session: MockGeminiLiveSession = MockGeminiLiveSession(),
                              capture: MockAudioCapture = MockAudioCapture(),
-                             player: MockLiveAudioPlayer = MockLiveAudioPlayer(autoDrain: false)) -> IvyAppEnvironment {
-        IvyAppEnvironment(settingsStore: BackgroundSettingsStore(), credentials: FixedCredentialProvider([:]),
+                             player: MockLiveAudioPlayer = MockLiveAudioPlayer(autoDrain: false),
+                             companionEnabled: Bool = true) -> IvyAppEnvironment {
+        IvyAppEnvironment(settingsStore: BackgroundSettingsStore(companionEnabled: companionEnabled), credentials: FixedCredentialProvider([:]),
             conversationStore: FileConversationStore(directory: directory.appendingPathComponent("history")),
             geminiClient: BackgroundOfflineClient(), taskPlanner: BackgroundReadPlanner(path: directory.appendingPathComponent("fixture.txt").path)) { _, _ in
                 GeminiLiveVoiceCoordinator(session: session, audioCapture: capture, audioPlayer: player,
@@ -115,7 +116,6 @@ struct BackgroundWorkspaceTests {
         try await waitFor { controller.isWorkingInBackground && panel.isVisible }
         #expect(!workspace.isVisible && settingsWindow.isVisible)
         #expect(e.liveCoordinator.isPushToTalkActive && capture.isCapturing && session.isConnected)
-        #expect(e.settings.settings.companionEnabled)
         let host = try #require(panel.contentView as? NSHostingView<CompanionView>)
         try await waitFor { host.rootView.presentation.mood == .listening }
         e.proactive.pendingPrompt = "A suggestion to review later"
@@ -204,6 +204,39 @@ struct BackgroundWorkspaceTests {
         await e.shutdown()
     }
 
+    @Test("'Show Ivy on screen' off stays off at launch and when Activity closes; an approval brings Activity forward instead")
+    func companionOffIsKept() async throws {
+        let directory = URL(fileURLWithPath: "/private/tmp/ivy-background-companion-off-" + UUID().uuidString)
+        defer { remove(directory) }
+        let e = environment(directory: directory, companionEnabled: false)
+        let panel = BackgroundTestPanel(contentRect: CGRect(origin: .zero, size: CompanionView.panelSize),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        let companion = CompanionController(environment: e, panelFactory: { panel })
+        // Launch (`applicationDidFinishLaunching`) and closing Activity both go through `workInBackground`.
+        let controller = MainWindowController(proactive: e.proactive, startsInBackground: true) { companion.showForBackground() }
+        let workspace = window()
+        defer { workspace.close(); panel.close() }
+        var opens = 0
+        controller.openWindow = { opens += 1; workspace.orderFront(nil) }
+        controller.register(window: workspace)
+        controller.workInBackground()
+        controller.show()
+        workspace.close()
+        try await waitFor { controller.isWorkingInBackground }
+        #expect(!e.settings.settings.companionEnabled && !panel.isVisible, "the owner's setting is never overridden")
+
+        controller.observeApprovals(environment: e, isAppActive: { false })
+        let request = ConfirmationRequest(toolName: "run_shell", title: "Fixture approval", prompt: "Fixture only", detail: "No executable command")
+        let pending = Task { await e.brain.handleConfirmation(request) }
+        try await waitFor { opens == 2 }
+        #expect(!controller.isWorkingInBackground && !panel.isVisible && e.brain.pendingConfirmation?.id == request.id,
+                "no companion, so Activity comes forward; the approval still waits for a click")
+        e.brain.respondToPendingConfirmation(id: request.id, decision: .deny)
+        #expect(await pending.value == false)
+        await e.shutdown()
+    }
+
     @Test("The workspace reader is noninteractive and unrelated window closes do not change background state")
     func windowIdentity() async throws {
         let directory = URL(fileURLWithPath: "/private/tmp/ivy-background-identity-" + UUID().uuidString)
@@ -251,12 +284,12 @@ private struct BackgroundReadPlanner: TaskPlanning {
 }
 
 private final class BackgroundSettingsStore: SettingsStore, @unchecked Sendable {
-    private let value = OSAllocatedUnfairLock(initialState: defaults)
-    private static var defaults: IvySettings {
+    private let value: OSAllocatedUnfairLock<IvySettings>
+    init(companionEnabled: Bool) {
         var settings = IvySettings.defaults
         settings.onboardingCompleted = true
-        settings.companionEnabled = false
-        return settings
+        settings.companionEnabled = companionEnabled
+        value = OSAllocatedUnfairLock(initialState: settings)
     }
     func load() -> IvySettings { value.withLock { $0 } }
     func save(_ settings: IvySettings) throws { value.withLock { $0 = settings } }

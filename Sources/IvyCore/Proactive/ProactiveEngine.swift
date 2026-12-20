@@ -146,6 +146,13 @@ public final class ProactiveEngine: ObservableObject {
         persist()
     }
 
+    /// The one-time upgrade from a v1.1 install whose reminders were switched off: what was stored stays switched off.
+    func disableStoredTriggers() {
+        guard state.triggers.contains(where: \.isEnabled) else { return }
+        for index in state.triggers.indices { state.triggers[index].isEnabled = false }
+        persist()
+    }
+
     public func remove(_ id: UUID) {
         state.triggers.removeAll { $0.id == id }
         conditionWasTrue[id] = nil

@@ -455,13 +455,14 @@ struct Phase12ActionTests {
         #expect(!h.engine.triggers.contains { $0.id == snoozed.id })
     }
 
-    @Test("stop on a notification without a trigger (a briefing) hands its kind to the app")
+    @Test("stop on a notification without a trigger (a calendar heads-up, a briefing) hands its kind to the app")
     func stopKind() {
         let h = Harness()
         var stopped: [ProactiveTrigger.Kind] = []
         h.engine.onStopKind = { stopped.append($0) }
+        h.engine.handle(.stop, triggerID: nil, kind: .calendarHeadsUp, body: "")
         h.engine.handle(.stop, triggerID: nil, kind: .briefing, body: "")
-        #expect(stopped == [.briefing])
+        #expect(stopped == [.calendarHeadsUp, .briefing])
     }
 
     @Test("messages are redacted before they are stored or shown")

@@ -24,10 +24,12 @@ struct SettingsMigrationTests {
             headsUpCalendars: ["Work"], quietHoursEnabled: false, quietStartMinutes: 1380, quietEndMinutes: 420,
             launchAtLogin: true, visionExcludedApps: ["1Password", "Banking"],
             companionEnabled: false, companionPlacement: placement, onboardingCompleted: true)
-        #expect(settings == expected)
+        var upgraded = expected
+        upgraded.legacyProactive = .init(masterOn: true, remindersOn: false)
+        #expect(settings == upgraded)
 
         let encoded = try JSONEncoder().encode(settings)
-        #expect(try JSONDecoder().decode(IvySettings.self, from: encoded) == settings)
+        #expect(try JSONDecoder().decode(IvySettings.self, from: encoded) == expected, "the one-time upgrade note is never saved")
         let keys = Set(try #require(try JSONSerialization.jsonObject(with: encoded) as? [String: Any]).keys)
         let cut: Set<String> = [
             "restoreLastConversation", "echoCancellation", "pushToTalkEnabled", "showLiveTranscript", "saveVoiceTranscripts",
@@ -39,6 +41,102 @@ struct SettingsMigrationTests {
             "screenHelpHotkeyEnabled", "commandBarHotkeyEnabled",
         ]
         #expect(keys.isDisjoint(with: cut))
+    }
+
+    private func v11(replacing changes: [String: String]) throws -> IvySettings {
+        let url = try #require(Bundle.module.url(forResource: "Settings-v1.1", withExtension: "json"))
+        var raw = String(decoding: try Data(contentsOf: url), as: UTF8.self)
+        for (old, new) in changes {
+            #expect(raw.contains(old))
+            raw = raw.replacingOccurrences(of: old, with: new)
+        }
+        return try JSONDecoder().decode(IvySettings.self, from: Data(raw.utf8))
+    }
+
+    private func environment(_ settings: SettingsStore, routines: RoutineStore, proactive: ProactiveStore) -> IvyAppEnvironment {
+        IvyAppEnvironment(settingsStore: settings, credentials: FixedCredentialProvider([:]),
+                          conversationStore: InMemoryConversationStore(), wakeWordListener: SilentWakeListener(),
+                          proactiveStore: proactive, routineStore: routines) { _, _ in
+            GeminiLiveVoiceCoordinator(session: MockGeminiLiveSession(), audioCapture: MockAudioCapture(), audioPlayer: MockLiveAudioPlayer(),
+                                       wakeWordDetector: MockWakeWordDetector())
+        }
+    }
+
+    /// A routines file a UI v2 build already wrote with the briefing on, and a reminder and a folder watch stored.
+    private func upgradeStores() -> (RoutineStore, InMemoryProactiveStore) {
+        let routines = RoutineStore()
+        routines.seed([Routine.morningBriefing(settings: IvySettings(proactiveBriefing: true), lastRunDay: nil)])
+        var state = ProactiveState()
+        state.triggers = [
+            ProactiveTrigger(kind: .reminder, schedule: .at(Date().addingTimeInterval(3600)), message: "Stretch", createdBy: .user, createdAt: Date()),
+            ProactiveTrigger(kind: .watch, schedule: .whenCondition, condition: .fileAppeared(folder: "/private/tmp"),
+                             message: "New in tmp", createdBy: .user, createdAt: Date()),
+        ]
+        return (routines, InMemoryProactiveStore(state))
+    }
+
+    @Test("upgrade from main with Proactive Ivy off: heads-ups, the briefing and stored triggers stay off, once")
+    func masterSwitchOff() async throws {
+        let decoded = try v11(replacing: ["\"proactiveEnabled\": true": "\"proactiveEnabled\": false",
+                                          "\"proactiveReminders\": false": "\"proactiveReminders\": true"])
+        #expect(decoded.headsUpCalendars.isEmpty && !decoded.proactiveBriefing)
+        #expect(decoded.legacyProactive == .init(masterOn: false, remindersOn: true))
+        let store = InMemorySettingsStore(decoded)
+        let (routines, proactive) = upgradeStores()
+        let env = environment(store, routines: routines, proactive: proactive)
+        #expect(env.proactive.routines.routines.first { $0.id == Routine.morningBriefingID }?.isEnabled == false)
+        #expect(env.proactive.triggers.count == 2 && env.proactive.triggers.allSatisfy { !$0.isEnabled })
+        let saved = try #require(store.saved)
+        #expect(saved.legacyProactive == nil && saved.headsUpCalendars.isEmpty, "saved without the old keys")
+        // The owner turns the briefing back on; the next launch leaves it alone.
+        env.proactive.routines.setEnabled(Routine.morningBriefingID, true)
+        await env.shutdown()
+        let again = environment(store, routines: routines, proactive: proactive)
+        #expect(again.proactive.routines.routines.first { $0.id == Routine.morningBriefingID }?.isEnabled == true)
+        await again.shutdown()
+    }
+
+    @Test("upgrade from main with calendar heads-ups off: named calendars are cleared, so heads-ups stay off")
+    func headsUpsOff() async throws {
+        let decoded = try v11(replacing: ["\"proactiveCalendar\": true": "\"proactiveCalendar\": false",
+                                          "\"proactiveReminders\": false": "\"proactiveReminders\": true"])
+        #expect(decoded.headsUpCalendars.isEmpty && !decoded.briefingIncludesCalendar && decoded.proactiveBriefing)
+        let store = InMemorySettingsStore(decoded)
+        let (routines, proactive) = upgradeStores()
+        let env = environment(store, routines: routines, proactive: proactive)
+        #expect(env.proactive.routines.routines.first { $0.id == Routine.morningBriefingID }?.isEnabled == true,
+                "the master switch was on: the briefing keeps its own switch")
+        #expect(env.proactive.triggers.allSatisfy { $0.isEnabled }, "reminders were on")
+        #expect(store.saved?.legacyProactive == nil && store.saved?.headsUpCalendars.isEmpty == true)
+        await env.shutdown()
+    }
+
+    @Test("upgrade from main with reminders off: stored reminders and watches are switched off; heads-ups kept")
+    func remindersOff() async throws {
+        let decoded = try v11() // master on, reminders off, calendar heads-up on for "Work"
+        #expect(decoded.headsUpCalendars == ["Work"])
+        let store = InMemorySettingsStore(decoded)
+        let (routines, proactive) = upgradeStores()
+        let env = environment(store, routines: routines, proactive: proactive)
+        #expect(env.proactive.triggers.count == 2 && env.proactive.triggers.allSatisfy { !$0.isEnabled })
+        #expect(store.saved?.headsUpCalendars == ["Work"] && store.saved?.legacyProactive == nil)
+        // "Stop these" on a calendar heads-up clears the named calendars, which turns heads-ups (and the briefing's
+        // calendar step) off.
+        env.proactive.handle(.stop, triggerID: nil, kind: .calendarHeadsUp, body: "Review starts at 10:00.")
+        #expect(env.settings.settings.headsUpCalendars.isEmpty && store.saved?.headsUpCalendars.isEmpty == true)
+        await env.shutdown()
+    }
+
+    @Test("a file written since UI v2 carries no upgrade note, and nothing is switched off")
+    func noLegacyKeys() async throws {
+        let current = try JSONEncoder().encode(IvySettings(headsUpCalendars: ["Work"]))
+        let decoded = try JSONDecoder().decode(IvySettings.self, from: current)
+        #expect(decoded.legacyProactive == nil && decoded.headsUpCalendars == ["Work"])
+        let (routines, proactive) = upgradeStores()
+        let env = environment(InMemorySettingsStore(decoded), routines: routines, proactive: proactive)
+        #expect(env.proactive.triggers.allSatisfy { $0.isEnabled })
+        #expect(env.proactive.routines.routines.first { $0.id == Routine.morningBriefingID }?.isEnabled == true)
+        await env.shutdown()
     }
 
     @Test("the removed command-bar and screen-help hotkey keys are read past, whatever they said")

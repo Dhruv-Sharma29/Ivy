@@ -170,7 +170,7 @@ public final class RoutineRunner: ObservableObject {
         switch step {
         case .calendarToday:
             let names = Set(settings().headsUpCalendars.map { $0.lowercased() })
-            guard !names.isEmpty else { return ([], .failed("No calendars are chosen in Proactive settings.")) }
+            guard !names.isEmpty else { return ([], .failed("No calendars are chosen in Settings › Routines.")) }
             guard permissions.status(for: .calendar) == .authorized else {
                 return ([], .failed("Calendar access is off for Ivy (System Settings › Privacy & Security › Calendars)."))
             }

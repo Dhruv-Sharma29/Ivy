@@ -22,7 +22,8 @@ struct SummonView: View {
         }
     }
 
-    let summon: SummonController
+    /// Weak: the controller owns the panel that hosts this view.
+    private weak var summon: SummonController?
     @ObservedObject private var brain: IvyBrain
     @ObservedObject private var tasks: TaskEngine
     @ObservedObject private var tray: AttachmentTray
@@ -47,7 +48,7 @@ struct SummonView: View {
     static let controlColor = IvyTheme.ivy
 
     var line: Line? {
-        if summon.hasPendingApproval { return .approval }
+        if summon?.hasPendingApproval == true { return .approval }
         if let blocked = session.blocked { return .notice(blocked) }
         if brain.isThinking { return .working }
         let reply = brain.messages.last { $0.role == .model }?.text
@@ -68,11 +69,11 @@ struct SummonView: View {
                     .textFieldStyle(.plain)
                     .font(.system(size: 15))
                     .focused($fieldFocused)
-                    .onSubmit { Task { await summon.send() } }
+                    .onSubmit { Task { await summon?.send() } }
                     .accessibilityLabel("Ask Ivy")
                     .accessibilityHint("Press Return to send")
                     .accessibilityIdentifier("ivy.summon.field")
-                Button { Task { await summon.attachScreen() } } label: {
+                Button { Task { await summon?.attachScreen() } } label: {
                     Image(systemName: "macwindow.badge.plus")
                         .foregroundStyle(Self.controlColor)
                         .frame(width: 28, height: 28)
@@ -81,8 +82,8 @@ struct SummonView: View {
                 .help("Attach the front window (⌘⇧S)")
                 .accessibilityLabel("Attach screen")
                 .accessibilityIdentifier("ivy.summon.attach")
-                .disabled(!summon.canAttachScreen)
-                Button { Task { await summon.toggleVoice() } } label: {
+                .disabled(summon?.canAttachScreen != true)
+                Button { Task { await summon?.toggleVoice() } } label: {
                     Image(systemName: live.state.isLive ? "stop.circle.fill" : "mic")
                         .foregroundStyle(Self.controlColor)
                         .frame(width: 28, height: 28)
@@ -115,7 +116,7 @@ struct SummonView: View {
         .tint(IvyTheme.ivy)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onContentHeight($0) }
         .onAppear { fieldFocused = true }
-        .onExitCommand(perform: summon.hide)
+        .onExitCommand { summon?.hide() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Summon Ivy")
     }
@@ -124,7 +125,7 @@ struct SummonView: View {
     private func lineView(_ line: Line) -> some View {
         switch line {
         case .approval:
-            Button(action: summon.openApproval) {
+            Button { summon?.openApproval() } label: {
                 Label("Approval waiting in Ivy", systemImage: line.symbol ?? "")
                     .foregroundStyle(IvyTheme.attention)
             }
@@ -142,7 +143,7 @@ struct SummonView: View {
             }
             .accessibilityElement(children: .combine)
         case .reply(let text):
-            Button(action: summon.openReply) {
+            Button { summon?.openReply() } label: {
                 HStack(spacing: 8) {
                     Text(text)
                         .lineLimit(1)

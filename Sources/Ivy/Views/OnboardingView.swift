@@ -90,7 +90,7 @@ struct OnboardingView: View {
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .ivyGlass(cornerRadius: IvyTheme.cardRadius, tinted: true)
-            Text("Change it any time in Settings › Personalization. It changes how I talk, never what I'm allowed to do.")
+            Text("Change it any time in Settings › Ivy. It changes how I talk, never what I'm allowed to do.")
                 .font(.system(size: 12)).foregroundStyle(.secondary)
         case .keys:
             Text("Paste a Gemini API key. It goes straight to the macOS Keychain and is never shown again.")

@@ -17,7 +17,7 @@ Paths in the Where column are relative to `Sources/`, except paths starting with
 | Tools | v1.0 tools `open_app`, `run_applescript`, `calendar_event`, `file_op`, `run_shell`; 14 macOS tools (`notify`, `clipboard`, `system_settings`, `volume_brightness`, `network_bluetooth`, `window`, `screenshot`, `finder`, `file_search`, `media`, `reminders`, `notes`, `contacts`, `mail`); `point_at`, `schedule_followup`, `remember`, `enable_tools`, `mail_inbox` (see Email) | `IvyCore/Tools/`; `point_at` is `PointAtTool` in `IvyCore/Companion/Companion.swift` | Offline tests; most macOS tools not run on a real Mac (Phase 11 status) |
 | Safety gate | Argument validation, per-call risk classification (risky unless declared safe), explicit approval for risky calls | `IvyCore/Tools/SafetyGate.swift`, `ToolDispatcher.swift`, `ToolSupport.swift` | Offline tests |
 | Approvals UI | Detailed sheet on the Activity window, kept whatever the timeline selects; Activity comes forward unless the request is from voice or the window is hidden while another app is in front; "Approval waiting" row in Now; compact card on the companion that approves only a short detail it shows whole, otherwise offers Review | `Ivy/Views/ConfirmationSheetView.swift`, `Ivy/Companion/CompanionApproval.swift`, `Ivy/MainWindow/MainWindowController.swift` | Offline and native render tests; physical click checks pending |
-| Live voice | Gemini Live (`models/gemini-3.8-live`, voice `en-us-tavi`), push-to-talk (⌃⌥Space or ⌃⌥⌘Space; a tap opens Summon and sends nothing) with explicit activity markers, reply interruption, bounded reply deadlines | `IvyCore/Live/` | Offline tests and one synthetic-audio provider run; microphone, AirPods and cross-app keyboard checks pending |
+| Live voice | Gemini Live (`models/gemini-3.8-live`, voice `en-us-tavi`), push-to-talk (⌃⌥Space or ⌃⌥⌘Space; a tap opens Summon and sends no audio and no request) with explicit activity markers, reply interruption, bounded reply deadlines | `IvyCore/Live/` | Offline tests and one synthetic-audio provider run; microphone, AirPods and cross-app keyboard checks pending |
 | Wake word | "Hey Ivy" idle listener using `SFSpeechRecognizer`; off unless enabled | `IvyCore/Live/WakeWordListener.swift`, `WakeWordDetectorProtocol.swift` (the `SFSpeechRecognizer` detector), `WakeWordController.swift` | Offline tests; real microphone pending |
 | Conversations | Schema-versioned store, library, search, titles, context compaction, Markdown/JSON export | `IvyCore/Persistence/ConversationStore.swift`, `ConversationLibrary.swift`, `IvyCore/Brain/ConversationContext.swift` | Offline tests |
 | Personalization | Profile (personality, answer length, about me, custom instructions), typed `/` shortcuts | `IvyCore/Personalization/`, `Ivy/Views/PersonalizationPanel.swift` | Offline tests |
@@ -65,7 +65,6 @@ has been run.
 
 ## Known gaps in source
 
-- `Ivy/Views/IvyPopoverView.swift` is not referenced by any other file. It is dead code.
 - `control_app` (a model-callable way to start computer control) exists in
   `IvyCore/Tools/ComputerControlTools.swift` but is only constructed in tests. It is not registered in the app,
   so voice cannot start computer control.

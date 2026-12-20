@@ -53,7 +53,7 @@ The packaging script (`scripts/package-release.sh`) automatically detects availa
    If `CODESIGN_IDENTITY` is unset, the script looks for `Developer ID Application: *`. If not found, it falls back to `Apple Development: *` (for local development testing). If no certificates exist, it uses ad-hoc signing (`-`).
 3. **Hardened Runtime Entitlements**:
    Every build signs with `Sources/Ivy/Resources/Ivy.entitlements`:
-   - `com.apple.security.network.client`: Outbound WebSocket & HTTPS to Gemini and ElevenLabs
+   - `com.apple.security.network.client`: Outbound WebSocket & HTTPS to Gemini
    - `com.apple.security.device.audio-input`: Real-time microphone capture for voice sessions
    - `com.apple.security.personal-information.calendars`: EventKit calendar scheduling
    - `com.apple.security.automation.apple-events`: AppleScript automation
@@ -128,7 +128,7 @@ source=Notarized Developer ID
 
 Before shipping, verify that no development secrets or debug artifacts are included:
 
-- **Secrets**: No API keys (Gemini, ElevenLabs) exist in the `.app` bundle, resources, or Info.plist.
+- **Secrets**: No API keys (Gemini, or the retired ElevenLabs key) exist in the `.app` bundle, resources, or Info.plist.
 - **Keychain**: Users enter credentials via Settings; values are stored securely in macOS Keychain (`kSecClassGenericPassword`, service `com.ivy.assistant`).
 - **Temporary Files**: `dist/Ivy.app` contains no `.DS_Store`, `DerivedData`, or build intermediary files.
 - **Logging**: Production logs redact all prompts, speech text, and tool payloads.

@@ -41,11 +41,9 @@ final class CompanionController: NSObject {
             .store(in: &subscriptions)
     }
 
-    /// An explicit background action keeps a visible way to check work, approve or stop it.
+    /// Hiding Activity brings back a companion that was hidden for now. "Show Ivy on screen" off is the owner's
+    /// choice and stays off: the menu bar icon still reaches Ivy, and approvals bring Activity forward instead.
     func showForBackground() {
-        if !environment.settings.settings.companionEnabled {
-            environment.settings.settings.companionEnabled = true
-        }
         hiddenMood = nil
         update()
     }

@@ -29,7 +29,7 @@ Approval comes only from a button in Ivy's UI. Model output never counts as cons
 
 1. Unknown tool names are refused (`ToolDispatcher.swift:29-39`).
 2. Arguments are validated (`:41-54`).
-3. SafetyGate (`:56-78`). In production this is `InteractiveSafetyGate` (`IvyBrain.swift:85-90`, `GeminiLiveVoiceCoordinator.swift:287-289`). Risky calls wait for a card unless the owner granted that call's category earlier (`SafetyGate.swift:203-231`; see T11). With no UI attached, the answer is no (`SafetyGate.swift:109-117`). The default gate rejects every risky call (`ToolTypes.swift:75-90`).
+3. SafetyGate (`:56-78`). In production this is `InteractiveSafetyGate` (`IvyBrain.swift:85-90`, `GeminiLiveVoiceCoordinator.swift:324-327`). Risky calls wait for a card unless the owner granted that call's category earlier (`SafetyGate.swift:203-231`; see T11). With no UI attached, the answer is no (`SafetyGate.swift:109-117`). The default gate rejects every risky call (`ToolTypes.swift:75-90`).
 4. macOS permissions are checked only after approval (`ToolDispatcher.swift:80-97`).
 5. The tool executes.
 
@@ -39,7 +39,7 @@ Desktop sessions add five more checks:
 
 - **Pinned scope.** A proposed app name or bundle ID is resolved to exactly one bundle ID before the card is shown. Unknown, ambiguous and background apps are refused (`ComputerControlCoordinator.swift:59-79`, `RunningApplications.swift:62-77`). The blocklist runs on the resolved ID. It is a list of known bundle IDs: credential and settings surfaces; Terminal and common third-party terminals; Script Editor, Shortcuts and Automator; common password managers; other agent apps that run code; and Ivy itself (`ComputerControlModels.swift:50-71`). The card shows the bundle ID (`ComputerControlModels.swift:16`).
 - **Single authorization point.** The scope starts unapproved (`TaskEngine.swift:241`). It is authorized only in `approvePlan`, and only for a run that was pinned (`TaskEngine.swift:264-294`). The only caller is the plan card's button (`TaskCardView.swift:84`).
-- **A card for each action**, through chat's SafetyGate (`ComputerControlCoordinator.swift:389-390`, `IvyAppEnvironment.swift:117-122`, `:151-165`).
+- **A card for each action**, through chat's SafetyGate (`ComputerControlCoordinator.swift:389-390`, `IvyAppEnvironment.swift:110-118`, `:156-163`).
 - **One validated action per decision** (`ComputerDecisionProvider.swift:80-191`, `:327`).
 - **Preflight after approval** (`ComputerControlTools.swift:40-170`). Each card is keyed to a one-time approval ID that Ivy generates, never the model (`ComputerControlCoordinator.swift:380-391`, `ComputerControlSession.swift:79-94`). After approval, the tool does the following before any input:
   1. Takes that approval's observation.
@@ -63,7 +63,8 @@ Desktop sessions add five more checks:
 |---|---|---|
 | Chat text | Approval is a button matched to the request ID | `IvyBrain.swift:110-126`; "11. Normal-language messages cannot approve pending actions", "12. Gemini-generated text cannot approve pending actions" |
 | Chat tool call | Primitives are never declared to chat, and are refused if called | `ToolRegistry.swift:41-48`, `IvyBrain.swift:212-217`; "Chat cannot run a desktop primitive even when the model asks for one" |
-| Voice | While a card is open, mic audio is not streamed; only the on-device wake phrase is listened for. Voice commands can stop or cancel, never approve | `GeminiLiveVoiceCoordinator.swift:661-662`, `:694-697`, `:1245-1275`; "16. Microphone speech ('yes', 'do it', 'sure') during tool confirmation CANNOT approve tool", "Voice can stop a proposed desktop task but has no way to approve it" |
+| Voice | While a card is open, mic audio is not streamed; only the on-device wake phrase is listened for. Voice commands can stop or cancel, never approve | `GeminiLiveVoiceCoordinator.swift:761-762`, `:810-816`, `:1356-1388`; "16. Microphone speech ('yes', 'do it', 'sure') during tool confirmation CANNOT approve tool", "Voice can stop a proposed desktop task but has no way to approve it" |
+| Voice shortcut | A press while a voice card waits never answers it or tears the session down (which would deny it silently): a tap opens Summon, whose line says an approval is waiting, and a hold does nothing. A tap at other times sends no audio and no request (only the connection's setup message) and opens Summon | `GeminiLiveVoiceCoordinator.swift:396-401`, `:539-543`, `:573-582`; "a press while a voice approval waits never denies it: a tap opens Summon, a hold does nothing", "22. A push-to-talk hold during a pending confirmation never denies it; only the card answers it", "a tap sends nothing on the wire: no audio, no activityStart or activityEnd, and the socket closes" |
 | Plan | Primitives and Ivy-config tools are forbidden in plans | `TaskPlan.swift:286-287`, `:301`, `TaskEngine.swift:148`; "A prepared plan cannot contain a desktop primitive" |
 | Link | Only `ivy://conversation/<uuid>` and `ivy://new` parse, and links only navigate | `AppRouter.swift:43-67`; "Links cannot reach tasks: only conversation links parse" |
 | Model-supplied approval ID | Ivy overwrites the `approval_id` argument, and each approval is taken once | `ComputerControlCoordinator.swift:381-383`; "A call with no approval, another call's approval, or an approval already used sends nothing" |
@@ -137,7 +138,7 @@ Desktop sessions add five more checks:
 
 ### T8. Secrets leaking into prompts, logs or history
 
-- **Mitigation.** `SecretRedactor` runs on AX text (`DesktopObservationProvider.swift:350`, `:357`), on the desktop goal and history (`ComputerDecisionProvider.swift:275`, `:303`), on planner input (`TaskPlanner.swift:36-37`), on tool activity (`ToolActivity.swift:23-69`) and on stored messages (`ConversationStore.swift:168`). Saved history drops tool turns. Desktop log lines (`[DESKTOP]`) carry only a reason code and the bundle ID, never screen or typed text (`ComputerControlTools.swift:165-167`, `ComputerControlSession.swift:235`). Attached screenshots have secret-looking text masked (`VisionPipeline.swift:63-71`). Test: "only user/model text is kept: tool turns, tool results and signatures are dropped; secrets redacted".
+- **Mitigation.** `SecretRedactor` runs on AX text (`DesktopObservationProvider.swift:350`, `:357`), on the desktop goal and history (`ComputerDecisionProvider.swift:275`, `:303`), on planner input (`TaskPlanner.swift:36-37`), on tool activity (`ToolActivity.swift:23-69`) and on stored messages (`ConversationStore.swift:168`). Saved history drops tool turns. Desktop log lines (`[DESKTOP]`) carry only a reason code and the bundle ID, never screen or typed text (`ComputerControlTools.swift:165-167`, `ComputerControlSession.swift:235`). Attached screenshots always have secret-looking text masked: UI v2 removed the setting, and the policy the app builds has masking on (`SettingsStore.swift:59-61`, `VisionPipeline.swift:62-71`). Test: "vision and the Morning briefing land on the spec's values". Test: "only user/model text is kept: tool turns, tool results and signatures are dropped; secrets redacted".
 - **Residual.** The redactor has five patterns (`ConversationStore.swift:359-365`). It misses GitHub, AWS, Slack and PEM keys. Chat tool results reach the model unredacted. The Keychain item uses `kSecAttrAccessibleWhenUnlocked`, not the `ThisDeviceOnly` variant (`KeychainStore.swift:90`).
 
 ### T9. No App Sandbox
@@ -150,13 +151,13 @@ The scope card says so (`ComputerControlModels.swift:20`; test "The scope review
 
 ### T11. Standing grants (graduated trust)
 
-The owner can answer a card with "Allow for this session" or "Always allow". Later calls in the same category then run without a card.
+The owner can answer a card with "Allow for this session" or "Always allow". Later calls in the same category then run without a card. The full card and Activity's sheet offer both; "Always allow" asks a second time. The compact companion card offers only "Allow for this session", from its "…" menu, which appears only beside "Do it" when the card shows the whole detail (`ConfirmationCardView.swift:82`, `:163-177`).
 
 - **Mitigation.**
   - A category is the tool plus its `action` (`reminders:create`). A grant never covers another action or tool.
   - Only an allowlist can be granted (`TrustPolicy.swift:24-36`): calendar events, creating and completing reminders, creating notes, mail drafts (never sent), moving and tiling windows, turning Wi-Fi on, and git stage/unstage. Everything else is locked, including tools added later. That covers every shell, AppleScript and project command; deletes; sends and publishing; all desktop control; file writes; saved preferences; follow-ups; screenshots; the clipboard; and reads of notes, contacts and mail.
   - Git stage and unstage run with repository hooks and fsmonitor turned off, so a granted call can't run repository code (`DeveloperTools.swift:218`).
-  - Only the gate creates a grant, from the owner's answer on that call's card. The gate computes the category itself; neither the card nor the model supplies it (`SafetyGate.swift:203-231`). Creating a grant is internal to IvyCore (`TrustStore.swift:110`). Settings can list and revoke, never create.
+  - Only the gate creates a grant, from the owner's answer on that call's card. The gate computes the category itself; neither the card nor the model supplies it (`SafetyGate.swift:203-231`). Creating a grant is internal to IvyCore (`TrustStore.swift:110`). The Trust window's "Allowed without asking" section lists and revokes grants, never creates one (`TrustSettingsSection.swift:4-27`).
   - Yes/no paths (voice, the model's loop, plans) map to "allow once" and can't grant. Voice's gate has no store, so voice always asks.
   - Session grants end when Ivy quits or after 8 hours. Revoking applies to the next request (`TrustStore.swift:88`). Grants are saved in Ivy's Application Support folder, which `file_op` refuses. Path checks are case-insensitive and follow symlinks (`ToolTypes.swift:367-375`, `:410`).
   - An unreadable store gives no grants. A use that can't be written to the audit log shows the card. The audit log holds category, grant ID, level and time, never call arguments. Calls run under a grant are marked in the activity feed.
@@ -171,6 +172,8 @@ The owner can answer a card with "Allow for this session" or "Always allow". Lat
 
 A routine (today only the Morning briefing) runs on a schedule with no one watching. It is a fixed list of steps the owner picked. It reads today's events from the chosen calendars, Apple reminders due today, and what is waiting on the owner. The model then writes a summary.
 
+The owner sets it up in Settings › Routines. Calendar heads-ups (10 minutes before an event) are on whenever calendars are named there, and only for those calendars.
+
 - **Mitigation.**
   - The summary is one model call with no tools declared, so text in an event or reminder can't make a routine act.
   - Tool steps go through the dispatcher with `UnattendedSafetyGate` (`UnattendedSafetyGate.swift:6`). Safe calls run. Every risky call is queued for the owner, even in a category they granted. The gate has no trust store and no UI.
@@ -180,6 +183,9 @@ A routine (today only the Morning briefing) runs on a schedule with no one watch
   - The briefing is kept in the conversation as its own kind. Later turns get it as tagged data, never as Ivy's own words, and it is shown as plain text.
   - Review of a queued call uses chat's card without the trust store, so it always shows a card with no grant buttons. It refuses desktop actions and tools that plans can't call. The card text is rebuilt from the stored call (`RoutineRunner.swift:80-101`).
   - On upgrade, the old briefing's contents carry over: the calendar only if heads-ups were on, and Apple Reminders switched off.
+  - Upgrading from a `main` build never turns on what the owner had switched off. If the old "Proactive Ivy" master switch or its calendar heads-up switch was off, the named calendars are cleared, so heads-ups stay off (`SettingsStore.swift:140`). On the first launch that sees the old master switch off, the Morning briefing is switched off; with the master switch or reminders off, stored reminders and watches are switched off (`IvyAppEnvironment.swift:199-205`). The settings are then saved without the old keys, so this runs once. Tests: "upgrade from main with Proactive Ivy off: heads-ups, the briefing and stored triggers stay off, once"; "upgrade from main with calendar heads-ups off: named calendars are cleared, so heads-ups stay off"; "upgrade from main with reminders off: stored reminders and watches are switched off; heads-ups kept".
+  - "Stop these" on a heads-up clears the named calendars, which stops heads-ups and drops the briefing's calendar step (`IvyAppEnvironment.swift:191`). On a briefing it switches the routine off. Tests: "stop on a notification without a trigger (a calendar heads-up, a briefing) hands its kind to the app"; "upgrade from main with reminders off: stored reminders and watches are switched off; heads-ups kept".
+  - Notification permission is asked when the first notification is delivered, never at launch (`ProactiveSystem.swift:56-58`).
   - An unreadable or unknown routines file is set aside and the routines start switched off. A file that can't be set aside is never overwritten.
   - Tests: "a risky call is queued, not run: no card, no grant used or created, even with an active grant for it"; "a missing macOS permission fails the step with a reason and never prompts"; "titles from the owner's apps reach the model tagged as untrusted data, without links, on one line each"; "a briefing in the conversation is never replayed as Ivy's own turn; it goes as tagged data, redacted and capped"; "Review uses chat's card without its trust: a granted category still shows the card, with no grant buttons"; "the summary is one model call with no tools declared".
 - **Residual.**
@@ -192,20 +198,20 @@ A routine (today only the Morning briefing) runs on a schedule with no one watch
 Ivy keeps facts about the owner's projects, people, goals and preferences, and every fact goes into every chat request and every new voice session. A fact that holds an instruction would therefore act on every later conversation: memory is a persistent prompt-injection vector. Memory is not sent with task planning, briefings, titles, summaries or computer-control decisions.
 
 - **Mitigation.**
-  - A fact is stored only when the owner approves the `remember` card or types it in Settings › Personalization › Memory. Nothing is saved automatically, and a profile import can't add one: `importData` drops learned preferences. The card states the kind, the exact text, that it goes into every conversation, and where to delete it (`RememberTool.swift:45-54`).
-  - The card must be read to be approved. The gate marks it `requiresFullReview` (`SafetyGate.swift:315-316`). The compact companion card then offers only Cancel and "Review…", which opens the main window's full card; neither its buttons nor ⌘↩ can approve it there (`ConfirmationCardView.swift:20-30`). The popover's card shows the fact inline (`ConfirmationCardView.swift:88-100`).
+  - A fact is stored only when the owner approves the `remember` card or types it in Trust › What Ivy remembers. Nothing is saved automatically, and a profile import can't add one: `importData` drops learned preferences. The card states the kind, the exact text, that it goes into every conversation, and where to delete it (`RememberTool.swift:45-54`).
+  - The card must be read to be approved. The gate marks it `requiresFullReview` (`SafetyGate.swift:315-316`). The compact companion card then offers only Cancel and "Review…", which opens Activity's approval sheet; neither its buttons nor ⌘↩ can approve it there (`ConfirmationCardView.swift:20-30`). The sheet shows the fact in full.
   - `remember` is locked to always ask: it is not in the grantable allowlist (`TrustPolicy.swift:24-36`), so no answer to a card creates a grant for it. Tasks may not call it (`TaskPlan.swift:286`). Routines can't produce it (their registry holds only `reminders`), and Review refuses a queued call to it.
   - Every write path cleans the text the same way: the tool, Settings add and edit, the one-time move of old preferences, and every load (`MemoryFact.swift:105-135`). It must be one line, at most 200 characters and 400 Unicode scalars. Control, invisible, bidirectional, variation-selector and tag characters are refused, and so is any text containing `<<<`, `>>>` or `USER_PREFERENCES` in any case. `SensitiveDataDetector` refuses passwords, PINs, keys, card numbers, ID numbers and IBANs. The tool refuses before any card appears. Memory is text only: there is no field for audio or images.
   - Facts sit inside the fenced `USER_PREFERENCES` block, ranked below the tool and confirmation rules and marked as data that cannot approve anything (`SystemPromptBuilder.swift:45-60`). Defusing the whole block repeats until nothing changes, so nested markers in custom instructions can't reassemble. SafetyGate is code, so a fact can't approve or skip a card.
   - Caps: at most 100 facts, enforced on add, on load, and again when the prompt is built (`MemoryFact.swift:8-11`, `SystemPromptBuilder.swift:64-75`).
-  - Each fact records where it came from: a card in chat or a card during a voice session (with the conversation), Settings, or "saved before memory existed". An edit keeps the origin and adds an edited date. Settings shows the conversation's title while it is saved, else "a conversation that is no longer saved". A voice card still waiting when the owner switches chats is denied, so it can't record the wrong conversation (`IvyAppEnvironment.swift:259-265`).
+  - Each fact records where it came from: a card in chat or a card during a voice session (with the conversation), Settings, or "saved before memory existed". An edit keeps the origin and adds an edited date. Trust › What Ivy remembers shows the conversation's title while it is saved, else "a conversation that is no longer saved". A voice card still waiting when the owner switches chats is denied, so it can't record the wrong conversation (`IvyAppEnvironment.swift:243-249`).
   - The file is `Application Support/Ivy/Memory/memory.json`, mode 0600, which `file_op` refuses. An unreadable or newer file is reported and never written over: every save re-reads it first (`MemoryStore.swift:90-105`). If some entries are left out on load, the file is copied aside before anything is saved, and if the copy fails nothing is saved. The folder is in the upgrade backup.
   - Old learned preferences move in once, with their dates. The memory file records every id moved, so a preference never moves twice, and a fact the owner deleted never comes back from a profile that kept its copy. They leave the profile only after the memory file is saved (`MemoryModel.swift:86-119`).
   - Tests: "deleting a fact removes it from the very next request"; "editing a fact changes the very next request"; "a fact deleted while a card waits is gone from the follow-up request in the same turn"; "a remember note keeps only the kind, never the fact, in the saved conversation and later prompts"; "a fact approved on a chat card records the conversation it was approved in"; "a remember card can't be approved from the compact companion card; it offers Review, which opens the full card"; "sensitive, multi-line, empty and overlong text is refused on every write path"; "invisible, bidirectional, control, variation-selector and tag characters are refused on every path"; "fence markers, nested or not, in any case, are refused, so a fact can't close the data block"; "defusing repeats until nothing changes, so nested markers in custom instructions can't reassemble"; "the prompt carries at most maxCount facts of at most maxLength characters, even from a bad source"; "remember is never grantable, is forbidden in task plans, and is never offered as reviewable"; "the app's routines can't produce remember, and Review refuses one found in the queue"; "an unreadable or newer file is reported and never overwritten"; "entries left out on load are kept in a copy of the file before anything is saved over it"; "a fact deleted after the move never comes back, even if the profile still holds the old preference"; "switching chats denies a waiting voice remember card, so it can't record the wrong conversation".
 - **Deletion.**
   - Chat rebuilds its system prompt from memory for every request, including each follow-up inside one turn (`IvyBrain.swift:178-180`), so an edit or delete made while a card waits applies to the next request.
   - The tool note kept for a `remember` call holds only the kind, never the fact, so a deleted fact doesn't live on in the saved conversation or in later prompts (`ConversationContext.swift:70-76`).
-  - Gemini Live takes its system instruction once, at setup. Ivy builds it when each voice session starts (`GeminiLiveVoiceCoordinator.swift:568-572`), so a change reaches the next session. An edit, a delete, Delete all or "Forget them" for old preferences ends an open voice session (`IvyAppEnvironment.swift:254-258`); a pending voice approval is denied, as on sleep. Adding a fact leaves the session open. Test: "a voice session's instruction is rebuilt at each start; an edit or delete ends an open session".
+  - Gemini Live takes its system instruction once, at setup. Ivy builds it when each voice session starts (`GeminiLiveVoiceCoordinator.swift:665-669`), so a change reaches the next session. An edit, a delete, Delete all or "Forget them" for old preferences ends an open voice session (`IvyAppEnvironment.swift:236-242`); a pending voice approval is denied, as on sleep. Adding a fact leaves the session open. Test: "a voice session's instruction is rebuilt at each start; an edit or delete ends an open session".
   - Deleting or editing a moved fact also removes any old copy still in the profile.
   - Delete removes the fact from the file. Copies made earlier stay: the owner's own message ("remember that…") in that conversation's history, the upgrade backup, a set-aside copy of a partly read file, a Memory export the owner saved, and anything the model provider kept from earlier requests.
 - **Residual.**
@@ -213,7 +219,7 @@ Ivy keeps facts about the owner's projects, people, goals and preferences, and e
   - `SensitiveDataDetector` is a pattern list. It won't catch a home address, a health detail or a secret in an unusual format.
   - Fenced data is a convention the model is asked to follow, not a guarantee. A stored fact can still steer tone and content. It can't approve an action.
   - Refusing variation selectors also refuses some emoji (for example ❤️).
-  - The Settings section and the cards are not exercised by click-level UI tests; their rendering and decision rules are.
+  - The Trust section and the cards are not exercised by click-level UI tests; their rendering and decision rules are.
 
 ### T14. Email (read-only)
 
@@ -240,6 +246,19 @@ Ivy keeps facts about the owner's projects, people, goals and preferences, and e
   - If the model keeps calling tools after a read, each call is refused and the turn can run out of its five model requests and end with "Tool execution limit reached." instead of an answer.
   - Not yet run against a real Mail inbox. Still unchecked on hardware: the script's field names, picking the newest from Mail's date list, `osascript` output with the separator characters, that reading leaves messages unread, how long a large inbox takes, and that the Automation prompt names Ivy (the script runs in `osascript`, a child process of Ivy).
 
+### T15. Approval surfaces: Summon, Activity and Trust's Delete all (UI v2)
+
+UI v2 moved typing to Summon and the Activity composer, put approvals in Activity's sheet and the companion's compact card, and moved data controls to the Trust window. None of these surfaces can approve on its own, and a waiting approval must always reach one of them.
+
+- **Mitigation.**
+  - Summon never shows or answers an approval. While one waits, its line reads "Approval waiting in Ivy" and opens Activity, and its field won't send (`SummonView.swift:127-134`, `CommandBarSession.swift:19`). A tap on the voice shortcut opens it, also while a voice card waits (T2).
+  - Activity comes forward for a new chat or voice approval, or a plan waiting for its OK, unless the request is from voice or Activity is hidden while another app is in front and the companion is on screen. With "Show Ivy on screen" off there is no companion, so Activity always comes forward (`MainWindowController.swift:77-107`). Ivy never switches "Show Ivy on screen" back on by itself; with it off, Ivy stays reachable from the menu bar icon (`CompanionController.swift:44-49`).
+  - Trust › Your data › "Delete all conversations…" is disabled while an approval waits, and the deletion checks again when it runs, because clearing the open conversation would deny that approval silently (`YourDataSection.swift:27`, `:86`).
+  - Tests: "Activity comes forward for an approval unless voice or a hidden window meets another frontmost app and the companion is on screen"; "a /desktop plan sent from Summon brings Activity forward by the same rule; it is never approved for the owner"; "'Show Ivy on screen' off stays off at launch and when Activity closes; an approval brings Activity forward instead"; "Delete all is unavailable while an approval waits, and never deletes (or denies it) if one arrived meanwhile"; "a tap while a voice approval waits opens Summon pointing at it, and the approval still waits".
+- **Residual.**
+  - With the companion on and Activity hidden, a voice or background approval is shown only by the amber companion card and Summon's line. Ivy doesn't take focus from the app in front, so the owner has to look.
+  - These rules are tested on the controllers and models; real focus changes between apps are not (see the hardware checklist).
+
 ## Status of the 17 findings from the first pass
 
 | # | Finding | Status |
@@ -258,7 +277,7 @@ Ivy keeps facts about the owner's projects, people, goals and preferences, and e
 | 12 | Untrusted tag cut by truncation; window title untagged | **Fixed** (`a18ae42`). "A long flagged value keeps its closing tag; …" |
 | 13 | `SecretRedactor` has narrow patterns | **Open** |
 | 14 | Keychain item not `ThisDeviceOnly` | **Open** |
-| 15 | `isAuthorized` is a Boolean; `transitionScope` is dead; `control_app` is unregistered | **Partly fixed**. Approval now also requires a pinned run (`TaskEngine.swift:275-278`). `transitionScope` is still unused (`ComputerControlSession.swift:256`). `ControlAppTool` is still not registered, so voice and chat cannot start desktop control. It starts only from the main window's `/desktop` command or the command bar (`MainWindowView.swift:429-430`, `CommandBarSession.swift:57-58`) |
+| 15 | `isAuthorized` is a Boolean; `transitionScope` is dead; `control_app` is unregistered | **Partly fixed**. Approval now also requires a pinned run (`TaskEngine.swift:275-278`). `transitionScope` is still unused (`ComputerControlSession.swift:256`). `ControlAppTool` is still not registered, so voice and chat cannot start desktop control. It starts only from `/desktop` typed in the Activity composer or Summon (`MainWindowView.swift:337-354`, `CommandBarSession.swift:57-58`) |
 | 16 | Cards show opaque IDs and truncated text | **Partly fixed**. Click and type cards name the control. The type preview is still 40 characters |
 | 17 | Invalid decision labelled `.userRequested`; `Date()` not injected | **Open** (`ComputerControlCoordinator.swift:243`, `:184`) |
 
@@ -277,7 +296,7 @@ Ivy keeps facts about the owner's projects, people, goals and preferences, and e
 | 9 | Mic gating overstated; wrong citation | **Corrected** in T2 |
 | 10 | Sandbox citation didn't support the claim | **Corrected** in T9 |
 | 11 | Blocklist missed terminals, automation apps, password managers | **Fixed** (`023c350`); remaining gaps in T4 |
-| 12 | "Only /desktop can" start control | **Corrected**: `/desktop` or the command bar |
+| 12 | "Only /desktop can" start control | **Corrected**: `/desktop`, typed in the Activity composer or Summon (UI v2 replaced the command bar) |
 
 ## Known limits
 

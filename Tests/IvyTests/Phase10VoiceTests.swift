@@ -1005,8 +1005,10 @@ struct PushToTalkSubmissionTests {
         await c.stopSession()
     }
 
-    @Test("A fresh PTT hold interrupts thinking, speech or approval and submits a new question",
-          arguments: ["thinking", "speaking", "hands-free", "approval"])
+    // "approval" left this list in UI v2 fix pass A: a press no longer silently denies a pending approval
+    // (Phase4DVoiceToolCallingTests, test 22, has the new rule).
+    @Test("A fresh PTT hold interrupts thinking or speech and submits a new question",
+          arguments: ["thinking", "speaking", "hands-free"])
     func interruptWithNewQuestion(stage: String) async {
         let session = MockGeminiLiveSession()
         let capture = MockAudioCapture()
@@ -1026,11 +1028,7 @@ struct PushToTalkSubmissionTests {
             capture.simulateAudioChunk(loud)
             await c.endPushToTalk()
         }
-        if stage == "approval" {
-            session.simulateEvent(.toolCall(FunctionCall(name: "run_shell",
-                args: ["command": "echo fixture"], id: "interrupt-approval")))
-            #expect(await waitUntil { c.state == .toolConfirmation })
-        } else if stage != "thinking" {
+        if stage != "thinking" {
             session.simulateEvent(.outputTranscript("Old reply"))
             session.simulateEvent(.audioChunk(Data([1, 2])))
             #expect(await waitUntil { c.state == .speaking })

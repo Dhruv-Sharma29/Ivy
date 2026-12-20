@@ -101,10 +101,7 @@ final class SummonController: NSObject, NSWindowDelegate {
         }
     }
 
-    var hasPendingApproval: Bool {
-        environment.brain.pendingConfirmation != nil || environment.liveCoordinator.pendingConfirmation != nil
-            || environment.tasks.run?.phase == .awaitingApproval
-    }
+    var hasPendingApproval: Bool { environment.hasPendingApproval }
 
     /// The reply line opens its conversation.
     func openReply() {

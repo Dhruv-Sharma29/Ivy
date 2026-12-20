@@ -348,7 +348,7 @@ struct MemoryCaptureTests {
         #expect(MemoryFact.Origin.chat(conversationID: id).describe(conversationTitle: "Trip plans") == "Approved on a card in “Trip plans”")
         #expect(MemoryFact.Origin.chat(conversationID: id).describe(conversationTitle: nil) == "Approved on a card in a conversation that is no longer saved")
         #expect(MemoryFact.Origin.voice(conversationID: id).describe(conversationTitle: "Run") == "Approved on a card during a voice session in “Run”")
-        #expect(MemoryFact.Origin.settings.describe(conversationTitle: nil) == "Added by you in Settings")
+        #expect(MemoryFact.Origin.settings.describe(conversationTitle: nil) == "Added by you")
         #expect(MemoryFact.Origin.migratedPreference.describe(conversationTitle: nil) == "Saved before memory existed")
         #expect(MemoryFact.Kind.allCases.map(\.pluralLabel) == ["Projects", "People", "Goals", "Preferences"])
         #expect(MemoryFact.Kind.allCases.map(\.label) == ["Project", "Person", "Goal", "Preference"])

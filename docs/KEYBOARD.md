@@ -8,10 +8,12 @@ Voice.
 | Keys | Does |
 |---|---|
 | ⌃⌥Space, hold (default) | Push-to-talk: talk while held, Ivy answers when you let go |
-| ⌃⌥Space, tap | Summon: released within 0.35 s with nothing said, it sends nothing to Gemini and opens the Summon panel to type |
+| ⌃⌥Space, tap | Summon: released within 0.35 s with nothing said, it sends no audio and no request to Gemini and opens the Summon panel to type |
 | ⌃⌥⌘. | Stop the desktop task (registered only while a desktop session runs) |
 
-A quick press where you did speak is still a request, not a tap. The ⌃⌥⌘K command bar and ⌃⌥⌘S screen-help hotkeys
+A quick press where you did speak is still a request, not a tap. While a voice approval waits, a press never
+answers or cancels it: a tap opens Summon (its line says an approval is waiting) and a hold does nothing. During a
+hands-free or "Hey Ivy" session, a tap opens Summon and leaves the session's turn alone. The ⌃⌥⌘K command bar and ⌃⌥⌘S screen-help hotkeys
 are gone: Summon replaced the command bar, and screen help is Summon's **Attach screen** button.
 
 **Settings › Voice › Voice shortcut** also offers **⌃⌥⌘Space**. ⌘⇧Space was the default until macOS 27 gave it to

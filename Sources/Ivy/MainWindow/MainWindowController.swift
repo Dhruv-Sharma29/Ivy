@@ -72,26 +72,38 @@ final class MainWindowController: ObservableObject {
     }
 
     /// Activity comes forward when a new approval arrives. If the user is in another app and the request came from
-    /// voice, or Activity is hidden, the companion's compact card is the surface instead and focus stays put.
-    nonisolated static func bringsForward(isLive: Bool, isWorkingInBackground: Bool, appIsActive: Bool) -> Bool {
-        appIsActive || !(isLive || isWorkingInBackground)
+    /// voice, or Activity is hidden, the companion's compact card is the surface instead and focus stays put. With
+    /// "Show Ivy on screen" off there is no companion, so Activity always comes forward.
+    nonisolated static func bringsForward(isLive: Bool, isWorkingInBackground: Bool, appIsActive: Bool,
+                                          companionVisible: Bool) -> Bool {
+        appIsActive || !companionVisible || !(isLive || isWorkingInBackground)
     }
 
-    func approvalArrived(_ approval: CompanionApproval, appIsActive: Bool) {
-        guard Self.bringsForward(isLive: approval.isLive, isWorkingInBackground: isWorkingInBackground,
-                                 appIsActive: appIsActive) else { return }
+    func approvalArrived(isLive: Bool, appIsActive: Bool, companionVisible: Bool) {
+        guard Self.bringsForward(isLive: isLive, isWorkingInBackground: isWorkingInBackground,
+                                 appIsActive: appIsActive, companionVisible: companionVisible) else { return }
         show()
     }
 
-    /// The same chat and voice requests the companion shows (`CompanionApproval.pending`), each one once.
-    func observeApprovals(brain: IvyBrain, liveCoordinator: GeminiLiveVoiceCoordinator,
+    /// The same chat and voice requests the companion shows (`CompanionApproval.pending`), and every plan waiting
+    /// for its OK (typed in Summon or Activity, never voice), each one once.
+    func observeApprovals(environment: IvyAppEnvironment,
                           isAppActive: @escaping @MainActor () -> Bool = { NSApp.isActive }) {
-        approvalSubscription = brain.$pendingConfirmation.combineLatest(liveCoordinator.$pendingConfirmation)
+        let requests = environment.brain.$pendingConfirmation.combineLatest(environment.liveCoordinator.$pendingConfirmation)
             .map { CompanionApproval.pending(chat: $0, live: $1) }
             .removeDuplicates()
+            .compactMap { $0?.isLive }
+        let plans = environment.tasks.$run
+            .map { $0?.phase == .awaitingApproval ? $0?.id : nil }
+            .removeDuplicates()
             .compactMap { $0 }
+            .map { _ in false }
+        approvalSubscription = requests.merge(with: plans)
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] approval in self?.approvalArrived(approval, appIsActive: isAppActive()) }
+            .sink { [weak self, settings = environment.settings] isLive in
+                self?.approvalArrived(isLive: isLive, appIsActive: isAppActive(),
+                                      companionVisible: settings.settings.companionEnabled)
+            }
     }
 }
 

@@ -796,8 +796,10 @@ struct Phase4DVoiceToolCallingTests {
     // MARK: - 7. Push-to-Talk (PTT) Integration
     // =========================================================================
 
-    @Test("22. A fresh push-to-talk hold cancels pending confirmation and records a new request")
-    func testPushToTalkDuringToolConfirmationCancelsApproval() async throws {
+    // Changed in UI v2 fix pass A (owner-approved): a press no longer silently denies a pending approval. It used to
+    // tear the session down, which denied the card; now a hold leaves the card waiting and only a click answers it.
+    @Test("22. A push-to-talk hold during a pending confirmation never denies it; only the card answers it")
+    func testPushToTalkDuringToolConfirmationKeepsApproval() async throws {
         let (coordinator, session, capture, _, _, hotkey, _, shell, _, _, _) = createTestCoordinator()
 
         try coordinator.registerHotkey()
@@ -810,23 +812,25 @@ struct Phase4DVoiceToolCallingTests {
             coordinator.state == .toolConfirmation
         }
         #expect(reachedConfirmation)
+        let pending = try #require(coordinator.pendingConfirmation)
 
-        // Hotkey down
+        // Hotkey down: the press leaves the session and its card alone.
         hotkey.simulateKeyDown()
-        #expect(await waitForCondition { coordinator.state == .listening && coordinator.isPushToTalkActive })
-        #expect(coordinator.pendingConfirmation == nil)
-        #expect(session.isConnected)
-        #expect(capture.isCapturing)
-        coordinator.respondToPendingConfirmation(approved: true) // withdrawn approval cannot execute
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(coordinator.state == .toolConfirmation && !coordinator.isPushToTalkActive)
+        #expect(coordinator.pendingConfirmation?.id == pending.id)
+        #expect(session.isConnected && capture.isCapturing)
 
-        // Hotkey up
+        // Hotkey up: still waiting, nothing ran.
         hotkey.simulateKeyUp()
-        #expect(await waitForCondition { coordinator.state == .idle })
-        #expect(!session.isConnected && !capture.isCapturing)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(coordinator.state == .toolConfirmation && coordinator.pendingConfirmation?.id == pending.id)
         #expect(shell.recordedCommands.isEmpty)
 
-        // Clean up
-        coordinator.respondToPendingConfirmation(id: coordinator.pendingConfirmation?.id, approved: false)
+        // Only the card's answer ends it.
+        coordinator.respondToPendingConfirmation(id: pending.id, approved: false)
+        #expect(await waitForCondition { coordinator.pendingConfirmation == nil })
+        #expect(shell.recordedCommands.isEmpty)
         await coordinator.stopSession()
     }
 

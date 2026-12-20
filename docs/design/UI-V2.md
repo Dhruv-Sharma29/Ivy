@@ -33,12 +33,15 @@ There is no popover. The dead `IvyPopoverView` (722 lines, never constructed) is
 - A pending approval cannot be missed. All three surfaces show it at once:
   - Presence turns amber and shows the compact card.
   - Activity shows it as its native approval sheet (modal, full request, ⌘Return scoped to the sheet), and "Now" in the timeline says an approval is waiting.
-  - The Activity window comes forward when the approval was not started from another app.
+  - The Activity window comes forward when the approval was not started from another app, and always when "Show
+    Ivy on screen" is off. A plan waiting for its OK follows the same rule.
 - An approval is never auto-dismissed. It ends only on a click (or ⌘Return), Cancel, Stop, or the existing
   stale-card rules in `IvyCore`.
 - The compact card keeps its current rule: it approves only a detail it shows in full, and anything else
   offers **Review…** (`ConfirmationCardView.canApprove`).
-- Speech never approves. Grant buttons appear only on the full card. "Always allow" keeps its second confirmation.
+- Speech never approves. A session grant ("Allow for this session") may come from the compact card's "…" menu, which
+  appears only beside "Do it", when the card shows the whole detail. "Always allow" appears only on the full card
+  and the sheet, and keeps its second confirmation.
 - Every existing approval test keeps passing unchanged.
 
 ## Tokens

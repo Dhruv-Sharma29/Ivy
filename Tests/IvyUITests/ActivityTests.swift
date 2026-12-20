@@ -212,41 +212,82 @@ struct ActivityTests {
 
     // MARK: - Approvals
 
-    @Test("Activity comes forward for an approval unless voice or a hidden window meets another frontmost app")
+    @Test("Activity comes forward for an approval unless voice or a hidden window meets another frontmost app and the companion is on screen")
     func bringsForward() async throws {
         for isLive in [false, true] {
             for background in [false, true] {
-                #expect(MainWindowController.bringsForward(isLive: isLive, isWorkingInBackground: background, appIsActive: true))
+                #expect(MainWindowController.bringsForward(isLive: isLive, isWorkingInBackground: background, appIsActive: true,
+                                                           companionVisible: true))
                 #expect(MainWindowController.bringsForward(isLive: isLive, isWorkingInBackground: background,
-                                                           appIsActive: false) == (!isLive && !background))
+                                                           appIsActive: false, companionVisible: true) == (!isLive && !background))
+                // "Show Ivy on screen" off: no companion to carry the card, so Activity always comes forward.
+                #expect(MainWindowController.bringsForward(isLive: isLive, isWorkingInBackground: background,
+                                                           appIsActive: false, companionVisible: false))
             }
         }
         let f = try fixture()
-        let request = ConfirmationRequest(toolName: "run_shell", title: "Fixture", prompt: "Fixture only", detail: "echo")
         var opens = 0
         let controller = MainWindowController(proactive: f.environment.proactive) {}
         controller.openWindow = { opens += 1 }
-        controller.approvalArrived(CompanionApproval(request: request, isLive: true), appIsActive: false)
+        controller.approvalArrived(isLive: true, appIsActive: false, companionVisible: true)
         #expect(opens == 0, "a voice request while another app is in front stays on the companion")
         controller.workInBackground()
-        controller.approvalArrived(CompanionApproval(request: request, isLive: false), appIsActive: false)
+        controller.approvalArrived(isLive: false, appIsActive: false, companionVisible: true)
         #expect(opens == 0 && controller.isWorkingInBackground, "a hidden Activity is not stolen into focus")
-        controller.approvalArrived(CompanionApproval(request: request, isLive: true), appIsActive: true)
-        #expect(opens == 1 && !controller.isWorkingInBackground)
+        controller.approvalArrived(isLive: true, appIsActive: false, companionVisible: false)
+        #expect(opens == 1 && !controller.isWorkingInBackground, "with the companion off, a voice request reaches Activity")
+        controller.workInBackground()
+        controller.approvalArrived(isLive: true, appIsActive: true, companionVisible: true)
+        #expect(opens == 2 && !controller.isWorkingInBackground)
 
         // The real chat approval path: one window open per new request, none for the same request again.
         let active = ActiveFlag()
-        controller.observeApprovals(brain: f.environment.brain, liveCoordinator: f.environment.liveCoordinator,
-                                    isAppActive: { active.value })
+        controller.observeApprovals(environment: f.environment, isAppActive: { active.value })
         let (pending, turn) = try await startApproval(f.environment)
-        try await waitFor { opens == 2 }
+        try await waitFor { opens == 3 }
         active.value = true
         f.environment.brain.objectWillChange.send()
         try await Task.sleep(for: .milliseconds(20))
-        #expect(opens == 2)
+        #expect(opens == 3)
         f.environment.brain.respondToPendingConfirmation(id: pending.id, decision: .deny)
         await turn.value
-        #expect(opens == 2, "an answered approval opens nothing")
+        #expect(opens == 3, "an answered approval opens nothing")
+
+        // A background approval with "Show Ivy on screen" off: the settings are read when it arrives.
+        active.value = false
+        controller.workInBackground()
+        f.environment.settings.settings.companionEnabled = false
+        await f.environment.tasks.start(goal: "Plan a fixture")
+        try await waitFor { opens == 4 }
+        #expect(f.environment.tasks.run?.phase == .awaitingApproval && !controller.isWorkingInBackground)
+        await f.tearDown()
+    }
+
+    @Test("a /desktop plan sent from Summon brings Activity forward by the same rule; it is never approved for the owner")
+    func summonPlanBringsForward() async throws {
+        let f = try fixture()
+        var opens = 0
+        let controller = MainWindowController(proactive: f.environment.proactive) {}
+        controller.openWindow = { opens += 1 }
+        controller.workInBackground()
+        controller.observeApprovals(environment: f.environment, isAppActive: { false })
+        let session = CommandBarSession(brain: f.environment.brain, tray: f.environment.attachments, tasks: f.environment.tasks,
+                                        live: f.environment.liveCoordinator)
+        // Companion on and Activity hidden while another app is in front: the companion carries it (amber), no steal.
+        session.text = "/desktop com.apple.finder select a fixture folder"
+        #expect(await session.send())
+        try await waitFor { f.environment.tasks.run?.phase == .awaitingApproval }
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(opens == 0 && controller.isWorkingInBackground)
+        f.environment.tasks.cancel()
+        // Companion off: the next plan brings Activity forward. Each plan counts once, however often the run changes.
+        f.environment.settings.settings.companionEnabled = false
+        session.text = "/desktop com.apple.finder select another fixture folder"
+        #expect(await session.send())
+        try await waitFor { opens == 1 }
+        f.environment.tasks.cancel()
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(opens == 1 && f.environment.tasks.run?.phase != .awaitingApproval, "nothing approved it")
         await f.tearDown()
     }
 

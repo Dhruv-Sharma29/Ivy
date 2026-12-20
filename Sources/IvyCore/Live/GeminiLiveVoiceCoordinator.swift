@@ -159,6 +159,12 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
     private var pushToTalkPressedAt: ContinuousClock.Instant?
     /// How long the key was down, set on release.
     private var pushToTalkHeldFor: Duration?
+    /// When the current press went down. Unlike `pushToTalkPressedAt`, a teardown leaves it alone, so a tap still
+    /// summons after its session failed to start (no microphone, no key). Taken by the release.
+    private var pushToTalkKeyDownAt: ContinuousClock.Instant?
+    /// The press doesn't own the session: a voice approval is waiting, or a hands-free or "Hey Ivy" session is
+    /// listening. It never changes that session; a tap only opens Summon and a hold does nothing.
+    private var pushToTalkPressIsPassive = false
     /// The voice shortcut was tapped, not held. Nothing reached Gemini; the app opens Summon.
     public var onPushToTalkTap: (@MainActor () -> Void)?
     /// A press this long is meant as speech even if the level detector heard nothing (quiet voice): 0.5 s.
@@ -383,12 +389,19 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
             // Idempotent: already active, duplicate key-down ignored
             return
         }
-        isPushToTalkActive = true
-        pushToTalkPressedAt = pushToTalkNow()
-        pushToTalkHeldFor = nil
         let pressID = UUID()
         pushToTalkPressID = pressID
+        pushToTalkKeyDownAt = pushToTalkNow()
         watchPushToTalkRelease(pressID: pressID)
+        // A press never answers or abandons a waiting approval: tearing the session down would deny it silently.
+        // Nor does it end a hands-free or "Hey Ivy" turn that is listening. Such a press leaves the session alone.
+        if pendingConfirmation != nil || state == .toolConfirmation || (state == .listening && !wasSessionStartedByPushToTalk) {
+            pushToTalkPressIsPassive = true
+            return
+        }
+        isPushToTalkActive = true
+        pushToTalkPressedAt = pushToTalkKeyDownAt
+        pushToTalkHeldFor = nil
 
         switch state {
         case .idle, .error:
@@ -397,9 +410,6 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
             pushToTalkInputClosed = false
             pushToTalkReleasePending = false
             await startSession()
-        case .listening where !wasSessionStartedByPushToTalk:
-            // Already listening (e.g. continuous hands-free session); do not restart
-            wasSessionStartedByPushToTalk = false
         case .listening, .connecting, .thinking, .speaking, .interrupting, .toolConfirmation, .toolExecution, .reconnecting:
             // A new hold explicitly abandons the old reply. Disconnect it so late audio/tool events
             // cannot reach the new request, and stop its original playback engine before switching modes.
@@ -426,6 +436,13 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
                 } catch {
                     guard let self, self.pushToTalkPressID == pressID else { return }
                     self.cancelPushToTalkReleaseWatchdog()
+                    guard !self.pushToTalkPressIsPassive else {
+                        // The press never owned the session (an approval may be waiting): end the press only.
+                        print("[VOICE] push-to-talk release monitor failed; the session is left as it was: \(error.localizedDescription)")
+                        self.pushToTalkPressIsPassive = false
+                        self.pushToTalkKeyDownAt = nil
+                        return
+                    }
                     await self.tearDown(then: .error("Couldn't monitor push-to-talk release: \(error.localizedDescription)"))
                     return
                 }
@@ -508,15 +525,28 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
 
     /// Releases the microphone and submits the utterance; the connection stays open for Ivy's reply.
     public func endPushToTalk() async {
+        let keyDownAt = pushToTalkKeyDownAt
+        pushToTalkKeyDownAt = nil
+        let wasTap = keyDownAt.map { pushToTalkTap.isTap(heldFor: pushToTalkNow() - $0, heardSpeech: false) } ?? false
         guard isPushToTalkActive || pushToTalkPressID != nil else {
-            // Idempotent: already inactive, duplicate key-up ignored
+            // Idempotent: already inactive, duplicate key-up ignored. A tap whose session failed to start
+            // (no microphone, no key) still opens Summon.
+            if wasTap, case .error = state { summonAfterTap() }
             return
         }
         isPushToTalkActive = false
         cancelPushToTalkReleaseWatchdog()
+        if pushToTalkPressIsPassive {
+            pushToTalkPressIsPassive = false
+            if wasTap { summonAfterTap() }
+            return
+        }
         if let pressedAt = pushToTalkPressedAt, pushToTalkHeldFor == nil { pushToTalkHeldFor = pushToTalkNow() - pressedAt }
 
-        guard wasSessionStartedByPushToTalk || pushToTalkRestartID != nil else { return }
+        guard wasSessionStartedByPushToTalk || pushToTalkRestartID != nil else {
+            if wasTap, case .error = state { summonAfterTap() }
+            return
+        }
         // The server may start its reply or request approval before the shortcut is released.
         // A one-shot session still releases its microphone in those states.
         pushToTalkInputClosed = true
@@ -548,7 +578,7 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
             // Its audio was held back, so closing the socket sends nothing: no audio, no activityEnd.
             print("[VOICE] push-to-talk tap: nothing sent, opening Summon")
             await stopSession()
-            onPushToTalkTap?()
+            summonAfterTap()
             return
         }
         // Only an accidental tap is dropped: quiet speech can stay under the level detector, a held key can't.
@@ -560,6 +590,16 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
         pushToTalkReleasePending = true
         await finishPushToTalkInput(token: token)
     }
+
+    /// A tap opens Summon, unless a new press began while its session was closing: that press owns the shortcut now.
+    private func summonAfterTap() {
+        guard pushToTalkPressID == nil, !isPushToTalkActive else { return }
+        onPushToTalkTap?()
+    }
+
+    /// A live session past any tap: not a push-to-talk press that may still turn out to be a tap, and not a session
+    /// that is closing. Activity follows the voice conversation only then, so a tap's brief connection moves nothing.
+    public var isLiveRequest: Bool { state.isLive && currentSessionToken != nil && !pushToTalkMayBeTap }
 
     /// A push-to-talk press that is (or, while held, may still become) a tap. Its audio waits in the pre-roll.
     private var pushToTalkMayBeTap: Bool {
@@ -805,7 +845,8 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
             pushToTalkRestartID = nil
             if case .error = finalState, pushToTalkPressID != nil, hotkeyManager?.isRegistered == true {
                 // Keep only the hold check after a failure. Key-repeat cannot reconnect before release.
-            } else {
+            } else if !pushToTalkPressIsPassive {
+                // A press that never owned the session outlives it; its release still opens Summon on a tap.
                 cancelPushToTalkReleaseWatchdog()
             }
             pushToTalkPressedAt = nil
@@ -873,7 +914,9 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
         guard !preservingPushToTalkPress || pushToTalkRestartID != nil else { return }
         transition(to: finalState)
         latestTranscript = ""
-        wasSessionStartedByPushToTalk = false
+        // A press that began during the awaits above may be waiting for this teardown to start its own
+        // push-to-talk session; it keeps that mode, so its release still closes the microphone.
+        if !isPushToTalkActive { wasSessionStartedByPushToTalk = false }
         wasSessionStartedByWakeWord = false
         levelMeter.reset()
     }

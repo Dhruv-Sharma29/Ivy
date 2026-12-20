@@ -12,8 +12,8 @@
   grey. Summon's Attach and mic icons are full Ivy green (they were pale green, under 3:1).
 
 - UI v2 Summon. ⌃⌥Space now does two things: hold it to talk, as before, or tap it (released within 0.35 s with
-  nothing said) to open Summon. A tap sends nothing to Gemini: its microphone audio is held back and discarded, and
-  the socket closes without an end marker. Summon is a floating panel in the upper third of the screen with one
+  nothing said) to open Summon. A tap sends no audio and no request to Gemini: its microphone audio is held back and
+  discarded, and the socket closes without an end marker (only the connection's setup message goes out). Summon is a floating panel in the upper third of the screen with one
   field (Return sends through the brain, `/agent` and your `/` shortcuts work), Attach screen (⌘⇧S, the
   screen-help path with its excluded apps and masking), a mic button, and one line with the latest reply, which
   opens that conversation in Activity. It never shows an approval; while one waits its line reads "Approval
@@ -28,10 +28,15 @@
   conversation or task. Search covers both. Archived conversations show through a toolbar filter. Right-click
   to Pin, Archive, Rename, Export or Delete (still confirmed). The approval sheet stays up whatever is
   selected, and switching or starting a conversation waits until it is answered. Activity comes forward for a
-  new approval unless the request is from voice or the window is hidden while another app is in front. The
+  new approval or plan unless the request is from voice or the window is hidden while another app is in front
+  and the companion is on screen; with "Show Ivy on screen" off it always comes forward, and Ivy no longer
+  switches that setting back on when Activity closes or at launch. A press of the voice shortcut while a voice
+  approval waits no longer cancels it: a tap opens Summon and a hold does nothing. Upgrading from `main` keeps
+  heads-ups, the briefing and stored reminders off if they were off, and "Stop these" on a heads-up clears the
+  named calendars. The
   menu bar gains New Task, Find (⌘F), Stop Task (⌘.), Archive and Export; "Open Ivy" is now Open Activity
   (⌘O). The last selection is restored. Minimum size 720×480. Home's "start something" cards, the Tasks
-  starter cards and the Library's grid, categories and sort are removed; the command bar keeps its shortcuts.
+  starter cards and the Library's grid, categories and sort are removed.
 
 - UI v2 Trust and one-page Settings. A new Trust window (menu bar › Trust…, or the link in Settings) holds
   grants with Revoke plus a read-only "Always asks" list with reasons, Memory, Mac permissions (Open System

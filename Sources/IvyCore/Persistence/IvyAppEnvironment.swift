@@ -185,13 +185,22 @@ public final class IvyAppEnvironment {
         self.loginItem = loginItem
         proactive.composeBriefing = { [weak brain] data in await brain?.composeBriefing(from: data) }
         proactive.onBriefing = { [weak brain] text in brain?.appendProactiveMessage(text) }
-        proactive.onStopKind = { [weak routines] kind in
+        proactive.onStopKind = { [weak routines, weak settings] kind in
             switch kind {
-            case .calendarHeadsUp: break // fixed on while calendars are named; removing them in Proactive settings stops them
+            // Heads-ups are on while calendars are named, so this clears them (the briefing's calendar step too).
+            case .calendarHeadsUp: settings?.settings.headsUpCalendars = []
             case .briefing: routines?.setEnabled(Routine.morningBriefingID, false)
             case .reminder, .followUp, .watch: break // these are backed by a trigger, which is removed instead
             case .taskUpdate: break // no longer sent; an old notification has nothing to stop
             }
+        }
+
+        // The first launch after a v1.1 (`main`) build: what the owner had switched off stays off.
+        if let legacy = settings.settings.legacyProactive {
+            if !legacy.masterOn { routines.setEnabled(Routine.morningBriefingID, false) }
+            if !legacy.masterOn || !legacy.remindersOn { proactive.disableStoredTriggers() }
+            print("[SETTINGS] v1.1 proactive switches applied master=\(legacy.masterOn) reminders=\(legacy.remindersOn)")
+            settings.settings.legacyProactive = nil // saves the settings without the old keys
         }
 
         // 4/5. Voice + Live infrastructure, created idle.
@@ -434,6 +443,11 @@ public final class IvyAppEnvironment {
             }
             systemObservers.append((center, token))
         }
+    }
+
+    /// A chat or voice approval card, or a plan, is waiting for the owner.
+    public var hasPendingApproval: Bool {
+        brain.pendingConfirmation != nil || liveCoordinator.pendingConfirmation != nil || tasks.run?.phase == .awaitingApproval
     }
 
     /// Whether the app should show the introduction at launch.
