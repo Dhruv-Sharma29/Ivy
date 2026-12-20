@@ -52,7 +52,7 @@ on the screenshot tool here), git/dev tools (Phase 16), third-party service APIs
 | `reminders` | list, create, complete | list safe; create/complete risky | EventKit reminders (full access) | same date parsing as `calendar_event`; confirmation shows list + due date |
 | `notes` | search, read, create | search/read safe-ish (**risky** read of full note body? → confirm once per note); create risky | AppleScript (Notes) + Automation TCC | body ≤ 10 KB; HTML sanitised |
 | `contacts` | find (name → phone/email) | **risky** (personal data; confirm each lookup) | Contacts framework (`CNContactStore`) | returns only requested fields; ≤ 5 matches |
-| `mail` | draft (compose window), search inbox headers | draft risky (never auto-send); search risky | AppleScript (Mail) / `mailto:` | **no send action**: Ivy opens a draft, the user presses Send |
+| `mail` | draft (compose window); search inbox headers (removed 2026-12-20: it returned raw subjects to chat; `mail_inbox` replaces it) | draft risky (never auto-send) | `mailto:` | **no send action**: Ivy opens a draft, the user presses Send |
 
 Explicitly **not** provided: sending mail/messages directly, deleting reminders/notes/contacts, changing
 security/privacy settings, keychain access.
@@ -71,7 +71,7 @@ reminders via calendars entitlement; document each in `docs/PERMISSIONS_AND_SAND
 
 ## Safety & privacy
 - Every new tool has a SafetyGate classification test and a "natural language cannot approve" test.
-- Personal-data tools (contacts, notes read, clipboard read, mail search) are risky by default and return the
+- Personal-data tools (contacts, notes read, clipboard read, and mail search until its removal) are risky by default and return the
   minimum fields; results are redacted before reaching Gemini where they may contain secrets.
 - Tool notes (Phase 9) for personal-data tools store only "looked up a contact" — never the data.
 - Rate limits per tool (notifications, Wi-Fi toggles) to stop model loops.

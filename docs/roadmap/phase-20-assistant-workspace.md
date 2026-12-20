@@ -281,6 +281,10 @@ can progress without relying on a visual arrow or physical click detection.
 
 ## 20.8 — App connectors and multiple accounts
 
+> **Status, 2026-12-20:** the one planned connector is built as `mail_inbox`: a read-only reader of the Apple
+> Mail inbox through AppleScript, with no account sign-in or tokens. It has offline tests only and has not
+> been checked on a real inbox. Everything else in this section is not planned.
+
 **New foundation:** connector registry, authenticated transports, capability mapping and account scope.
 
 - First support explicitly configured remote MCP servers, then reviewed local-command connections.

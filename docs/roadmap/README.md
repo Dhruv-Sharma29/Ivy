@@ -23,7 +23,7 @@ record the owner's planned work as of 2026-12-19. A phase file marked "not plann
 | 17 [UI/UX 2.0](phase-17-ui-ux-2.md) | Built with gaps | Main window, companion, command bar, Settings, onboarding in `Sources/Ivy`; 17a.1 snapshot tests, 17c.3 error-copy review and 17c.5 VoiceOver walkthrough partly done; 17a.6 slim popover not done on purpose, and `IvyPopoverView.swift` is now unreferenced | To be replaced by a planned UI rebuild |
 | 18 [Release](phase-18-final-integration.md) | Partly built | `dist/release-v1.1.0/Ivy-1.1.0.dmg` (2026-12-19) is 1.1.0 (24), Apple Development-signed; the older `dist/Ivy-1.1.0.dmg` (2026-10-08) is the ad-hoc build; no v1.1.0 GitHub release; upgrade, rollback, security and performance sign-off open | Release publish deferred; not notarized by decision on 2026-12-19 (releases stay on the personal Apple Development certificate; see the [hardware checklist](../verification/hardware-checklist.md)) |
 | 19 [Computer control](phase-19-computer-control.md) | Partly built | Coordinator wired into `IvyAppEnvironment` (2026-12-19); offline tests only; real-app acceptance not run; voice entry (`control_app`) not registered | Planned (21.5) |
-| 20 [Assistant workspace](phase-20-assistant-workspace.md) | Not built | No routine, connector, general task-panel or file-gallery code in source (the computer-control floating panel exists, see Phase 19); see items below | Four items planned (20.1 and 20.2 as 21.4 and 21.6, 20.3, and one read-only email connector from 20.8); rest not planned or dropped |
+| 20 [Assistant workspace](phase-20-assistant-workspace.md) | Partly built | Routines (20.3, the Morning briefing as fixed read-only steps) and the read-only email connector from 20.8 are built, with offline tests only. No general task-panel or file-gallery code in source (the computer-control floating panel exists, see Phase 19); see items below | Four items planned (20.1 and 20.2 as 21.4 and 21.6, 20.3, and one read-only email connector from 20.8); rest not planned or dropped |
 | 21 [Model readiness](phase-21-model-readiness.md) | Partly built | 21.1a, 21.2a, 21.3a done (`Phase21ModelProviderTests.swift`, `Phase21TaskEvaluationTests.swift`); 21.5 wired, offline only | Planned; see items below |
 | New: per-category trust levels | Not built | No trust-level code in source | Planned |
 | New: UI rebuild that consolidates the workspace, command bar and settings | Not built | Branch `ui-v2` has no commits beyond `main` | Planned |
@@ -34,12 +34,12 @@ record the owner's planned work as of 2026-12-19. A phase file marked "not plann
 |---|---|---|
 | 20.1 Floating task panel | Not built (only the computer-control floating panel exists) | Planned as 21.4 |
 | 20.2 Generated-file gallery | Not built | Planned as 21.6 |
-| 20.3 Recurring tasks (routines) | Not built | Planned |
+| 20.3 Recurring tasks (routines) | Built (2026-12-20) | The Morning briefing as a routine of fixed, read-only steps; risky calls wait for Review. Offline tests; a week of unattended runs not yet observed |
 | 20.4 Screen-aware dictation | Not built | Not planned |
 | 20.5 Specialist assistants | Not built | Not planned |
 | 20.6 Notch/menu-bar overview | Not built | Not planned |
 | 20.7 Walkthroughs | Not built | Not planned |
-| 20.8 Connectors and accounts | Not built | One read-only email connector planned; multiple accounts not planned |
+| 20.8 Connectors and accounts | Partly built (2026-12-20) | Read-only Apple Mail inbox reader (`mail_inbox`) built with offline tests; not yet checked on a real inbox. No account sign-in; multiple accounts not planned |
 | 20.9 Goal interview | Not built | Not planned |
 | 20.10 Daily suggestions | Not built | Not planned |
 | 20.11 Concurrent work | Not built | Not planned |

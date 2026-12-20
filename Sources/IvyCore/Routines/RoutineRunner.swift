@@ -212,8 +212,8 @@ public final class RoutineRunner: ObservableObject {
     // MARK: - Untrusted text
 
     /// Titles come from the owner's apps and can say anything: links and markdown links are removed before they reach
-    /// the model or a notification, and the text is kept on one line.
-    static func clean(_ text: String) -> String {
+    /// the model or a notification, and the text is kept on one line. Also cleans `mail_inbox`'s answer, off the main actor.
+    nonisolated static func clean(_ text: String) -> String {
         UntrustedPageSecurity.singleLine(text)
             .replacingOccurrences(of: #"\[([^\]]*)\]\([^)]*\)"#, with: "$1", options: .regularExpression)
             .replacingOccurrences(of: #"(?i)\b([a-z][a-z0-9+.-]*://|www\.)\S*"#, with: "", options: .regularExpression)
@@ -222,7 +222,7 @@ public final class RoutineRunner: ObservableObject {
     }
 
     /// `clean` for each line of a multi-line text (the briefing as shown and stored).
-    static func clean(multiline text: String) -> String {
+    nonisolated static func clean(multiline text: String) -> String {
         text.components(separatedBy: .newlines).map { clean($0) }.joined(separator: "\n")
     }
 

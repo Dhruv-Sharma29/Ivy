@@ -181,7 +181,7 @@ private func makeTools(_ log: CallLog) -> [IvyTool] {
         RemindersTool(executor: MockReminders(log: log)),
         NotesTool(executor: MockScripts(log: log, output: "Groceries\nGift ideas")),
         ContactsTool(contacts: MockContacts(log: log)),
-        MailTool(opener: MockOpener(log: log), executor: MockScripts(log: log)),
+        MailTool(opener: MockOpener(log: log)),
     ]
 }
 
@@ -205,7 +205,6 @@ private let riskyCalls: [(String, [String: AnyCodable])] = [
     ("notes", ["action": "create", "title": "Plan", "body": "line one"]),
     ("contacts", ["name": "John"]),
     ("mail", ["action": "draft", "to": "john@example.com", "subject": "Notes", "body": "Hi"]),
-    ("mail", ["action": "search", "query": "receipt"]),
 ]
 
 /// Calls that run without a card.
@@ -886,16 +885,16 @@ struct Phase11ToolTests {
         #expect(try await nobody.execute(arguments: ["name": "Zed"]).output == "No contact matches 'Zed'.")
     }
 
-    @Test("mail: drafts open a compose window and nothing can send; search is escaped and redacted")
+    @Test("mail: drafts open a compose window and nothing can send; there is no search (mail_inbox reads the inbox)")
     func mail() async throws {
         let log = CallLog()
-        let tool = MailTool(opener: MockOpener(log: log), executor: MockScripts(log: log, output: "Receipt — shop@example.com — Monday\nYour key \(fakeKey) — a@b.co — Tuesday"))
+        let tool = MailTool(opener: MockOpener(log: log))
         expectInvalid(tool, [[:], ["action": "send", "to": "a@b.co", "subject": "s", "body": "b"], ["action": "draft"],
                              ["action": "draft", "subject": "s"], ["action": "draft", "to": "not-an-address", "subject": "s", "body": "b"],
                              ["action": "draft", "to": "a@b.co, c@d.co", "subject": "s", "body": "b"],
                              ["action": "draft", "to": "a@b.co?bcc=evil@x.co", "subject": "s", "body": "b"],
                              ["action": "draft", "subject": "s", "body": "b", "cc": "x@y.co"], ["action": "search"],
-                             ["action": "draft", "subject": "line\nbreak", "body": "b"]])
+                             ["action": "draft", "subject": "line\nbreak", "body": "b"], ["action": "search", "query": "receipt"]])
         #expect(tool.classification(for: ["action": "draft", "subject": "s", "body": "b"]) == .risky)
         #expect(tool.classification(for: ["action": "search", "query": "x"]) == .risky)
 
@@ -903,17 +902,9 @@ struct Phase11ToolTests {
         #expect(draft.output.contains("has not been sent"))
         #expect(log.all == ["open:mailto:john@example.com?subject=Notes%20%26%20plans&body=Line%201%0A2%2B2%3D4?"])
         #expect(MailTool.mailto(to: nil, subject: "s", body: "b")?.absoluteString == "mailto:?subject=s&body=b")
+        #expect(MailTool.Action.allCases == [.draft], "drafting is all this tool does")
 
-        let found = try await tool.execute(arguments: ["action": "search", "query": "rec\"eipt"])
-        #expect(found.output.contains("Receipt — shop@example.com") && found.output.contains("[REDACTED]") && !found.output.contains(fakeKey))
-        #expect(log.all[1].contains("subject contains \"rec\\\"eipt\""))
-        #expect(found.summary == "searched mail")
-        // Nothing this tool runs can send, delete or move mail.
-        let script = MailTool.searchScript("x").lowercased()
-        let words = Set(script.split { !$0.isLetter }.map(String.init))
-        for verb in ["send", "delete", "move", "make", "forward", "reply"] { #expect(!words.contains(verb), "\(verb)") }
-
-        let noClient = MailTool(opener: MockOpener(log: log, succeeds: false), executor: MockScripts(log: log))
+        let noClient = MailTool(opener: MockOpener(log: log, succeeds: false))
         #expect(try await noClient.execute(arguments: ["action": "draft", "subject": "s", "body": "b"]).isError)
     }
 }

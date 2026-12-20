@@ -592,74 +592,53 @@ public final class ContactsTool: IvyTool, Sendable {
 
 // MARK: - mail
 
-/// Opens a draft in the user's mail app, or searches inbox subjects. Ivy never sends mail: the draft sits in
-/// a compose window until the user presses Send themselves.
+/// Opens a draft in the user's mail app. Ivy never sends mail: the draft sits in a compose window until the user
+/// presses Send themselves. Reading the inbox is `mail_inbox`, which keeps raw messages away from chat; the old
+/// subject search here returned them to chat word for word and was removed.
 public final class MailTool: IvyTool, Sendable {
-    enum Action: String, CaseIterable { case draft, search }
+    enum Action: String, CaseIterable { case draft }
 
     public let name = "mail"
-    public let description = "Opens a new email draft (recipient, subject, body) in the user's mail app for them to review and send, or searches inbox subjects. It cannot send mail."
+    public let description = "Opens a new email draft (recipient, subject, body) in the user's mail app for them to review and send. It cannot send mail. To read the inbox, use mail_inbox."
     public let group = ToolGroup.productivity
     public let safetyClassification = ToolSafetyClassification.risky
     public var declaration: FunctionDeclaration {
         FunctionDeclaration(name: name, description: description, parameters: ToolParameters(
             properties: [
-                "action": ToolProperty(type: "STRING", description: "'draft' or 'search'."),
+                "action": ToolProperty(type: "STRING", description: "'draft'."),
                 "to": ToolProperty(type: "STRING", description: "For draft, optional: one recipient email address."),
                 "subject": ToolProperty(type: "STRING", description: "For draft: the subject line."),
                 "body": ToolProperty(type: "STRING", description: "For draft: the message text."),
-                "query": ToolProperty(type: "STRING", description: "For search: text to look for in inbox subjects."),
             ],
             required: ["action"]))
     }
 
     private let opener: URLOpening
-    private let executor: AppleScriptExecutorProtocol
 
-    public init(opener: URLOpening = SystemURLOpener(), executor: AppleScriptExecutorProtocol = SystemAppleScriptExecutor()) {
+    public init(opener: URLOpening = SystemURLOpener()) {
         self.opener = opener
-        self.executor = executor
     }
 
-    private enum Request {
-        case draft(to: String?, subject: String, body: String)
-        case search(String)
-    }
-
-    private func parse(_ arguments: [String: AnyCodable]) throws -> Request {
+    private func parse(_ arguments: [String: AnyCodable]) throws -> (to: String?, subject: String, body: String) {
         let args = ToolArguments(arguments)
-        switch try args.choice("action", Action.self) {
-        case .search:
-            try args.allow(["action", "query"])
-            return .search(try args.string("query", max: 200))
-        case .draft:
-            try args.allow(["action", "to", "subject", "body"])
-            let to = try args.optionalString("to", max: 254)
-            if let to, to.wholeMatch(of: /[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/) == nil {
-                throw ToolError.invalidArgument("Argument 'to' must be a single email address.")
-            }
-            return .draft(to: to, subject: try args.string("subject", max: 300), body: try args.string("body", max: 20_000, multiline: true))
+        _ = try args.choice("action", Action.self)
+        try args.allow(["action", "to", "subject", "body"])
+        let to = try args.optionalString("to", max: 254)
+        if let to, to.wholeMatch(of: /[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/) == nil {
+            throw ToolError.invalidArgument("Argument 'to' must be a single email address.")
         }
+        return (to, try args.string("subject", max: 300), try args.string("body", max: 20_000, multiline: true))
     }
 
     public func validate(arguments: [String: AnyCodable]) throws { _ = try parse(arguments) }
 
     public func confirmation(for arguments: [String: AnyCodable]) -> ToolConfirmation? {
-        switch try? parse(arguments) {
-        case .draft(let to, let subject, let body):
-            let shown = body.count > 300 ? String(body.prefix(300)) + "… [truncated]" : body
-            return ToolConfirmation(
-                title: "Open Email Draft",
-                prompt: "You're about to let me write an email in your name. I only open the draft; pressing Send, and the consequences, are yours. Do it or chicken out?",
-                detail: "Action: Open a draft in your mail app (nothing is sent)\nTo: \(to ?? "(left blank)")\nSubject: \(subject)\nBody (\(body.count) characters):\n\(shown)")
-        case .search(let query):
-            return ToolConfirmation(
-                title: "Search Mail",
-                prompt: "You're about to let me look through your inbox for '\(query)'. Do it or chicken out?",
-                detail: "Action: Search inbox subjects in Mail\nLooking for: \(query)\nReturns: subject, sender and date of up to 10 messages, sent to Gemini to answer you.")
-        case nil:
-            return nil
-        }
+        guard let (to, subject, body) = try? parse(arguments) else { return nil }
+        let shown = body.count > 300 ? String(body.prefix(300)) + "… [truncated]" : body
+        return ToolConfirmation(
+            title: "Open Email Draft",
+            prompt: "You're about to let me write an email in your name. I only open the draft; pressing Send, and the consequences, are yours. Do it or chicken out?",
+            detail: "Action: Open a draft in your mail app (nothing is sent)\nTo: \(to ?? "(left blank)")\nSubject: \(subject)\nBody (\(body.count) characters):\n\(shown)")
     }
 
     static func mailto(to: String?, subject: String, body: String) -> URL? {
@@ -672,37 +651,12 @@ public final class MailTool: IvyTool, Sendable {
         return components.url
     }
 
-    static func searchScript(_ query: String) -> String {
-        """
-        tell application "Mail"
-            set out to ""
-            set hits to (messages of inbox whose subject contains \(AppleScriptLiteral.quote(query)))
-            repeat with i from 1 to (count of hits)
-                if i > 10 then exit repeat
-                set m to item i of hits
-                set out to out & (subject of m) & " — " & (sender of m) & " — " & ((date received of m) as string) & linefeed
-            end repeat
-            return out
-        end tell
-        """
-    }
-
     public func execute(arguments: [String: AnyCodable]) async throws -> ToolResult {
-        switch try parse(arguments) {
-        case .draft(let to, let subject, let body):
-            guard let url = Self.mailto(to: to, subject: subject, body: body), await opener.open(url) else {
-                return .failure("Couldn't open a draft: no mail app is set up to handle it.")
-            }
-            return .success("Opened a draft in the mail app. It has not been sent: the user must review it and press Send.",
-                            summary: "opened an email draft (not sent)")
-        case .search(let query):
-            do {
-                let lines = try await executor.execute(script: Self.searchScript(query)).split(whereSeparator: \.isNewline).map(String.init)
-                guard !lines.isEmpty else { return .success("No inbox subjects contain '\(query)'.", summary: "searched mail (no match)") }
-                return .success(SecretRedactor.redact(lines.joined(separator: "\n")), summary: "searched mail")
-            } catch {
-                return .failure("Mail: \(error.localizedDescription)")
-            }
+        let (to, subject, body) = try parse(arguments)
+        guard let url = Self.mailto(to: to, subject: subject, body: body), await opener.open(url) else {
+            return .failure("Couldn't open a draft: no mail app is set up to handle it.")
         }
+        return .success("Opened a draft in the mail app. It has not been sent: the user must review it and press Send.",
+                        summary: "opened an email draft (not sent)")
     }
 }

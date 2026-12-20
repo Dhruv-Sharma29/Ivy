@@ -117,6 +117,14 @@ public extension GeminiClientProtocol {
 }
 
 public final class URLSessionGeminiClient: GeminiClientProtocol, Sendable {
+    /// True while sending a request whose payload must never be dumped: the mail reader's, which holds raw email.
+    @TaskLocal static var wireDumpSuppressed = false
+
+    /// Whether the debug wire dump (`IVY_DEBUG_WIRE`, DEBUG builds only) prints this request.
+    static func dumpsWire(_ environment: [String: String]) -> Bool {
+        environment["IVY_DEBUG_WIRE"] != nil && !wireDumpSuppressed
+    }
+
     private let session: URLSession
     public let baseURLString: String
     public let thinkingLevel: ThinkingLevel?
@@ -260,7 +268,7 @@ public final class URLSessionGeminiClient: GeminiClientProtocol, Sendable {
             // Opt-in wire dump for debug builds only, to stderr only: payloads hold conversation text and tool
             // results, so they are never written to disk.
             #if DEBUG
-            if ProcessInfo.processInfo.environment["IVY_DEBUG_WIRE"] != nil,
+            if Self.dumpsWire(ProcessInfo.processInfo.environment),
                let reqStr = String(data: requestData, encoding: .utf8) {
                 let sanitizedReq = sanitizeText(reqStr)
                 let logLine = "\n=== [GEMINI REQUEST (attempt \(attempt + 1))] ===\n\(sanitizedReq)\n========================\n"
@@ -287,7 +295,7 @@ public final class URLSessionGeminiClient: GeminiClientProtocol, Sendable {
             }
 
             #if DEBUG
-            if ProcessInfo.processInfo.environment["IVY_DEBUG_WIRE"] != nil,
+            if Self.dumpsWire(ProcessInfo.processInfo.environment),
                let respStr = String(data: data, encoding: .utf8) {
                 let sanitizedResp = sanitizeText(respStr)
                 let logLine = "\n=== [GEMINI RESPONSE (\(httpResponse.statusCode)) (attempt \(attempt + 1))] ===\n\(sanitizedResp)\n=====================================\n"

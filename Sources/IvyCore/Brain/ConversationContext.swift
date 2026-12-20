@@ -68,8 +68,9 @@ public enum ToolNote {
     static let argumentLimit = 80
 
     /// Arguments a note may keep, per tool; others keep all. A `remember` note keeps only the kind: the fact would
-    /// otherwise outlive its deletion in the saved conversation and in later prompts.
-    static let keptArguments: [String: Set<String>] = ["remember": ["kind"]]
+    /// otherwise outlive its deletion in the saved conversation and in later prompts. A `mail_inbox` note keeps only the
+    /// window: the question is model-written and could quote what the reader said about someone's email.
+    static let keptArguments: [String: Set<String>] = ["remember": ["kind"], "mail_inbox": ["hours"]]
 
     public static func text(call: FunctionCall, response: FunctionResponse) -> String {
         let kept = keptArguments[call.name]

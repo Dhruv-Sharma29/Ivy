@@ -168,6 +168,10 @@ public final class IvyBrain: ObservableObject {
             let notesBeforeTurn = toolNotes.count
             var turnCount = 0
             let maxTurns = 5
+            // After a successful inbox read the model has seen text derived from strangers' email. Granted
+            // categories run without a card, so every tool call for the rest of the turn is refused in code and the
+            // model can only answer in text. Tools stay declared: the request keeps the same shape as any other turn.
+            var answerOnly = false
 
             while turnCount < maxTurns {
                 turnCount += 1
@@ -197,7 +201,12 @@ public final class IvyBrain: ObservableObject {
                         currentHistory.append(callMsg)
 
                         let toolResponse: FunctionResponse
-                        if call.name == EnableToolsTool.name, !toolDispatcher.registry.hasTool(named: call.name) {
+                        if answerOnly {
+                            toolResponse = FunctionResponse(
+                                name: call.name,
+                                response: ["error": "No actions run after reading email in the same turn. Answer the owner in text; they can ask again.", "success": false],
+                                id: call.id)
+                        } else if call.name == EnableToolsTool.name, !toolDispatcher.registry.hasTool(named: call.name) {
                             // Not a real tool: it only widens what is declared on the next request.
                             toolResponse = enableTools(call)
                         } else if ToolRegistry.desktopPrimitives.contains(call.name) {
@@ -211,6 +220,7 @@ public final class IvyBrain: ObservableObject {
                             toolResponse = await toolDispatcher.dispatch(call, requestMessageID: userMessage.id)
                             guard conversationID == turnConversation else { return }
                             recordToolNote(call: call, response: toolResponse)
+                            if call.name == MailInboxTool.toolName, toolResponse.response["success"]?.boolValue == true { answerOnly = true }
                         }
 
                         // Append the function response turn

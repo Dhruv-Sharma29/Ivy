@@ -12,7 +12,7 @@ public enum ToolGroup: String, CaseIterable, Sendable {
         case .system: return "notifications, clipboard, System Settings panes, volume, Wi-Fi/Bluetooth, windows, screenshots"
         case .files: return "Finder (reveal, open, selection) and Spotlight file search"
         case .media: return "music playback control"
-        case .productivity: return "reminders, notes, contacts, mail drafts"
+        case .productivity: return "reminders, notes, contacts, mail drafts, reading the recent inbox"
         case .developer: return "git, code search, project build/test/lint, build-log analysis, GitHub (active workspace)"
         }
     }
@@ -29,7 +29,7 @@ public enum ToolRouter {
                  "pdf", "document", "downloads", "selected file", "selection"],
         .media: ["play", "pause", "song", "track", "music", "spotify", "skip", "next song", "previous", "now playing", "playing"],
         .productivity: ["remind", "reminder", "to-do", "todo", "note", "notes", "contact", "phone number", "email", "e-mail",
-                        "mail", "draft", "inbox", "address of"],
+                        "mail", "draft", "inbox", "address of", "reply", "unread"],
         .developer: ["git", "commit", "branch", "diff", "staged", "repo", "repository", "pull request", "merge request",
                      "workspace", "codebase", "compile", "build", "test", "lint", "stack trace", "build log", "github"],
     ]

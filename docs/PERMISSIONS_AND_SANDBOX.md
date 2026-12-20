@@ -61,7 +61,7 @@ Every permission below is requested only after the user has approved the specifi
 | Screen Recording | `screenshot` | prompted by macOS (no usage string) | Image stays in memory unless the user asks to save it |
 | Accessibility | `window` (move, tile) | prompted by macOS | Not needed for `window` list/focus |
 | Notifications | `notify` | prompted by macOS on first use | Requires the app bundle |
-| Automation (existing) | `notes`, `mail` search, `media`, `finder` selection | `NSAppleEventsUsageDescription` | macOS asks once per target app |
+| Automation (existing) | `notes`, `mail_inbox` (through `/usr/bin/osascript`; the prompt should name Ivy, not yet checked on hardware), `media`, `finder` selection | `NSAppleEventsUsageDescription` | macOS asks once per target app |
 
 Not used: Location (so the Wi-Fi network name may be unavailable), Bluetooth (status comes from
 `system_profiler`), Full Disk Access. When a permission is refused the tool returns a structured

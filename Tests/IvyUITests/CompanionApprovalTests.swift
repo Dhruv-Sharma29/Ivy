@@ -58,6 +58,15 @@ struct CompanionApprovalTests {
         #expect(answers.isEmpty, "rendering answers nothing")
     }
 
+    @Test("reading the inbox is approved only on the full card, where its whole detail is shown")
+    func inboxReadNeedsTheFullCard() {
+        let tool = MailInboxTool(reader: GeminiModelProvider(client: URLSessionGeminiClient(), credentials: FixedCredentialProvider([:])))
+        let request = InteractiveSafetyGate.confirmationRequest(tool: tool, call: FunctionCall(name: "mail_inbox", args: ["question": "Anything urgent?"]))
+        #expect(request.requiresFullReview)
+        #expect(!ConfirmationCardView.canApprove(request, compact: true))
+        #expect(ConfirmationCardView.canApprove(request, compact: false))
+    }
+
     @Test("only the exact chat request can be answered, even after replacement or repeated clicks")
     func chatResponses() async throws {
         let brain = IvyBrain(client: ApprovalOfflineClient(), credentials: FixedCredentialProvider([:]))

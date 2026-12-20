@@ -123,7 +123,8 @@ public final class IvyAppEnvironment {
         // Desktop primitives join chat's registry so they reach the same SafetyGate and approval cards, but the
         // registry never declares them to a model; only the coordinator dispatches them.
         let registry = Self.toolRegistry(relay: proactiveRelay, memory: memoryRelay, workspace: workspaceScope, git: gitRunner,
-                                         reminders: remindersExecutor, geometry: screenGeometry, presenter: annotationPresenter)
+                                         reminders: remindersExecutor, geometry: screenGeometry, presenter: annotationPresenter,
+                                         mailReader: provider)
             .registering(contentsOf: ComputerControlTools.all(session: desktopSession, driver: computerInputDriver,
                                                               observationProvider: observation, apps: runningApplications))
         let brain = IvyBrain(client: geminiClient, modelProvider: provider, toolRegistry: registry,
@@ -356,11 +357,13 @@ public final class IvyAppEnvironment {
     /// The full tool catalogue plus `schedule_followup`, which reaches the proactive engine through `relay`.
     /// Also `remember`, which reaches the memory model through `memory` (`byVoice` marks the voice registry's copy),
     /// and the developer tools, which work in the active workspace (`file_op` writes are confined to it while one is active).
+    /// `mail_inbox` joins when there is a `mailReader`: the model that answers from the messages, with no tools.
     static func toolRegistry(relay: ProactiveRelay, memory: MemoryRelay = MemoryRelay(), byVoice: Bool = false,
                              workspace: WorkspaceScope = WorkspaceScope(), git: CommandRunning = SystemCommandRunner(),
                              reminders: RemindersExecuting = SystemRemindersExecutor(),
                              geometry: ScreenGeometryRelay = ScreenGeometryRelay(),
-                             presenter: AnnotationPresenting = NoAnnotationPresenter()) -> ToolRegistry {
+                             presenter: AnnotationPresenting = NoAnnotationPresenter(),
+                             mailReader: (any ModelProvider)? = nil) -> ToolRegistry {
         ToolRegistry.standardRegistry().registering(contentsOf: [
             RemindersTool(executor: reminders),
             PointAtTool(geometry: geometry, presenter: presenter),
@@ -374,7 +377,7 @@ public final class IvyAppEnvironment {
             ProjectRunTool(scope: workspace),
             LogAnalyzeTool(scope: workspace),
             GitHubTool(scope: workspace, runner: git),
-        ])
+        ] + (mailReader.map { [MailInboxTool(reader: $0)] } ?? []))
     }
 
     /// The app target supplies the on-screen overlay that draws `point_at` highlights.
@@ -434,7 +437,8 @@ public final class IvyAppEnvironment {
                 transcribesAudio: true,
                 silenceDurationMs: settings.voicePatience.silenceDurationMs,
                 toolRegistry: toolRegistry(relay: relay, memory: memory, byVoice: true, workspace: workspaceScope,
-                                           geometry: geometry, presenter: annotations)
+                                           geometry: geometry, presenter: annotations,
+                                           mailReader: GeminiModelProvider(client: URLSessionGeminiClient(), credentials: credentials))
             )
         }
         deliverer.onAction = { [weak environment] action, trigger, kind, body in

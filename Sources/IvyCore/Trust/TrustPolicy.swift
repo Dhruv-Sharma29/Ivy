@@ -16,7 +16,7 @@ public struct TrustCategory: Sendable, Hashable {
 /// - every delete, and `file_op:write` (it can overwrite any file in scope, including launch agents);
 /// - anything that sends or publishes in the owner's name (`github` posts, `git_remote:push`);
 /// - all desktop control (`control_app`, `ui_*`);
-/// - private reads that go to the model (`notes:read`, `contacts`, `mail:search`, `clipboard:read`, `screenshot`);
+/// - private reads that go to the model (`notes:read`, `contacts`, `mail_inbox`, `clipboard:read`, `screenshot`);
 /// - quiet tampering: `clipboard:write` (pastejacking), `schedule_followup` (lasting notifications in the
 ///   model's words with a pre-filled prompt) and `remember` (lasting memory: every later request carries it);
 /// - `network_bluetooth:wifi_off` (it cuts Ivy off, so Ivy can't undo it).

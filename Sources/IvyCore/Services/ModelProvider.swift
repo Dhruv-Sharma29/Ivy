@@ -1,7 +1,7 @@
 import Foundation
 
 public enum ModelRequestPurpose: String, Sendable, Codable {
-    case chat, taskPlan, briefing, conversationTitle, summary, computerControl
+    case chat, taskPlan, briefing, conversationTitle, summary, computerControl, mailReader
 }
 
 /// Provider-neutral inputs. Adapters resolve credentials privately, never from conversation text.
@@ -104,7 +104,9 @@ public struct GeminiModelProvider: ModelProvider {
     public func generate(_ request: ModelRequest) async throws -> ModelTurnResponse {
         guard let key = credentials.credential(for: .geminiAPIKey) else { throw GeminiClientError.missingAPIKey }
         if request.tools == nil {
-            let text = try await client.generateContent(history: request.history, systemPrompt: request.systemPrompt, apiKey: key)
+            let text = try await URLSessionGeminiClient.$wireDumpSuppressed.withValue(request.purpose == .mailReader) {
+                try await client.generateContent(history: request.history, systemPrompt: request.systemPrompt, apiKey: key)
+            }
             return ModelTurnResponse(text: text)
         }
         return try await client.generateContent(history: request.history, systemPrompt: request.systemPrompt,
