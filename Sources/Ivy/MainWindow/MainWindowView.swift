@@ -2,84 +2,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 import IvyCore
 
-struct MainWindowView: View {
-    @ObservedObject var brain: IvyBrain
-    @ObservedObject var library: ConversationLibrary
-    @ObservedObject var liveVoiceCoordinator: GeminiLiveVoiceCoordinator
-    @ObservedObject var proactive: ProactiveEngine
-    @ObservedObject var attachments: AttachmentTray
-    @ObservedObject var tasks: TaskEngine
-    @ObservedObject var workspaces: WorkspaceModel
-    @ObservedObject var router: AppRouter
-    let windowController: MainWindowController?
-    /// A value snapshot invalidates this subtree when the observed root changes window presentation.
-    let isWorkingInBackground: Bool
-    @State private var columns = NavigationSplitViewVisibility.all
-    @State private var destination: WorkspaceDestination
-    @State private var selectedTaskID: UUID?
-    @State private var promptRequest: WorkspacePrompt?
-    @State private var isNewTaskDraft = false
-
-    init(brain: IvyBrain, library: ConversationLibrary,
-         liveVoiceCoordinator: GeminiLiveVoiceCoordinator, proactive: ProactiveEngine,
-         attachments: AttachmentTray, tasks: TaskEngine, workspaces: WorkspaceModel, router: AppRouter = AppRouter(),
-         windowController: MainWindowController? = nil) {
-        self.brain = brain
-        self.library = library
-        self.liveVoiceCoordinator = liveVoiceCoordinator
-        self.proactive = proactive
-        self.attachments = attachments
-        self.tasks = tasks
-        self.workspaces = workspaces
-        self.router = router
-        self.windowController = windowController
-        self.isWorkingInBackground = windowController?.isWorkingInBackground ?? false
-        // Seed a newly opened window from the active session; subsequent navigation stays view-owned.
-        self._destination = State(initialValue: liveVoiceCoordinator.state.isLive || router.chatNavigationID != nil ? .chat : .home)
-    }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            if let error = router.navigationError {
-                HStack {
-                    Label(error, systemImage: "info.circle").font(.callout)
-                    Spacer()
-                    Button("Dismiss", action: router.dismissNavigationError)
-                }
-                .padding(12)
-                .background(.regularMaterial)
-            }
-            NavigationSplitView(columnVisibility: $columns) {
-                SidebarView(library: library, brain: brain, workspaces: workspaces, tasks: tasks, destination: $destination,
-                            selectedTaskID: $selectedTaskID, onNewTask: {
-                                selectedTaskID = nil; isNewTaskDraft = true
-                                promptRequest = WorkspacePrompt(text: "/agent "); destination = .tasks
-                            }, isNewTaskDraft: isNewTaskDraft)
-                    .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 340)
-            } detail: {
-                ChatPaneView(brain: brain, liveVoiceCoordinator: liveVoiceCoordinator,
-                             proactive: proactive, attachments: attachments, tasks: tasks,
-                             library: library, destination: destination, selectedTaskID: selectedTaskID, promptRequest: promptRequest,
-                             windowController: windowController,
-                             onShowChat: { destination = .chat }, onShowTask: {
-                                 selectedTaskID = $0; isNewTaskDraft = $0 == nil; destination = .tasks
-                             })
-                    .frame(minWidth: 320)
-            }
-            .navigationSplitViewStyle(.balanced)
-        }
-        .tint(IvyTheme.ivy)
-        .frame(minWidth: 560, minHeight: 480)
-        .toolbar(.hidden, for: .windowToolbar)
-        .onChange(of: liveVoiceCoordinator.state.isLive) { _, live in
-            if live { destination = .chat }
-        }
-        .onChange(of: router.chatNavigationID) { destination = .chat }
-        .onChange(of: selectedTaskID) { if selectedTaskID != nil { isNewTaskDraft = false } }
-        .accessibilityIdentifier("ivy.mainWindow")
-    }
-}
-
+/// Activity's detail pane: the selected conversation (messages, composer, attachments) or task, and the window's
+/// approval sheet. It stays the same view whatever the timeline selects, so the sheet is never dismissed by navigation.
 struct ChatPaneView: View {
     @ObservedObject var brain: IvyBrain
     @ObservedObject var liveVoiceCoordinator: GeminiLiveVoiceCoordinator
@@ -87,8 +11,7 @@ struct ChatPaneView: View {
     @ObservedObject var attachments: AttachmentTray
     @ObservedObject var tasks: TaskEngine
     var library: ConversationLibrary? = nil
-    var showsHome = false
-    var destination: WorkspaceDestination? = nil
+    var destination: ActivityDetail? = nil
     var selectedTaskID: UUID? = nil
     var promptRequest: WorkspacePrompt? = nil
     let windowController: MainWindowController?
@@ -105,13 +28,13 @@ struct ChatPaneView: View {
 
     init(brain: IvyBrain, liveVoiceCoordinator: GeminiLiveVoiceCoordinator,
          proactive: ProactiveEngine, attachments: AttachmentTray, tasks: TaskEngine,
-         library: ConversationLibrary? = nil, showsHome: Bool = false, destination: WorkspaceDestination? = nil,
+         library: ConversationLibrary? = nil, destination: ActivityDetail? = nil,
          selectedTaskID: UUID? = nil, promptRequest: WorkspacePrompt? = nil,
          windowController: MainWindowController? = nil,
          onShowChat: (() -> Void)? = nil, onShowTask: ((UUID?) -> Void)? = nil) {
         self.brain = brain; self.liveVoiceCoordinator = liveVoiceCoordinator
         self.proactive = proactive; self.attachments = attachments; self.tasks = tasks
-        self.library = library; self.showsHome = showsHome; self.destination = destination
+        self.library = library; self.destination = destination
         self.selectedTaskID = selectedTaskID; self.promptRequest = promptRequest
         self.windowController = windowController
         self.isWorkingInBackground = windowController?.isWorkingInBackground ?? false
@@ -124,7 +47,15 @@ struct ChatPaneView: View {
             || tasks.run?.isActive == true || attachments.isWorking
     }
 
-    private var currentDestination: WorkspaceDestination { destination ?? (showsHome ? .home : .chat) }
+    private var currentDestination: ActivityDetail { destination ?? .chat }
+
+    private var subtitle: String {
+        switch currentDestination {
+        case .home: ""
+        case .chat: brain.messages.isEmpty ? "New Conversation" : brain.currentConversation.displayTitle
+        case .tasks: taskSession.selectedRun?.goal ?? "New Task"
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -138,14 +69,9 @@ struct ChatPaneView: View {
                 .padding(12)
                 .ivyGlass(cornerRadius: 10)
             }
-            if currentDestination == .home, let library {
-                IvyHomeView(library: library, brain: brain, tasks: tasks,
-                            onPrompt: routePrompt, onOpenConversation: { onShowChat?() },
-                            onCapture: { Task { await attachments.capture(.frontWindow) } })
-            } else if currentDestination == .library, let library {
-                LibraryWorkspaceView(library: library, tasks: tasks, blocked: isBlocked,
-                    onOpenConversation: { onShowChat?() }, onOpenTask: { onShowTask?($0) },
-                    onPrompt: routePrompt)
+            if currentDestination == .home {
+                ScrollView { emptyState.padding(28) }
+                    .accessibilityIdentifier("ivy.activity.empty")
             } else if currentDestination == .tasks {
                 TasksWorkspaceView(tasks: tasks, session: taskSession, selectedTaskID: selectedTaskID,
                                    blocked: isBlocked, onSelect: onShowTask)
@@ -181,9 +107,8 @@ struct ChatPaneView: View {
             .frame(maxWidth: .infinity)
         }
         .ivyWindowBackground()
-        .navigationTitle(currentDestination == .chat
-                         ? (brain.messages.isEmpty ? "New conversation" : brain.currentConversation.displayTitle)
-                         : currentDestination.rawValue)
+        .navigationTitle("Ivy")
+        .navigationSubtitle(subtitle)
         .sheet(item: sheetPresentation) { sheet in
             switch sheet {
             case .instructions:
@@ -213,6 +138,8 @@ struct ChatPaneView: View {
         .onChange(of: attachments.suggestedPrompt) { takeSuggestedPrompt() }
         .onChange(of: proactive.pendingPrompt) { takeSuggestedPrompt() }
         .onChange(of: isWorkingInBackground) { if !isWorkingInBackground { takeSuggestedPrompt() } }
+        // A turn just saved: its title, preview and place in the timeline may have changed.
+        .onChange(of: brain.messages.count) { library?.refresh() }
         .onChange(of: brain.conversationID) { old, new in
             drafts[old] = inputText
             inputText = drafts[new] ?? ""
@@ -444,7 +371,7 @@ struct ChatPaneView: View {
     }
 
     private func accept(_ providers: [NSItemProvider]) {
-        if currentDestination == .library || currentDestination == .tasks { onShowChat?() }
+        if currentDestination == .tasks { onShowChat?() }
         let tray = attachments
         for provider in providers {
             if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {

@@ -1,7 +1,7 @@
 import AppKit
 import IvyCore
 
-/// Saves a redacted export where the user chooses (save panel only). Used by the sidebar and the library.
+/// Saves a redacted export where the user chooses (save panel only). Used by the Activity timeline and menu bar.
 @MainActor
 enum ConversationFileExport {
     static func run(_ library: ConversationLibrary, id: UUID, title: String, format: ConversationExporter.Format) {

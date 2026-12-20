@@ -8,9 +8,9 @@ struct IvyApp: App {
     @ObservedObject private var liveVoiceCoordinator: GeminiLiveVoiceCoordinator
     @ObservedObject private var settings: SettingsModel
     @ObservedObject private var wakeWord: WakeWordController
-    @ObservedObject private var library: ConversationLibrary
     private let environment: IvyAppEnvironment
     private let mainWindowController: MainWindowController
+    private let activity: ActivityModel
 
     init() {
         self.init(environment: IvyAppEnvironment.production(annotationPresenter: AnnotationOverlay()))
@@ -32,7 +32,6 @@ struct IvyApp: App {
         self._liveVoiceCoordinator = ObservedObject(wrappedValue: environment.liveCoordinator)
         self._settings = ObservedObject(wrappedValue: environment.settings)
         self._wakeWord = ObservedObject(wrappedValue: environment.wakeWord)
-        self._library = ObservedObject(wrappedValue: environment.library)
         // Audible cue that Ivy woke up and is now listening for the request (like Siri's chime).
         environment.wakeWord.onWake = { NSSound(named: "Tink")?.play() }
         IvyAppDelegate.shutdown = { await environment.shutdown() }
@@ -41,6 +40,8 @@ struct IvyApp: App {
         }
         self.mainWindowController = mainWindowController
         MainWindowController.shared = mainWindowController
+        self.activity = mainWindowController.activity(for: environment)
+        mainWindowController.observeApprovals(brain: environment.brain, liveCoordinator: environment.liveCoordinator)
         IvyAppDelegate.openURL = { url in
             guard AppRouter.parse(url) != nil else { return }
             let busy = environment.brain.isThinking || environment.brain.pendingConfirmation != nil
@@ -73,31 +74,27 @@ struct IvyApp: App {
         .defaultSize(width: 1080, height: 760)
         .defaultPosition(.center)
         .windowResizability(.contentMinSize)
-        .windowStyle(.hiddenTitleBar)
         .ivyCompanionLaunch()
         .commands {
             SidebarCommands()
             IvyConversationCommands()
             CommandGroup(replacing: .newItem) {
-                Button("New Conversation") {
-                    library.newConversation()
-                    MainWindowController.shared?.show()
-                }
-                .keyboardShortcut("n")
-                Button("Open Ivy") { MainWindowController.shared?.show() }
-                    .keyboardShortcut("o")
+                ActivityCommandButtons(.file, model: activity, openActivity: openActivity)
                 Button("Work in Background") { MainWindowController.shared?.workInBackground() }
+            }
+            CommandGroup(after: .textEditing) {
+                ActivityCommandButtons(.find, model: activity, openActivity: openActivity)
+            }
+            CommandMenu("Task") {
+                ActivityCommandButtons(.task, model: activity, openActivity: openActivity)
             }
         }
 
         MenuBarExtra {
-            Button("Open Ivy") { MainWindowController.shared?.show() }
+            Button("Open Activity", action: openActivity)
                 .keyboardShortcut("o")
             Button("Work in Background") { MainWindowController.shared?.workInBackground() }
-            Button("New Conversation") {
-                library.newConversation()
-                MainWindowController.shared?.show()
-            }
+            Button("New Conversation", action: activity.newConversation)
             Divider()
             if liveVoiceCoordinator.state.isLive {
                 Button("End Voice Session") { Task { await liveVoiceCoordinator.stopSession() } }
@@ -126,6 +123,10 @@ struct IvyApp: App {
         }
         .ivyCompanionLaunch()
     }
+}
+
+extension IvyApp {
+    private func openActivity() { MainWindowController.shared?.show() }
 }
 
 /// Install workspace routing before the workspace exists; companion/menu actions must work on first launch.

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- UI v2 Activity window. Home, Chat, Library, Tasks and the sidebar rail become one window, "Ivy": a
+  searchable timeline (Now with an amber "Approval waiting" row, the running task and its Stop button, and the
+  open conversation; then Pinned and day groups mixing conversations and tasks) beside the selected
+  conversation or task. Search covers both. Archived conversations show through a toolbar filter. Right-click
+  to Pin, Archive, Rename, Export or Delete (still confirmed). The approval sheet stays up whatever is
+  selected, and switching or starting a conversation waits until it is answered. Activity comes forward for a
+  new approval unless the request is from voice or the window is hidden while another app is in front. The
+  menu bar gains New Task, Find (⌘F), Stop Task (⌘.), Archive and Export; "Open Ivy" is now Open Activity
+  (⌘O). The last selection is restored. Minimum size 720×480. Home's "start something" cards, the Tasks
+  starter cards and the Library's grid, categories and sort are removed; the command bar keeps its shortcuts.
+
 - UI v2 Trust and one-page Settings. A new Trust window (menu bar › Trust…, or the link in Settings) holds
   grants with Revoke plus a read-only "Always asks" list with reasons, Memory, Mac permissions (Open System
   Settings on any not granted), and Your data: Save conversations, a confirmed Delete all conversations, apps never

@@ -21,24 +21,28 @@ Global shortcuts avoid ⌘⇧S and ⌘K on purpose: as global hotkeys they would
 ## Menu bar shortcut
 | Keys | Does |
 |---|---|
-| ⌘O | Open Ivy's main window |
+| ⌘O | Open Activity |
 | ⌘, | Open Ivy Settings |
 | Trust… | Open the Trust window (no shortcut) |
 | ⌘Q | Quit Ivy |
 
-## Main window
+## Activity window
 | Keys | Does |
 |---|---|
 | Return / ⇧Return | Send / new line (`/agent <goal>` plans a task; `/shortcut` expands yours) |
-| ⌘N | New conversation |
-| ⌘O | Open or bring forward the main window |
-| ⌘F | Search conversations |
-| Sidebar toolbar button | Show / hide conversations for a compact chat layout |
-| ⌘. | Stop the running task |
+| ⌘N | New conversation (File menu) |
+| ⌘O | Open or bring forward Activity |
+| ⌘F | Search conversations and tasks (Edit menu) |
+| ↑ / ↓ | Move through the timeline when it has focus |
+| ⌃⌘S / sidebar toolbar button | Show / hide the timeline |
+| ⌘. | Stop the running task (Task menu) |
+| File › New Task, Archive, Export | No shortcut |
 | ⌘V / drop | Attach images or PDFs |
 | ⌘, | Ivy Settings |
 
 ## Approval cards
+The full card is a sheet on Activity, so these apply to it whatever the timeline shows.
+
 | Keys | Does |
 |---|---|
 | ⌘Return | Approve ("Do it") — never plain Return, so a stray keypress can't approve |
@@ -61,4 +65,4 @@ Global shortcuts avoid ⌘⇧S and ⌘K on purpose: as global hotkeys they would
 
 Open with **⌃⌥⌘K**. While the bar is focused, **⌘⇧S** (or its screen button) attaches the front
 non-Ivy window to the preview tray. It stays unsent until Return submits the message; remove it or
-continue in Ivy's main window to review it there. This is a local shortcut, so other apps keep Save As.
+continue in Activity to review it there. This is a local shortcut, so other apps keep Save As.

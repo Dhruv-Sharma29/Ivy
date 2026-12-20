@@ -9,6 +9,8 @@ final class MainWindowController: ObservableObject {
     static var shared: MainWindowController?
     var openWindow: (() -> Void)?
     private var promptSubscription: AnyCancellable?
+    private var approvalSubscription: AnyCancellable?
+    private var activityModel: ActivityModel?
     private var windowCloseSubscription: AnyCancellable?
     private weak var window: NSWindow?
     private let onBackground: () -> Void
@@ -60,6 +62,37 @@ final class MainWindowController: ObservableObject {
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate()
     }
+
+    /// One Activity model for the window and the menu bar.
+    func activity(for environment: IvyAppEnvironment) -> ActivityModel {
+        if let activityModel { return activityModel }
+        let model = ActivityModel(environment: environment, onShow: { [weak self] in self?.show() })
+        activityModel = model
+        return model
+    }
+
+    /// Activity comes forward when a new approval arrives. If the user is in another app and the request came from
+    /// voice, or Activity is hidden, the companion's compact card is the surface instead and focus stays put.
+    nonisolated static func bringsForward(isLive: Bool, isWorkingInBackground: Bool, appIsActive: Bool) -> Bool {
+        appIsActive || !(isLive || isWorkingInBackground)
+    }
+
+    func approvalArrived(_ approval: CompanionApproval, appIsActive: Bool) {
+        guard Self.bringsForward(isLive: approval.isLive, isWorkingInBackground: isWorkingInBackground,
+                                 appIsActive: appIsActive) else { return }
+        show()
+    }
+
+    /// The same chat and voice requests the companion shows (`CompanionApproval.pending`), each one once.
+    func observeApprovals(brain: IvyBrain, liveCoordinator: GeminiLiveVoiceCoordinator,
+                          isAppActive: @escaping @MainActor () -> Bool = { NSApp.isActive }) {
+        approvalSubscription = brain.$pendingConfirmation.combineLatest(liveCoordinator.$pendingConfirmation)
+            .map { CompanionApproval.pending(chat: $0, live: $1) }
+            .removeDuplicates()
+            .compactMap { $0 }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] approval in self?.approvalArrived(approval, appIsActive: isAppActive()) }
+    }
 }
 
 /// Installs the scene's native open action for routes that originate outside SwiftUI.
@@ -69,13 +102,7 @@ struct IvyWindowRoot: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        MainWindowView(
-            brain: environment.brain, library: environment.library,
-            liveVoiceCoordinator: environment.liveCoordinator,
-            proactive: environment.proactive, attachments: environment.attachments,
-            tasks: environment.tasks, workspaces: environment.workspaces, router: environment.router,
-            windowController: windowController
-        )
+        ActivityView(model: windowController.activity(for: environment), windowController: windowController)
         .background(WorkspaceWindowReader { windowController.register(window: $0) })
         .onAppear {
             windowController.openWindow = { openWindow(id: "main") }

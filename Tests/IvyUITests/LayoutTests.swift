@@ -55,13 +55,13 @@ struct LayoutTests {
                 GeminiLiveVoiceCoordinator(session: MockGeminiLiveSession(), audioCapture: MockAudioCapture(), audioPlayer: MockLiveAudioPlayer())
             }
         let session = TaskWorkspaceSession(engine: environment.tasks)
-        var selections: [UUID?] = []
-        let actions = TasksWorkspaceView(tasks: environment.tasks, session: session, blocked: false, onSelect: { selections.append($0) })
-        actions.draft("/agent Review my folder")
-        #expect(session.draft == "Review my folder" && environment.tasks.run == nil && selections.count == 1)
-        actions.newTask()
-        var blocked = actions; blocked = TasksWorkspaceView(tasks: environment.tasks, session: session, blocked: true)
-        blocked.draft("Prepare the next task"); blocked.newTask()
+        // Drafts now arrive through the composer's /agent route (the Tasks starter cards went with Home).
+        let actions = TasksWorkspaceView(tasks: environment.tasks, session: session, blocked: false)
+        session.newTask(prompt: "/agent Review my folder")
+        #expect(session.draft == "Review my folder" && environment.tasks.run == nil)
+        session.newTask()
+        let blocked = TasksWorkspaceView(tasks: environment.tasks, session: session, blocked: true)
+        session.newTask(prompt: "Prepare the next task")
         #expect(session.draft == "Prepare the next task" && session.isNewTask)
         blocked.send()
         for _ in 0..<10 { await Task.yield() }
@@ -234,52 +234,23 @@ struct LayoutTests {
             try await snapshot(MessageRowView(message: reply).padding(16),
                 scheme: scheme, size: NSSize(width: 460, height: 180),
                 url: directory.appendingPathComponent("reply-\(name).png"))
-            for expanded in [false, true] {
-                let folder = ArchivedFolder(isExpanded: .constant(expanded)) {
-                    Text("Archived fixture").padding(.vertical, 8)
-                }
-                .padding(12)
-                try await snapshot(folder, scheme: scheme, size: NSSize(width: 240, height: 160),
-                    url: directory.appendingPathComponent("archive-\(expanded ? "expanded" : "collapsed")-\(name).png"))
-            }
             for width in [CGFloat(560), 1080] {
                 let view = IvyWindowRoot(environment: environment, windowController: try #require(MainWindowController.shared))
                 try await snapshot(view, scheme: scheme, size: NSSize(width: width, height: 760),
                                    url: directory.appendingPathComponent("chat-\(name)-\(Int(width)).png"))
             }
-            let home = IvyHomeView(library: environment.library, brain: environment.brain, tasks: environment.tasks,
-                                   onPrompt: { _ in }, onOpenConversation: {}, onCapture: {})
-            try await snapshot(home.ivyWindowBackground(), scheme: scheme, size: NSSize(width: 860, height: 1000),
-                               url: directory.appendingPathComponent("home-\(name).png"))
-            try await snapshot(home.environment(\.ivyOpaqueSurfaces, true).background(IvyTheme.canvas),
-                               scheme: scheme, size: NSSize(width: 860, height: 1000),
-                               url: directory.appendingPathComponent("home-opaque-\(name).png"))
-            try await snapshot(home.environment(\.ivyOpaqueSurfaces, true).background(IvyTheme.canvas),
-                               scheme: scheme, size: NSSize(width: 350, height: 1050),
-                               url: directory.appendingPathComponent("home-compact-\(name).png"))
-            for destination in WorkspaceDestination.allCases where destination != .home && destination != .chat {
+            // Home, the Library pages and the archive folder are gone; Activity's own renders are in ActivityTests.
+            for destination in [ActivityDetail.home, .tasks] {
                 let page = ChatPaneView(brain: environment.brain,
                                        liveVoiceCoordinator: environment.liveCoordinator, proactive: environment.proactive,
                                        attachments: environment.attachments, tasks: environment.tasks,
                                        library: environment.library, destination: destination)
                 try await snapshot(page, scheme: scheme, size: NSSize(width: 650, height: 740),
-                                   url: directory.appendingPathComponent("workspace-\(destination.id)-\(name).png"))
+                                   url: directory.appendingPathComponent("workspace-\(destination)-\(name).png"))
                 try await snapshot(page.environment(\.ivyOpaqueSurfaces, true).background(IvyTheme.canvas),
                                    scheme: scheme, size: NSSize(width: 650, height: 740),
-                                   url: directory.appendingPathComponent("workspace-opaque-\(destination.id)-\(name).png"))
+                                   url: directory.appendingPathComponent("workspace-opaque-\(destination)-\(name).png"))
             }
-            for category in [LibraryCategory.all, .pinned, .reports, .archived] {
-                let libraryPage = LibraryWorkspaceView(library: environment.library, tasks: environment.tasks, blocked: false,
-                    category: category, layout: .list, onOpenConversation: {}, onOpenTask: { _ in }, onPrompt: { _ in })
-                try await snapshot(libraryPage, scheme: scheme, size: NSSize(width: 350, height: 640),
-                    url: directory.appendingPathComponent("library-\(category.id)-list-compact-\(name).png"))
-            }
-            let emptyLibrary = ConversationLibrary(store: FileConversationStore(directory: directory.appendingPathComponent("empty-" + UUID().uuidString)),
-                                                   brain: environment.brain)
-            try await snapshot(LibraryWorkspaceView(library: emptyLibrary, tasks: environment.tasks, blocked: false,
-                category: .conversations, onOpenConversation: {}, onOpenTask: { _ in }, onPrompt: { _ in }),
-                scheme: scheme, size: NSSize(width: 350, height: 640),
-                url: directory.appendingPathComponent("library-empty-\(name).png"))
             try await snapshot(TasksWorkspaceView(tasks: environment.tasks, session: TaskWorkspaceSession(engine: environment.tasks), selectedTaskID: savedTask.id, blocked: false),
                 scheme: scheme, size: NSSize(width: 350, height: 740),
                 url: directory.appendingPathComponent("task-report-compact-\(name).png"))
@@ -356,9 +327,7 @@ struct LayoutTests {
             try await snapshot(TasksWorkspaceView(tasks: environment.tasks, session: TaskWorkspaceSession(engine: environment.tasks), blocked: true),
                 scheme: scheme, size: NSSize(width: 650, height: 740),
                 url: directory.appendingPathComponent("task-awaiting-plan-\(scheme).png"))
-            try await snapshot(SidebarView(library: environment.library, brain: environment.brain,
-                workspaces: environment.workspaces, tasks: environment.tasks, destination: .constant(.tasks),
-                selectedTaskID: .constant(savedTask.id), onNewTask: {}),
+            try await snapshot(SidebarView(model: try #require(MainWindowController.shared).activity(for: environment)),
                 scheme: scheme, size: NSSize(width: 280, height: 740),
                 url: directory.appendingPathComponent("task-sidebar-\(scheme).png"))
         }
@@ -629,20 +598,12 @@ struct LayoutTests {
         }
     }
 
-    @Test("personal assistant navigation keeps essential destinations and actions only draft prompts")
+    @Test("command bar shortcuts keep their names and only draft prompts")
     func navigationDestinations() {
-        #expect(WorkspaceDestination.railDestinations == [.home, .library, .tasks])
-        #expect(WorkspaceDestination.allCases.map(\.rawValue) == ["Home", "Chat", "Library", "Tasks"])
-        #expect(Set(WorkspaceDestination.allCases.map(\.id)).count == 4)
-        #expect(Set(WorkspaceDestination.allCases.map(\.symbol)).count == 4)
-        #expect(WorkspaceDestination.tasks.shortcuts == [.plan])
-        #expect(WorkspaceDestination.chat.shortcuts.isEmpty)
+        // The Home/Chat/Library/Tasks rail merged into Activity; the command bar still offers these shortcuts.
         #expect(HomeShortcut.allCases.map(\.rawValue) == ["Research", "Summarize", "Write", "Files", "Explain", "Plan a task"])
-        for destination in WorkspaceDestination.allCases {
-            #expect(!destination.detail.isEmpty)
-            for action in destination.shortcuts {
-                #expect(!action.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
+        for action in HomeShortcut.allCases {
+            #expect(!action.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
     }
 

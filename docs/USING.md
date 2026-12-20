@@ -4,18 +4,40 @@ How Ivy behaves day to day. For what is built and how it was checked, see the
 [capability map](../CAPABILITY-MAP.md). For shortcuts, see the [keyboard map](KEYBOARD.md).
 
 This describes the current source. The published v1.0.0 release has voice, push-to-talk and approval cards
-only. The companion, workspace, tasks, graduated trust, routines, memory, email and computer control need a
+only. The companion, Activity window, tasks, graduated trust, routines, memory, email and computer control need a
 source build (see the [README](../README.md#build-from-source)).
 
-## Launch, companion and workspace
+## Launch, companion and Activity
 
 Opening Ivy starts only the on-screen companion and the menu-bar icon. Ivy has no Dock or Command-Tab entry.
-Click the companion or choose **Open Ivy** from the menu bar to open the workspace (Home, Chat, Library, Tasks).
+Click the companion or choose **Open Activity** (⌘O) from the menu bar to open the Activity window.
 
-Choose **Work in Background** from the File menu or the menu-bar icon, or close the workspace with its red
+Choose **Work in Background** from the File menu or the menu-bar icon, or close Activity with its red
 button, and Ivy keeps voice and approved tasks running with the companion visible. Approvals then appear on
-the companion, and suggestions don't reopen the workspace. **Quit Ivy** stops the app. Quit and relaunch after
-installing an update, because closing the workspace only switches to background work.
+the companion, and suggestions don't reopen the window. **Quit Ivy** stops the app. Quit and relaunch after
+installing an update, because closing the window only switches to background work.
+
+## The Activity window
+
+Activity is one window titled "Ivy": a timeline on the left, and the selected conversation or task on the
+right. It resizes down to 720×480 and supports full screen.
+
+The timeline starts with **Now**: an **Approval waiting** row (amber) while something needs your answer, the
+running task with its **Stop** button, and the open conversation. **Pinned** conversations come next, then
+one group per day (Today, Yesterday, then dates) with conversations and finished tasks mixed. A speech bubble
+marks a conversation, and a task shows its status symbol. Each row has a one-line subtitle: the last message,
+or the task's status and step.
+
+- Search (⌘F) covers conversations (titles and messages) and tasks (goal, report and status).
+- The archive button in the toolbar shows archived conversations instead of the timeline.
+- Right-click a conversation to Pin, Archive, Rename, Export (Markdown or JSON) or Delete. Delete asks first.
+- With nothing selected, Activity shows a welcome and the composer. The last conversation or task you selected
+  comes back when you reopen Ivy.
+- File › New Conversation (⌘N) and File › New Task, Task › Stop Task (⌘.), and File › Archive and Export act
+  on the selection. Reminders and the activity list stay in Trust › Your data.
+
+While an approval is pending you can't open or start another conversation, or archive or delete the open
+one, because that would cancel the approval.
 
 The companion can be dragged anywhere on screen, including up to the top edge. It plays short idle
 animations (a phone, a laptop, clasped hands) when nothing is happening. With **Show Ivy on screen** on (Settings ›
@@ -24,7 +46,7 @@ Ivy) it stays on screen while idle; leave Ivy ready and the first animation star
 
 ## Chat
 
-Return sends and Shift-Return adds a new line. Drafts are kept per conversation while the workspace is open.
+Return sends and Shift-Return adds a new line. Drafts are kept per conversation while the window is open.
 The composer takes images and PDFs.
 
 - `/agent <goal>` plans a multi-step task (see Tasks below).
@@ -32,17 +54,16 @@ The composer takes images and PDFs.
   other app, or Finder when there is none.
 - Typed `/` shortcuts you define in Settings › Ivy › More about you expand to their saved prompt.
 
-Library lists saved conversations and finished task reports. You can pin, archive and export conversations
-there; archived ones appear only under the Archived filter.
-
-Links of the form `ivy://new` and `ivy://conversation/<UUID>` open Chat. A link never sends a message or runs a
+Links of the form `ivy://new` and `ivy://conversation/<UUID>` open that conversation in Activity. A link never sends a message or runs a
 tool. Active requests, approvals, tasks and voice sessions block switching conversations.
 
 ## Approval cards
 
 A risky tool call waits for an approval card. There are two places to answer it.
 
-The full card in the workspace shows the action, an explanation and the details in a scrollable area, such
+The full card is a sheet on the Activity window. It stays up whatever the timeline selects, and Activity
+comes forward when it arrives, unless you are in another app and the request came from voice or the window
+is hidden: then the companion's card is the place to answer. The sheet shows the action, an explanation and the details in a scrollable area, such
 as a calendar event's title and time. Scripts, shell commands and deletes are shown whole. A file write shows
 the first 300 characters and the total length, and a desktop typing card shows a 40-character preview (see T1
 in the [threat model](THREAT-MODEL.md)). **Cancel** and **Do it**
@@ -138,7 +159,7 @@ If screen capture is denied, the error offers **Open Settings** (Screen & System
 
 ## Tasks
 
-Choose **Tasks › New task**, or type `/agent <goal>` in chat. Ivy proposes numbered steps with live statuses
+Choose **File › New Task**, or type `/agent <goal>` in chat. Ivy proposes numbered steps with live statuses
 and expandable, redacted tool details. Review the plan and choose **Run this plan**. Approving the plan
 approves the order only: each risky step still shows its own card. Stop (⌘.) ends a running task. After a task
 finishes you can type a follow-up to plan the next one from its result. Recent tasks keep their threads.
