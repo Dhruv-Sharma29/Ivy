@@ -108,8 +108,8 @@ struct MemoryUITests {
         #expect(answers.isEmpty && reviews == 0, "rendering answers nothing")
     }
 
-    @Test("the Personalization pane shows the Memory section in Settings")
-    func settingsPlacement() async throws {
+    @Test("the Trust window shows the Memory section, and a fact typed there is saved as added by the owner")
+    func trustPlacement() async throws {
         _ = NSApplication.shared
         let environment = IvyAppEnvironment(settingsStore: MemoryUISettingsStore(), credentials: FixedCredentialProvider([.geminiAPIKey: "k"]),
                                             conversationStore: TemporaryConversationStore()) { _, _ in
@@ -117,14 +117,26 @@ struct MemoryUITests {
                                        audioPlayer: MockLiveAudioPlayer(), wakeWordDetector: MockWakeWordDetector())
         }
         try environment.memory.add(.goal, "ship D3", origin: .settings)
-        let window = try await host(SettingsWindowView(environment: environment, settings: environment.settings,
-                                                       wakeWord: environment.wakeWord, initialPane: .personalization),
-                                    size: NSSize(width: 900, height: 700))
+        let defaults = try #require(UserDefaults(suiteName: "ivy-memory-ui-" + UUID().uuidString))
+        let trust = TrustWindowView(environment: environment, defaults: defaults)
+        trust.selection = .memory
+        let window = try await host(trust, size: NSSize(width: 900, height: 700))
         let fields = fieldPlaceholders(window.contentView)
+        #expect(fields.contains("e.g. Ivy is a macOS assistant written in Swift"), "the Memory section's add field is in Trust › What Ivy remembers")
+        // Type a fact and press Return, as the owner would.
+        let field = try #require(textFields(window.contentView).first { $0.placeholderString == "e.g. Ivy is a macOS assistant written in Swift" })
+        field.stringValue = "prefers metric units"
+        field.delegate?.controlTextDidChange?(Notification(name: NSControl.textDidChangeNotification, object: field))
+        field.sendAction(field.action, to: field.target)
         window.close()
-        #expect(fields.contains("e.g. Ivy is a macOS assistant written in Swift"), "the Memory section's add field is in the Personalization pane")
-        #expect(environment.memory.facts.count == 1)
+        let added = try #require(environment.memory.facts.first { $0.text == "prefers metric units" })
+        #expect(added.origin == .settings && added.kind == .project && environment.memory.facts.count == 2)
         await environment.shutdown()
+    }
+
+    private func textFields(_ view: NSView?) -> [NSTextField] {
+        guard let view else { return [] }
+        return [(view as? NSTextField)].compactMap { $0 }.filter(\.isEditable) + view.subviews.flatMap(textFields)
     }
 }
 

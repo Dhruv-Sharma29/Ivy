@@ -102,7 +102,9 @@ struct IvyApp: App {
             if liveVoiceCoordinator.state.isLive {
                 Button("End Voice Session") { Task { await liveVoiceCoordinator.stopSession() } }
             }
+            Button("Trust…", action: TrustWindow.show)
             SettingsLink { Text("Settings…") }
+                .keyboardShortcut(",")
             Divider()
             Button("Quit Ivy") { NSApp.terminate(nil) }
                 .keyboardShortcut("q")
@@ -112,10 +114,16 @@ struct IvyApp: App {
         }
         .menuBarExtraStyle(.menu)
 
-        Settings {
-            SettingsWindowView(environment: environment, settings: settings, wakeWord: wakeWord)
+        Window("Trust", id: TrustWindow.id) {
+            TrustWindowView(environment: environment)
         }
-        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 820, height: 600)
+        .windowResizability(.contentMinSize)
+        .ivyCompanionLaunch()
+
+        Settings {
+            IvySettingsView(environment: environment, settings: settings, wakeWord: wakeWord)
+        }
         .ivyCompanionLaunch()
     }
 }
@@ -128,7 +136,10 @@ struct IvyMenuBarLabel: View {
     var body: some View {
         Image(systemName: "leaf")
             .accessibilityLabel("Ivy")
-            .onAppear { windowController.openWindow = { openWindow(id: "main") } }
+            .onAppear {
+                windowController.openWindow = { openWindow(id: "main") }
+                TrustWindow.openWindow = { openWindow(id: TrustWindow.id) }
+            }
     }
 }
 

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- UI v2 Trust and one-page Settings. A new Trust window (menu bar › Trust…, or the link in Settings) holds
+  grants with Revoke plus a read-only "Always asks" list with reasons, Memory, Mac permissions (Open System
+  Settings on any not granted), and Your data: Save conversations, a confirmed Delete all conversations, apps never
+  shown to Ivy, diagnostics, and the reminders and activity lists. Settings becomes one page, "Ivy
+  Settings", grouped Voice, Ivy, Routines and General, with the version in its footer; the nine panes and
+  settings search are gone.
+
 - UI v2 settings cut. Settings keep the voice shortcut, "Hey Ivy", Open at login, the Morning briefing and
   its time, quiet hours, answer length, Show Ivy on screen, Save conversations, apps never shown to Ivy and
   the Gemini key. The rest are fixed: echo cancellation (hands-free), pausing "Hey Ivy" while locked,

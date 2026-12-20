@@ -1,8 +1,8 @@
 # Ivy keyboard map
 
-## Anywhere (global; switches in Settings › General / Screen)
+## Anywhere (global; switches in Settings › Voice / General)
 
-Push-to-talk registration changes immediately when its General setting is toggled. It is voice-only:
+Push-to-talk registration changes immediately when its Voice shortcut changes. It is voice-only:
 release submits speech and closes PTT capture. The removed Pointer feature has no selection shortcuts
 or screen-question menu action. Screen Help remains a separate explicit capture action.
 | Keys | Does |
@@ -11,11 +11,10 @@ or screen-question menu action. Screen Help remains a separate explicit capture 
 | ⌃⌥⌘S | "What am I looking at?" — captures the front window, opens Ivy with it attached (during a voice session, shows it to Ivy Live) |
 | ⌃⌥⌘K | Command bar |
 
-**General → Voice shortcut** also offers **⌃⌥⌘Space**. ⌘⇧Space was the default until macOS 27 gave it to
+**Settings › Voice › Voice shortcut** also offers **⌃⌥⌘Space**. ⌘⇧Space was the default until macOS 27 gave it to
 Apple Intelligence; a saved ⌘⇧Space choice now falls back to ⌃⌥Space. Choosing ⌃⌥⌘Space replaces the default;
-Ivy listens for one PTT shortcut at a time. The picker applies immediately. General shows registration
-failures, including an already-used shortcut. Quit the conflicting app or choose the other key;
-toggling Push to talk off/on retries. The selected PTT shortcut requests exclusive registration.
+Ivy listens for one PTT shortcut at a time. The picker applies immediately. Settings › Voice shows registration
+failures, including an already-used shortcut. Quit the conflicting app or choose the other key. The selected PTT shortcut requests exclusive registration.
 
 Global shortcuts avoid ⌘⇧S and ⌘K on purpose: as global hotkeys they would stop working in every other app.
 
@@ -23,7 +22,8 @@ Global shortcuts avoid ⌘⇧S and ⌘K on purpose: as global hotkeys they would
 | Keys | Does |
 |---|---|
 | ⌘O | Open Ivy's main window |
-| ⌘, | Open the native Settings window |
+| ⌘, | Open Ivy Settings |
+| Trust… | Open the Trust window (no shortcut) |
 | ⌘Q | Quit Ivy |
 
 ## Main window
@@ -36,7 +36,7 @@ Global shortcuts avoid ⌘⇧S and ⌘K on purpose: as global hotkeys they would
 | Sidebar toolbar button | Show / hide conversations for a compact chat layout |
 | ⌘. | Stop the running task |
 | ⌘V / drop | Attach images or PDFs |
-| ⌘, | Settings window |
+| ⌘, | Ivy Settings |
 
 ## Approval cards
 | Keys | Does |

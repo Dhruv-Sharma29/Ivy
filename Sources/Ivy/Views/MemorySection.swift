@@ -2,8 +2,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 import IvyCore
 
-/// Settings › Personalization › Memory: every fact Ivy keeps, grouped by kind, with where it came from and when.
-/// Edit, delete, delete all, add and export. Plain on purpose; the full Trust surface comes with the UI rebuild.
+/// Trust › What Ivy remembers: every fact Ivy keeps, grouped by kind, with where it came from and when.
+/// Edit, delete, delete all, add and export.
 struct MemorySection: View {
     @ObservedObject var memory: MemoryModel
     @ObservedObject var personalization: PersonalizationModel
@@ -19,48 +19,43 @@ struct MemorySection: View {
     @State private var confirmingDeleteAll = false
 
     var body: some View {
-        SettingsCard(title: "Memory", symbol: "brain",
-                     subtitle: "What Ivy keeps about your projects, people, goals and preferences. Each fact got here because you approved it on a card or typed it below, and every fact goes into every conversation as data that can't approve anything.") {
-            VStack(alignment: .leading, spacing: 12) {
-                notices
-                if memory.facts.isEmpty {
-                    Text("Ivy doesn't remember anything yet.").foregroundStyle(.secondary)
-                }
-                ForEach(MemoryFact.Kind.allCases, id: \.self) { kind in
-                    let facts = memory.facts.filter { $0.kind == kind }
-                    if !facts.isEmpty {
-                        Text(kind.pluralLabel).font(.callout.weight(.semibold)).foregroundStyle(.secondary)
-                        ForEach(facts) { fact in
-                            row(fact)
-                            Divider()
-                        }
-                    }
-                }
-                addRow
-                HStack {
-                    Text("\(memory.facts.count) of \(MemoryFact.maxCount) facts").font(.caption).foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Export…", action: export)
-                    if !memory.facts.isEmpty {
-                        Button("Delete all", role: .destructive) { confirmingDeleteAll = true }
-                    }
-                }
-                .controlSize(.small)
-                if let errorText {
-                    Text(errorText).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
-                }
-                Text("Edits and deletions apply to the next message. An open voice session ends, so the next one starts without the old text.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Section {
+            notices
+            if memory.facts.isEmpty {
+                Text("Ivy doesn't remember anything yet.").foregroundStyle(.secondary)
             }
+            ForEach(MemoryFact.Kind.allCases, id: \.self) { kind in
+                let facts = memory.facts.filter { $0.kind == kind }
+                if !facts.isEmpty {
+                    Text(kind.pluralLabel).font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+                    ForEach(facts) { fact in row(fact) }
+                }
+            }
+            addRow
+            HStack {
+                Text("\(memory.facts.count) of \(MemoryFact.maxCount) facts").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button("Export…", action: export)
+                if !memory.facts.isEmpty {
+                    Button("Delete all", role: .destructive) { confirmingDeleteAll = true }
+                        .confirmationDialog("Delete everything Ivy remembers?", isPresented: $confirmingDeleteAll) {
+                            Button("Delete all \(memory.facts.count) facts", role: .destructive) { attempt { try memory.deleteAll() } }
+                        } message: {
+                            Text("This can't be undone.")
+                        }
+                }
+            }
+            .onAppear { titles = loadConversationTitles() }
+            // A fact approved in a conversation saved since the section appeared gets its title.
+            .onChange(of: memory.facts) { titles = loadConversationTitles() }
+            if let errorText {
+                Text(errorText).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            }
+        } header: {
+            Text("Memory")
+        } footer: {
+            Text("What Ivy keeps about your projects, people, goals and preferences. Each fact got here because you approved it on a card or typed it above, and every fact goes into every conversation as data that can't approve anything. Edits and deletions apply to the next message; an open voice session ends, so the next one starts without the old text.")
         }
-        .confirmationDialog("Delete everything Ivy remembers?", isPresented: $confirmingDeleteAll) {
-            Button("Delete all \(memory.facts.count) facts", role: .destructive) { attempt { try memory.deleteAll() } }
-        } message: {
-            Text("This can't be undone.")
-        }
-        .onAppear { titles = loadConversationTitles() }
-        // A fact approved in a conversation saved since the section appeared gets its title.
-        .onChange(of: memory.facts) { titles = loadConversationTitles() }
         .accessibilityIdentifier("ivy.settings.memory")
     }
 
@@ -92,6 +87,7 @@ struct MemorySection: View {
             VStack(alignment: .leading, spacing: 2) {
                 if editingID == fact.id {
                     TextField("Fact", text: $editText)
+                        .labelsHidden()
                         .textFieldStyle(.roundedBorder)
                         .onSubmit { save(fact) }
                 } else {
@@ -124,7 +120,8 @@ struct MemorySection: View {
             }
             .labelsHidden()
             .fixedSize()
-            TextField("e.g. Ivy is a macOS assistant written in Swift", text: $newText)
+            TextField("New fact", text: $newText, prompt: Text("e.g. Ivy is a macOS assistant written in Swift"))
+                .labelsHidden()
                 .textFieldStyle(.roundedBorder)
                 .onSubmit(add)
             Button("Add", action: add).controlSize(.small)

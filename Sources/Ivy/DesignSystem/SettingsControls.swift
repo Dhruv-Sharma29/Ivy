@@ -245,3 +245,20 @@ struct SettingsControlRow<Content: View>: View {
         .padding(.vertical, 3)
     }
 }
+
+/// Minutes after midnight shown as a time of day.
+struct MinutesTimePicker: View {
+    let title: String
+    @Binding var minutes: Int
+
+    var body: some View {
+        DatePicker(title, selection: Binding(
+            get: { Calendar.current.startOfDay(for: Date()).addingTimeInterval(TimeInterval(minutes * 60)) },
+            set: { new in
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: new)
+                minutes = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+            }
+        ), displayedComponents: .hourAndMinute)
+        .datePickerStyle(.field)
+    }
+}

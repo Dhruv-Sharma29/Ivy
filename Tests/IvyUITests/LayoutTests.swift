@@ -106,35 +106,45 @@ struct LayoutTests {
         environment.tasks.cancel()
     }
 
-    @Test("push-to-talk registration failures and alternate shortcut remain visible in General")
+    @Test("push-to-talk registration failures and alternate shortcut remain visible in Settings › Voice")
     func pushToTalkRegistrationFeedback() async throws {
-        let status = PushToTalkShortcutStatus()
+        _ = NSApplication.shared
+        let environment = IvyAppEnvironment(settingsStore: LayoutSettingsStore(), credentials: FixedCredentialProvider([:]),
+            conversationStore: TemporaryConversationStore(), geminiClient: LayoutOfflineClient()) { _, _ in
+                GeminiLiveVoiceCoordinator(session: MockGeminiLiveSession(), audioCapture: MockAudioCapture(), audioPlayer: MockLiveAudioPlayer())
+            }
+        let status = environment.pushToTalkShortcutStatus
+        // A separate model: changing the shortcut here must not re-register the real global hotkey.
         let settings = SettingsModel(store: LayoutSettingsStore())
         let directory = URL(fileURLWithPath: "/private/tmp/ivy-ui-review")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         for scheme in [ColorScheme.light, .dark] {
             settings.settings.pushToTalkShortcut = .controlOptionSpace
             status.error = HotkeyError.registrationFailed(-9878).localizedDescription
-            try await snapshot(GeneralSettingsSection(settings: settings, shortcutStatus: status)
-                .environment(\.ivyOpaqueSurfaces, true).padding(20).background(IvyTheme.canvas), scheme: scheme,
-                size: NSSize(width: 580, height: 600), url: directory.appendingPathComponent("ptt-conflict-\(scheme).png"))
+            try await snapshot(IvySettingsView(environment: environment, settings: settings, wakeWord: environment.wakeWord),
+                scheme: scheme, size: NSSize(width: 620, height: 420), url: directory.appendingPathComponent("ptt-conflict-\(scheme).png"))
             settings.settings.pushToTalkShortcut = .controlOptionCommandSpace
             status.error = nil
-            try await snapshot(GeneralSettingsSection(settings: settings, shortcutStatus: status)
-                .environment(\.ivyOpaqueSurfaces, true).padding(20).background(IvyTheme.canvas), scheme: scheme,
-                size: NSSize(width: 580, height: 600), url: directory.appendingPathComponent("ptt-ready-\(scheme).png"))
+            try await snapshot(IvySettingsView(environment: environment, settings: settings, wakeWord: environment.wakeWord),
+                scheme: scheme, size: NSSize(width: 620, height: 420), url: directory.appendingPathComponent("ptt-ready-\(scheme).png"))
         }
+        await environment.shutdown()
     }
 
-    @Test("settings search finds voice, credentials and permission sections")
-    func settingsSearch() {
-        #expect(SettingsPane.allCases.count == 9)
-        #expect(SettingsPane.allCases.filter { $0.searchText.localizedStandardContains("Gemini") } == [.keys])
-        #expect(SettingsPane.allCases.filter { $0.searchText.localizedStandardContains("microphone") } == [.permissions])
-        #expect(SettingsPane.allCases.filter { $0.searchText.localizedStandardContains("Hey Ivy") } == [.voice])
-        #expect(Set(SettingsPane.allCases.map(\.symbol)).count == 9)
-        #expect(SettingsPane.allCases.allSatisfy { $0.rawValue != "Pointer" })
-        #expect(SettingsPane.allCases.filter { $0.searchText.localizedStandardContains("cursor") }.isEmpty)
+    @Test("Settings is one page that never mentions the cursor; the app keeps running with no windows")
+    func settingsPage() throws {
+        // Offscreen, SwiftUI text has no view or accessibility node to read, so check the words the page is built from:
+        // its own source and every view it embeds, plus the routine steps IvyCore names.
+        let views = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Sources/Ivy")
+        let files = ["Views/IvySettingsView.swift", "Views/PersonalizationPanel.swift", "Views/RoutineSection.swift",
+                     "Views/RegionalPreferencesView.swift", "Views/SettingsPanel.swift", "DesignSystem/SettingsControls.swift"]
+        let page = try files.map { try String(contentsOf: views.appendingPathComponent($0), encoding: .utf8) }.joined()
+            + RoutineStep.allCases.map(\.displayName).joined()
+        #expect(["Section {", "Section(\"Ivy\")", "Text(\"Voice\")", "Text(\"Routines\")", "Text(\"General\")"].allSatisfy(page.contains))
+        #expect(!page.contains("SettingsPane") && !page.contains("NavigationSplitView"), "one page, no panes")
+        #expect(!page.localizedCaseInsensitiveContains("cursor"), "the leaf cursor has no setting")
+        #expect(!page.localizedCaseInsensitiveContains("pointer"))
         #expect(!IvyAppDelegate().applicationShouldTerminateAfterLastWindowClosed(NSApplication.shared))
     }
 
@@ -289,17 +299,6 @@ struct LayoutTests {
             .disclosureGroupStyle(SettingsDisclosureStyle()).padding(20)
             try await snapshot(expanded, scheme: scheme, size: NSSize(width: 420, height: 160),
                                url: directory.appendingPathComponent("expanded-row-\(name).png"))
-            for pane in SettingsPane.allCases {
-                // The briefing is a routine now: switching it on is what expands its section.
-                environment.proactive.routines.setEnabled(Routine.morningBriefingID, pane == .proactive)
-                let settings = SettingsWindowView(environment: environment, settings: environment.settings,
-                                                  wakeWord: environment.wakeWord, initialPane: pane)
-                try await snapshot(settings, scheme: scheme, size: NSSize(width: 800, height: 600),
-                                   url: directory.appendingPathComponent("settings-\(pane.id)-\(name).png"))
-            }
-            let voice = VoiceSettingsSection(settings: environment.settings, wakeWord: environment.wakeWord)
-            try await snapshot(voice.padding(20).background(IvyTheme.canvas).tint(IvyTheme.ivy), scheme: scheme,
-                               size: NSSize(width: 600, height: 1380), url: directory.appendingPathComponent("voice-full-\(name).png"))
             environment.brain.startNewConversation()
             let empty = ChatPaneView(brain: environment.brain,
                                      liveVoiceCoordinator: environment.liveCoordinator, proactive: environment.proactive,

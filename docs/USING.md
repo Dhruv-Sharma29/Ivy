@@ -18,8 +18,8 @@ the companion, and suggestions don't reopen the workspace. **Quit Ivy** stops th
 installing an update, because closing the workspace only switches to background work.
 
 The companion can be dragged anywhere on screen, including up to the top edge. It plays short idle
-animations (a phone, a laptop, clasped hands) when nothing is happening. With the companion on (Settings ›
-General) it stays on screen while idle; leave Ivy ready and the first animation starts after a quiet
+animations (a phone, a laptop, clasped hands) when nothing is happening. With **Show Ivy on screen** on (Settings ›
+Ivy) it stays on screen while idle; leave Ivy ready and the first animation starts after a quiet
 12 to 24 seconds. Real activity, dragging and Reduce Motion stop them.
 
 ## Chat
@@ -30,7 +30,7 @@ The composer takes images and PDFs.
 - `/agent <goal>` plans a multi-step task (see Tasks below).
 - `/desktop [bundle id] <goal>` starts a computer-control task. Without a bundle ID it uses the frontmost
   other app, or Finder when there is none.
-- Typed `/` shortcuts you define in Settings › Personalization expand to their saved prompt.
+- Typed `/` shortcuts you define in Settings › Ivy › More about you expand to their saved prompt.
 
 Library lists saved conversations and finished task reports. You can pin, archive and export conversations
 there; archived ones appear only under the Archived filter.
@@ -56,8 +56,8 @@ approves anything.
 
 For a few low-risk categories the full card also offers **Allow for this session** and **Always allow…**.
 "Always allow" asks once more before it takes effect. The compact card offers only the session choice, from
-its menu. A session grant ends when Ivy quits or after 8 hours. List and revoke grants in Settings ›
-Permissions. Calls run under a grant are marked in the activity feed.
+its menu. A session grant ends when Ivy quits or after 8 hours. List and revoke grants in Trust ›
+Allowed without asking. Calls run under a grant are marked in the activity feed.
 
 ## Tool cards
 
@@ -81,14 +81,14 @@ anything on its own.
 ## Voice
 
 Live voice uses Gemini Live with the Tavi voice. Push to talk is always on (pick the shortcut in Settings ›
-General). Hold
+Voice). Hold
 ⌃⌥Space (or ⌃⌥⌘Space if you picked it in Settings) from any app, speak and release. Releasing submits the
 request and closes the push-to-talk microphone. You don't need to hold the keys while Ivy answers.
 
 Ivy keeps listening for about 0.3 seconds after you release, so you don't have to wait for your last word
 to finish before letting go. Anything you say while Ivy is still connecting is kept and sent first. Push to
 talk uses your microphone without echo cancellation, which keeps quiet speech louder; hands-free sessions always
-use it. With **Save conversations** on (Settings › Privacy & Data), what Ivy heard is saved in the chat too,
+use it. With **Save conversations** on (Trust › Your data), what Ivy heard is saved in the chat too,
 so you can see whether a word was misheard. Ivy is told to expect your Mac's language and accent, to follow
 you when you mix languages (for example Hindi and English), and to ask when it isn't sure what you said.
 
@@ -96,8 +96,8 @@ Hold the shortcut again while Ivy is thinking or speaking to stop that reply and
 hold also cancels a pending approval; it never approves one. Speech never approves a card. While a card is
 open, voice can stop or cancel, and approval needs a click.
 
-Settings › General shows whether the shortcut registered. If another app holds it, quit that app, pick the
-other shortcut, or switch Push to talk off and on to retry.
+Settings › Voice shows whether the shortcut registered. If another app holds it, quit that app or pick the
+other shortcut.
 
 "Hey Ivy" wake listening is a separate feature, off by default. It uses on-device speech recognition.
 
@@ -163,11 +163,11 @@ steps are in the [hardware checklist](verification/hardware-checklist.md). Voice
 
 ### Routines
 
-The Morning briefing runs once a day at the time you pick, in Settings › Proactive. It reads the steps you
+The Morning briefing runs once a day at the time you pick, in Settings › Routines. It reads the steps you
 picked: today's events from the calendars you named under it, Apple reminders due today, and what is waiting
 for you. A briefing carried over from before routines existed starts with the
 Apple Reminders step off. One model call with no tools then writes the summary. Anything risky waits under
-"Waiting for you" until you review it on a normal card.
+"Waiting for your review" until you review it on a normal card.
 
 There is no separate "Let Ivy notify you" switch any more: reminders and watches you ask for, routines you
 switch on, and a heads-up 10 minutes before each event in the calendars you named notify you (held until quiet
@@ -177,7 +177,7 @@ the first time Ivy has something to show.
 ### Memory
 
 Ivy remembers facts about your projects, people, goals and preferences only when you approve a `remember` card
-on the full card or type the fact in Settings › Personalization › Memory. That section lists, edits, deletes and
+on the full card or type the fact in Trust › What Ivy remembers. That section lists, edits, deletes and
 exports facts.
 
 ### Email
@@ -187,6 +187,32 @@ Ask something like "What needs my reply today?" and Ivy asks to read the recent 
 never sends mail. The `mail` tool only opens a draft for you to send yourself.
 
 How each of these resists prompt injection is in the [threat model](THREAT-MODEL.md) (T12, T13, T14).
+
+## Settings and Trust
+
+**Settings** (⌘, or the menu bar's Settings…) is one page, "Ivy Settings":
+- **Voice:** the push-to-talk shortcut (⌃⌥Space or ⌃⌥⌘Space) and whether it registered, "Hey Ivy", and
+  spoken answer length.
+- **Ivy:** personality, answer length, Show Ivy on screen, and **More about you** (emoji, region, about you,
+  favourite apps, custom instructions, `/` shortcuts, and export, import or reset).
+- **Routines:** Morning briefing on or off and its time; under **Days, steps and review**, the days, steps,
+  Run now and what's waiting for your review; briefing calendars (these also drive the heads-up 10 minutes before each event; clear the field to stop
+  heads-ups), and quiet hours.
+- **General:** Open Ivy at login, the Gemini API key, the command bar and screen-help shortcuts, and Show
+  introduction.
+
+The page ends with a link to Trust and Ivy's version and build.
+
+**Trust** (the menu bar's Trust…, or the link in Settings) is a window with four sections. It reopens on the
+last one you used.
+- **Allowed without asking:** your session and standing grants, each with Revoke, and the actions Ivy always
+  asks about, with the reason. Nothing here can grant anything.
+- **What Ivy remembers:** every fact, with where it came from; edit, delete, delete all, add and export.
+- **Mac permissions:** each permission's state, with Open System Settings beside any not granted, and Open
+  Privacy & Security at the bottom.
+- **Your data:** Save conversations, Delete all conversations (asks first; it can't be undone), apps never
+  shown to Ivy, Export diagnostics and Show data folder, and the reminders Ivy is holding plus what it did
+  on its own.
 
 ## App lookup
 

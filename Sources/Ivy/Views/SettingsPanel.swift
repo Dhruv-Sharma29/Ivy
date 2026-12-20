@@ -1,66 +1,6 @@
 import SwiftUI
 import IvyCore
 
-/// A small grey heading.
-struct SectionHeading: View {
-    let title: String
-    var body: some View {
-        Text(title).font(.callout.weight(.semibold)).foregroundStyle(.secondary)
-    }
-}
-
-struct KeysSection: View {
-    let credentials: CredentialProvider
-    let onChange: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SettingsCard(title: "Gemini", symbol: "sparkles", subtitle: "Connect chat and live voice conversations.") {
-                CredentialRow(key: .geminiAPIKey, credentials: credentials, onChange: onChange)
-            }
-            Text("Keys go straight to the macOS Keychain. Ivy never shows them again.")
-                .font(.callout).foregroundStyle(.secondary)
-        }
-    }
-}
-
-struct HistorySettingsSection: View {
-    @ObservedObject var settings: SettingsModel
-
-    var body: some View {
-        SettingsCard(title: "Conversation history", symbol: "clock.arrow.circlepath") {
-            SettingsToggle(title: "Save conversations", detail: "Keep your chats, and what was said by voice, on this Mac.", isOn: $settings.settings.persistConversationHistory)
-        }
-    }
-}
-
-struct GeneralSettingsSection: View {
-    @ObservedObject var settings: SettingsModel
-    var shortcutStatus: PushToTalkShortcutStatus? = nil
-
-    var body: some View {
-        VStack(spacing: 18) {
-            SettingsCard(title: "On-screen companion", symbol: "leaf") {
-                SettingsToggle(title: "Show the Ivy companion", detail: "An animated pixel-art Ivy stays on screen and reacts while listening, speaking or working. Respects Reduce Motion.", isOn: $settings.settings.companionEnabled)
-            }
-            SettingsCard(title: "Keyboard shortcuts", symbol: "command", subtitle: "Command bar changes take effect after restarting Ivy.") {
-                Picker("Voice shortcut", selection: $settings.settings.pushToTalkShortcut) {
-                    ForEach(PushToTalkShortcut.allCases, id: \.self) { shortcut in
-                        Text(shortcut.label).tag(shortcut)
-                    }
-                }
-                Text("Hold the shortcut to speak; release to send. Changes apply immediately.")
-                    .font(.callout).foregroundStyle(.secondary)
-                if let shortcutStatus {
-                    PushToTalkRegistrationView(status: shortcutStatus)
-                }
-                Divider()
-                SettingsToggle(title: "Quick command bar", detail: "Press ⌃⌥⌘K to open a quick prompt.", isOn: $settings.settings.commandBarHotkeyEnabled)
-            }
-        }
-    }
-}
-
 /// Observes registration independently so a failed shortcut change is visible immediately.
 struct PushToTalkRegistrationView: View {
     @ObservedObject var status: PushToTalkShortcutStatus
@@ -79,117 +19,64 @@ struct PushToTalkRegistrationView: View {
     }
 }
 
-/// Live speaking style and wake phrase controls use separate, consistently aligned groups.
-struct VoiceSettingsSection: View {
-    @ObservedObject var settings: SettingsModel
-    @ObservedObject var wakeWord: WakeWordController
-
-    var body: some View {
-        VStack(spacing: 18) {
-            SettingsCard(title: "Live conversation", symbol: "waveform", subtitle: "Choose how Ivy speaks during a voice session.") {
-                SettingsChoiceCards(title: "Answer length", detail: "How much detail to include in a reply.",
-                    selection: $settings.settings.voiceResponseLength,
-                    options: [(.brief, "Brief", "Just the essentials"), (.normal, "Normal", "Enough context"), (.detailed, "Detailed", "More explanation")])
-                Text("Speaking preferences take effect after restarting Ivy.")
-                    .font(.callout).foregroundStyle(.secondary)
-            }
-            SettingsCard(title: "Hey Ivy", symbol: "ear", subtitle: "Hands-free access with an on-device wake phrase.") {
-                SettingsToggle(title: "Wake with “Hey Ivy”", detail: "Keeps the microphone open, except while your Mac is locked. Wake detection stays on this Mac.", isOn: $settings.settings.wakeWordEnabled)
-                if let wakeStatus {
-                    Label(wakeStatus.text, systemImage: "mic")
-                        .font(.callout).foregroundStyle(wakeStatus.color)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-        .font(.body)
-    }
-
-    private var wakeStatus: (text: String, color: Color)? {
-        switch wakeWord.status {
-        case .off: return nil
-        case .listening: return ("Listening for “Hey Ivy”.", IvyTheme.moss)
-        case .paused: return ("Paused while a voice session is active.", .secondary)
-        case .unavailable(let reason): return (reason, .orange)
-        }
-    }
-}
-
-/// What Ivy may see, and how. Capture only ever happens on a user action.
-struct VisionSettingsSection: View {
-    @ObservedObject var settings: SettingsModel
-
-    var body: some View {
-        VStack(spacing: 18) {
-            SettingsCard(title: "Screen sharing", symbol: "rectangle.dashed", subtitle: "Ivy only captures your screen when you ask.") {
-                SettingsToggle(title: "Screen-help shortcut", detail: "Press ⌃⌥⌘S. Restart Ivy after changing this shortcut.", isOn: $settings.settings.screenHelpHotkeyEnabled)
-                Text("Text that looks like a key or token is always masked before sharing.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            SettingsCard(title: "Excluded apps", symbol: "eye.slash", subtitle: "Never capture while any of these apps is in front.") {
-                TextField("App names, separated by commas", text: Binding(
-                    get: { settings.settings.visionExcludedApps.joined(separator: ", ") },
-                    set: { settings.settings.visionExcludedApps = $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
-                ))
-                .textFieldStyle(.roundedBorder)
-                .accessibilityLabel("Excluded apps")
-                Text("Text recognition happens on this Mac. Images are never saved in history.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-}
-
-/// Permission states with a deep link for anything denied; re-read when the user comes back from System Settings.
+/// Each permission's state, with a deep link on the ones not granted and one to Privacy & Security at the bottom.
+/// Re-read when the user comes back from System Settings.
 struct PermissionsSection: View {
     var permissionManager: PermissionManaging = SystemPermissionManager()
     let types: [PermissionType]
+    var open: (URL) -> Void = { NSWorkspace.shared.open($0) }
     @State private var refresh = 0
 
+    static let privacyURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy")
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text("Privacy permissions").font(.body.weight(.medium))
-                Spacer()
-                Button("Privacy Settings…") {
-                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy") {
-                        NSWorkspace.shared.open(url)
-                    }
-                }
-                .font(.caption)
-                .buttonStyle(.link)
-            }
+        Section {
             ForEach(types, id: \.self) { type in
-                Divider()
-                PermissionRow(type: type, state: permissionManager.status(for: type))
-                    .frame(minHeight: 28)
+                PermissionRow(type: type, state: permissionManager.status(for: type), open: open)
             }
+            .id(refresh)
+            Button("Open Privacy & Security", action: openPrivacy)
+                .buttonStyle(.link)
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                    refresh += 1
+                }
+        } header: {
+            Text("System access")
+        } footer: {
+            Text("You control access in System Settings. Ivy only asks when a feature needs it.")
         }
-        .id(refresh)
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            refresh += 1
-        }
+    }
+
+    func openPrivacy() {
+        if let url = Self.privacyURL { open(url) }
     }
 }
 
 struct PermissionRow: View {
     let type: PermissionType
     let state: PermissionState
+    var open: (URL) -> Void = { NSWorkspace.shared.open($0) }
+
+    /// The deep link to this permission's pane in System Settings › Privacy & Security.
+    func openSettings() {
+        if let url = type.settingsURL { open(url) }
+    }
+
+    /// Granted rows need nothing; "Unsupported" has nothing to grant.
+    var offersSettings: Bool { state == .denied || state == .restricted || state == .notDetermined }
 
     var body: some View {
         HStack {
             Text(type.displayName)
-                .font(.body)
             Spacer()
-            if state == .denied || state == .restricted, let url = type.settingsURL {
-                Button("Open Settings") { NSWorkspace.shared.open(url) }
-                    .font(.callout)
-                    .buttonStyle(.link)
-                    .accessibilityLabel("Open \(type.displayName) settings")
-            }
             badge
+            if offersSettings {
+                Button("Open System Settings", action: openSettings)
+                    .buttonStyle(.link)
+                    .accessibilityLabel("Open System Settings for \(type.displayName)")
+            }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder
@@ -229,7 +116,9 @@ struct CredentialRow: View {
                 statusLabel
             }
             HStack(spacing: 6) {
-                SecureField(source == .missing ? "Paste key" : "Paste a new key to replace", text: $draft)
+                SecureField(key.displayName, text: $draft,
+                            prompt: Text(source == .missing ? "Paste key" : "Paste a new key to replace"))
+                    .labelsHidden()
                     .textFieldStyle(.roundedBorder)
                     .font(.body)
                     .onSubmit(save)

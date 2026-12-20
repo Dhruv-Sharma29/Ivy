@@ -1,32 +1,45 @@
 import SwiftUI
 import IvyCore
 
-/// The Morning briefing routine inside Proactive settings: on/off, time, days, steps, Run now, its last runs, and
-/// the risky calls it queued for the owner ("Waiting for you"). Plain on purpose; the UI rebuild comes later.
+/// The Morning briefing routine in Settings › Routines: on/off, time, days, steps, Run now, its last runs, and
+/// the risky calls it queued for the owner ("Waiting for your review"). Settings shows the switch and time always
+/// (`.switchAndTime`) and the rest in a disclosure (`.details`).
 struct RoutineSection: View {
+    enum Part { case all, switchAndTime, details }
+
     @ObservedObject var routines: RoutineRunner
+    var part: Part = .all
     let runNow: (UUID) async -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let routine = routines.routines.first(where: { $0.id == Routine.morningBriefingID }) {
-                editor(routine)
+                if part != .details { switchAndTime(routine) }
+                if part != .switchAndTime { details(routine) }
             }
-            if let notice = routines.notice {
-                HStack(alignment: .top) {
-                    Text(notice).font(.caption).foregroundStyle(.red)
-                    Button("Dismiss", action: routines.dismissNotice).font(.caption)
+            if part != .switchAndTime {
+                if let notice = routines.notice {
+                    HStack(alignment: .top) {
+                        Text(notice).font(.caption).foregroundStyle(.red)
+                        Button("Dismiss", action: routines.dismissNotice).font(.caption)
+                    }
                 }
+                waitingList
             }
-            waitingList
         }
     }
 
-    private func editor(_ routine: Routine) -> some View {
+    @ViewBuilder
+    private func switchAndTime(_ routine: Routine) -> some View {
+        Toggle(routine.name, isOn: binding(routine, \.isEnabled))
+        if routine.isEnabled {
+            MinutesTimePicker(title: "At", minutes: binding(routine, \.minutes))
+        }
+    }
+
+    private func details(_ routine: Routine) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Toggle(routine.name, isOn: binding(routine, \.isEnabled))
             if routine.isEnabled {
-                ProactivePanel.timePicker("At", binding(routine, \.minutes))
                 HStack(spacing: 4) {
                     ForEach(1...7, id: \.self) { day in
                         Toggle(Self.shortDay(day), isOn: weekday(routine, day))
@@ -42,7 +55,7 @@ struct RoutineSection: View {
             HStack {
                 Button("Run now") { Task { await runNow(routine.id) } }
                     .disabled(routines.runningID != nil)
-                Text("Only reads; anything risky waits for you below.").font(.caption).foregroundStyle(.secondary)
+                Text("Only reads; anything risky waits for your review below.").font(.caption).foregroundStyle(.secondary)
             }
             let recent = Array(routine.history.suffix(7).reversed())
             if !recent.isEmpty {
@@ -56,7 +69,7 @@ struct RoutineSection: View {
 
     private var waitingList: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text("Waiting for you").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+            Text("Waiting for your review").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
             if routines.approvals.isEmpty {
                 Text("Nothing. Routines never run risky actions; they'd wait here.").font(.caption).foregroundStyle(.secondary)
             }

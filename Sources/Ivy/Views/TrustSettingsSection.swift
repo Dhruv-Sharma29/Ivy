@@ -9,34 +9,31 @@ struct TrustSettingsSection: View {
     @State private var notice: String?
 
     var body: some View {
-        SettingsCard(title: "Trust", symbol: "checkmark.shield",
-                     subtitle: "Actions you let Ivy take without asking. Shell commands, scripts, deleting, sending and desktop control always ask.") {
+        Section {
             if let notice {
-                Text(notice).font(.callout).foregroundStyle(.secondary)
+                Text(notice).foregroundStyle(.secondary)
             }
             if grants.isEmpty {
                 Text("Ivy asks before every risky action.").foregroundStyle(.secondary)
-            } else {
-                ForEach(grants) { grant in
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Ivy may \(grant.displayName)")
-                            Text(Self.details(grant)).font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer(minLength: 0)
-                        Button("Revoke") {
-                            trust.revoke(grant.id)
-                            reload()
-                        }
-                        .accessibilityLabel("Revoke: \(grant.displayName)")
+            }
+            ForEach(grants) { grant in
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Ivy may \(grant.displayName)")
+                        Text(Self.details(grant)).font(.caption).foregroundStyle(.secondary)
                     }
-                    Divider()
-                }
-                Button("Revoke all", role: .destructive) {
-                    trust.revokeAll()
-                    reload()
+                    Spacer(minLength: 0)
+                    Button("Revoke") { revoke(grant) }
+                        .accessibilityLabel("Revoke: \(grant.displayName)")
                 }
             }
+            if !grants.isEmpty {
+                Button("Revoke all", role: .destructive, action: trust.revokeAll)
+            }
+        } header: {
+            Text("Your answers")
+        } footer: {
+            Text("Actions you let Ivy take without asking. Only your click on an approval card adds one.")
         }
         .onAppear(perform: reload)
         // Grants are created, used and expire while Settings is open; the store posts from any thread.
@@ -44,6 +41,11 @@ struct TrustSettingsSection: View {
             reload()
         }
         .accessibilityIdentifier("ivy.settings.trust")
+    }
+
+    /// The store posts `didChange`, which reloads the list.
+    func revoke(_ grant: TrustStore.Grant) {
+        trust.revoke(grant.id)
     }
 
     private func reload() {
@@ -56,5 +58,53 @@ struct TrustSettingsSection: View {
         let created = grant.createdAt.formatted(date: .abbreviated, time: .shortened)
         let lastUsed = grant.lastUsedAt.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "never"
         return "\(level) · granted \(created) · uses: \(grant.useCount) · last used \(lastUsed)"
+    }
+}
+
+/// One kind of action Ivy always asks about. The reasons live here, beside `TrustPolicy`'s locked groups; a test
+/// checks that every example is a real tool and stays locked.
+struct AlwaysAsk: Identifiable {
+    let title: String
+    let reason: String
+    /// Category ids as `TrustPolicy.categoryID` writes them.
+    let examples: [String]
+    var id: String { title }
+
+    static let all: [AlwaysAsk] = [
+        AlwaysAsk(title: "Run code or scripts", reason: "Code can do anything your account can.",
+                  examples: ["run_shell", "run_applescript", "project_run", "git_write:commit"]),
+        AlwaysAsk(title: "Delete or overwrite files", reason: "A deleted or overwritten file may not come back.",
+                  examples: ["file_op:delete", "file_op:write"]),
+        AlwaysAsk(title: "Send or publish as you", reason: "Other people see it in your name, and it can't be unsent.",
+                  examples: ["github:comment", "github:create_draft_pr", "git_remote:push"]),
+        AlwaysAsk(title: "Control apps on your Mac", reason: "Clicks and typing can change anything on screen.",
+                  examples: ["ui_click", "ui_type", "ui_key", "ui_drag"]),
+        AlwaysAsk(title: "Share private data with Gemini", reason: "Notes, contacts, mail, the clipboard and screenshots leave your Mac.",
+                  examples: ["notes:read", "contacts", "mail_inbox", "clipboard:read", "screenshot"]),
+        AlwaysAsk(title: "Leave something lasting", reason: "Clipboard changes, follow-ups and memories outlast the request.",
+                  examples: ["clipboard:write", "schedule_followup", "remember"]),
+        AlwaysAsk(title: "Turn Wi-Fi off", reason: "It cuts Ivy off, so Ivy couldn't turn it back on.",
+                  examples: ["network_bluetooth:wifi_off"]),
+    ]
+}
+
+/// Read-only: nothing here can be granted, whatever the owner answers on a card.
+struct AlwaysAsksSection: View {
+    var body: some View {
+        Section {
+            ForEach(AlwaysAsk.all) { item in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.title)
+                    Text(item.reason).font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        } header: {
+            Text("Always asks")
+        } footer: {
+            Text("Ivy asks every time before these, and you can't turn that off.")
+        }
+        .accessibilityIdentifier("ivy.trust.always-asks")
     }
 }

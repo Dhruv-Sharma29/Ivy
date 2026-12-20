@@ -2,8 +2,9 @@ import SwiftUI
 import UniformTypeIdentifiers
 import IvyCore
 
-/// Settings › Personalization: personality, answer length, about me, favourite apps, custom instructions and
-/// shortcuts. What Ivy remembers is in `MemorySection`. Nothing here can change what Ivy is allowed to do.
+/// Settings › Ivy › More about you: emoji, region, about me, favourite apps, custom instructions and shortcuts.
+/// Personality and answer length sit above it in the Ivy group (`personalityChoices`, `answerLengthChoices`).
+/// What Ivy remembers is in Trust (`MemorySection`). Nothing here can change what Ivy is allowed to do.
 struct PersonalizationPanel: View {
     @ObservedObject var model: PersonalizationModel
 
@@ -16,12 +17,7 @@ struct PersonalizationPanel: View {
     @State private var savedText: String?
 
     var body: some View {
-        SettingsCard(title: "Personality & preferences", symbol: "person.crop.circle") {
-        VStack(alignment: .leading, spacing: 18) {
-
-            personalityChoices
-            answerLengthChoices
-
+        VStack(alignment: .leading, spacing: 16) {
             SettingsToggle(title: "Occasional emoji", isOn: Binding(get: { model.profile.useEmoji }, set: { model.setUseEmoji($0) }))
             Divider()
 
@@ -100,7 +96,6 @@ struct PersonalizationPanel: View {
             }
             Text("Changes apply to chat now and to the next voice session.")
                 .font(.caption).foregroundStyle(.secondary)
-        }
         }
         .font(.body)
         .disclosureGroupStyle(SettingsDisclosureStyle())
