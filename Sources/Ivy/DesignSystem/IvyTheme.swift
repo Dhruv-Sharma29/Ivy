@@ -13,6 +13,8 @@ enum IvyTheme {
     static let indigo = adaptive(light: (0.22, 0.33, 0.66), dark: (0.55, 0.67, 0.96))
     /// A pending approval or a risk.
     static let attention = adaptive(light: (0.64, 0.36, 0.00), dark: (0.98, 0.72, 0.30))
+    /// The one symbol for "an approval is waiting", in `attention`, on every surface that shows it.
+    static let attentionSymbol = "exclamationmark.triangle.fill"
     static let moss = adaptive(light: (0.22, 0.31, 0.54), dark: (0.72, 0.78, 0.90))
     static let canvas = adaptive(light: (0.97, 0.97, 0.98), dark: (0.105, 0.115, 0.13))
     static let surface = adaptive(light: (1.0, 1.0, 1.0), dark: (0.15, 0.16, 0.18))

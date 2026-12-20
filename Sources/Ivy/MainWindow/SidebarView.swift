@@ -160,7 +160,7 @@ struct ActivityRowView: View {
                 }
             } icon: {
                 Image(systemName: row.symbol)
-                    .foregroundStyle(row.needsAttention ? IvyTheme.attention : IvyTheme.ivy)
+                    .foregroundStyle(Self.iconColor(for: row))
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel(row.needsAttention ? "Approval waiting: \(row.subtitle)" : "\(row.title), \(row.subtitle)")
@@ -173,6 +173,16 @@ struct ActivityRowView: View {
         }
         .padding(.vertical, 4)
         .help(row.title)
+    }
+
+    /// One colour, one meaning: amber needs you, red failed, grey was stopped, Ivy green for the rest.
+    static func iconColor(for row: ActivityRow) -> Color {
+        if row.needsAttention { return IvyTheme.attention }
+        switch row.task?.phase {
+        case .finished(.failed)?: return IvyTheme.dangerRed
+        case .finished(.cancelled)?: return .secondary
+        default: return IvyTheme.ivy
+        }
     }
 }
 

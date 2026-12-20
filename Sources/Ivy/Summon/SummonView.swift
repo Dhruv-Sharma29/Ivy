@@ -11,6 +11,15 @@ struct SummonView: View {
         case notice(String)
         case working
         case reply(String)
+
+        /// The approval's symbol is the same amber one the companion and Activity show.
+        var symbol: String? {
+            switch self {
+            case .approval: IvyTheme.attentionSymbol
+            case .notice: "info.circle"
+            case .working, .reply: nil
+            }
+        }
     }
 
     let summon: SummonController
@@ -32,6 +41,10 @@ struct SummonView: View {
         _live = ObservedObject(wrappedValue: environment.liveCoordinator)
         _session = ObservedObject(wrappedValue: summon.session)
     }
+
+    /// Attach and the mic. A plain `.secondary` takes the ivy tint at secondary strength, which is pale green on
+    /// the panel; full `ivy` reads at well over 3:1 in light and dark.
+    static let controlColor = IvyTheme.ivy
 
     var line: Line? {
         if summon.hasPendingApproval { return .approval }
@@ -61,7 +74,7 @@ struct SummonView: View {
                     .accessibilityIdentifier("ivy.summon.field")
                 Button { Task { await summon.attachScreen() } } label: {
                     Image(systemName: "macwindow.badge.plus")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Self.controlColor)
                         .frame(width: 28, height: 28)
                 }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
@@ -71,7 +84,7 @@ struct SummonView: View {
                 .disabled(!summon.canAttachScreen)
                 Button { Task { await summon.toggleVoice() } } label: {
                     Image(systemName: live.state.isLive ? "stop.circle.fill" : "mic")
-                        .foregroundStyle(live.state.isLive ? AnyShapeStyle(IvyTheme.ivy) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(Self.controlColor)
                         .frame(width: 28, height: 28)
                 }
                 .help(live.state.isLive ? "End voice" : "Talk instead")
@@ -112,14 +125,14 @@ struct SummonView: View {
         switch line {
         case .approval:
             Button(action: summon.openApproval) {
-                Label("Approval waiting in Ivy", systemImage: "exclamationmark.circle.fill")
+                Label("Approval waiting in Ivy", systemImage: line.symbol ?? "")
                     .foregroundStyle(IvyTheme.attention)
             }
             .help("Review it in Activity")
             .accessibilityHint("Opens Activity, where you can review it")
             .accessibilityIdentifier("ivy.summon.approval")
         case .notice(let text):
-            Label(text, systemImage: "info.circle")
+            Label(text, systemImage: line.symbol ?? "")
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
         case .working:

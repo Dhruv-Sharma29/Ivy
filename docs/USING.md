@@ -39,10 +39,20 @@ or the task's status and step.
 While an approval is pending you can't open or start another conversation, or archive or delete the open
 one, because that would cancel the approval.
 
-The companion can be dragged anywhere on screen, including up to the top edge. It plays short idle
-animations (a phone, a laptop, clasped hands) when nothing is happening. With **Show Ivy on screen** on (Settings ›
-Ivy) it stays on screen while idle; leave Ivy ready and the first animation starts after a quiet
-12 to 24 seconds. Real activity, dragging and Reduce Motion stop them.
+### Presence
+
+The companion is Ivy's presence on screen: the pixel character with a status pill under it ("Ivy · Ready",
+Listening, Thinking, Speaking, Working, Needs approval). While Ivy speaks, the caption shows in a bubble above
+the character. It can be dragged anywhere on screen, including up to the top edge, and stays where you drop it.
+
+When nothing is happening the character holds still, blinks now and then, and every 48 seconds plays one short
+idle gesture (a phone, a laptop, clasped hands) after a quiet 12 to 24 seconds. Between those moments it draws
+nothing, so an idle Ivy costs almost no CPU. Real activity, dragging and Reduce Motion stop the gestures.
+
+While an approval waits, the pill reads **Needs approval** in amber and the compact card below it has an amber
+edge. Activity's timeline shows "Approval waiting" at the top of Now, and Summon's line shows the same amber
+symbol. With **Show Ivy on screen** off (Settings › Ivy) the companion stays hidden and approvals go to
+Activity, which comes forward.
 
 ## Chat
 

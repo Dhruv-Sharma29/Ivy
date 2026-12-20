@@ -63,10 +63,90 @@ struct CompanionAnimationSample: Equatable {
         case .listening, .thinking, .error, .greeting:
             frame = pose.firstFrame + (time.truncatingRemainder(dividingBy: 2.4) < 1.2 ? 0 : 1)
         }
-        let breathing = pose == .approval || pose == .error ? 0 : sin(time * .pi / 1.8) * (pose == .idle ? 2.4 : 1.2)
+        // Idle holds still between its greeting, blinks and gestures, so an idle Ivy draws almost nothing
+        // (`CompanionFrameSchedule`). Approval and error were already still apart from their two frames.
+        let breathing = pose == .approval || pose == .error || pose == .idle ? 0 : sin(time * .pi / 1.8) * 1.2
         let isVoice = pose == .listening || pose == .speaking
-        return Self(frame: frame, verticalOffset: breathing, scale: 1 + (isVoice ? audio * 0.025 : 0),
-                    rotationDegrees: pose == .idle ? sin(time * .pi / 2.4) * 1.5 : 0)
+        return Self(frame: frame, verticalOffset: breathing, scale: 1 + (isVoice ? audio * 0.025 : 0))
+    }
+}
+
+/// When the sprite needs a new frame. Idle, a waiting approval and an error change picture only at a greeting frame,
+/// a blink or an idle gesture frame, so their timeline lists exactly those moments and SwiftUI draws nothing in
+/// between: the next change is one wake-up, not a frame every 0.12 s. Voice, thinking, work and dragging move
+/// continuously. Reduce Motion and a hidden companion draw once.
+struct CompanionFrameSchedule: TimelineSchedule, Equatable {
+    enum Cadence: Equatable {
+        case paused
+        case continuous(TimeInterval)
+        case onChange
+    }
+
+    /// One display frame: a change is drawn on the first frame that shows it.
+    static let changeResolution: TimeInterval = 1.0 / 60
+    /// A picture that hasn't changed for this long ends the timeline instead of searching forever.
+    static let changeHorizon: TimeInterval = 60
+
+    let mood: CompanionMood
+    let start: Date
+    let idleSeed: UInt64
+    var cadence: Cadence
+
+    init(mood: CompanionMood, isMoving: Bool, motionReduced: Bool, start: Date, idleSeed: UInt64) {
+        self.mood = mood
+        self.start = start
+        self.idleSeed = idleSeed
+        if motionReduced || !mood.isVisible {
+            cadence = .paused
+        } else if isMoving {
+            cadence = .continuous(0.07)
+        } else {
+            switch mood {
+            case .idle, .needsApproval, .error: cadence = .onChange
+            case .hidden, .listening, .thinking, .speaking, .working: cadence = .continuous(0.12)
+            }
+        }
+    }
+
+    func entries(from startDate: Date, mode: TimelineScheduleMode) -> Entries {
+        Entries(schedule: self, upcoming: startDate)
+    }
+
+    struct Entries: Sequence, IteratorProtocol {
+        let schedule: CompanionFrameSchedule
+        var upcoming: Date?
+
+        mutating func next() -> Date? {
+            guard let date = upcoming else { return nil }
+            upcoming = schedule.date(after: date)
+            return date
+        }
+    }
+
+    /// The next moment the sprite must be drawn after `date`, or nil when it never changes again.
+    func date(after date: Date) -> Date? {
+        switch cadence {
+        case .paused:
+            return nil
+        case .continuous(let interval):
+            return date.addingTimeInterval(interval)
+        case .onChange:
+            let elapsed = date.timeIntervalSince(start)
+            let shown = sample(elapsed)
+            var step = 1
+            while Double(step) * Self.changeResolution <= Self.changeHorizon {
+                // Judge the date the view will sample: a Date rounds, and a change must not land just before it.
+                let candidate = start.addingTimeInterval(elapsed + Double(step) * Self.changeResolution)
+                if sample(candidate.timeIntervalSince(start)) != shown { return candidate }
+                step += 1
+            }
+            return nil
+        }
+    }
+
+    /// What the sprite shows at `elapsed`; level is zero because these moods never follow audio.
+    func sample(_ elapsed: TimeInterval) -> CompanionAnimationSample {
+        CompanionAnimationSample.sample(mood: mood, elapsed: elapsed, level: 0, reduceMotion: false, idleSeed: idleSeed)
     }
 }
 
@@ -149,7 +229,8 @@ struct CompanionSpriteView: View {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: isMoving ? 0.07 : 0.12, paused: motionReduced || !mood.isVisible)) { timeline in
+        TimelineView(CompanionFrameSchedule(mood: mood, isMoving: isMoving, motionReduced: motionReduced,
+                                            start: startedAt, idleSeed: idleSeed)) { timeline in
             let sample = CompanionAnimationSample.sample(mood: mood, elapsed: timeline.date.timeIntervalSince(startedAt),
                                                          level: level, reduceMotion: motionReduced, isMoving: isMoving,
                                                          idleSeed: idleSeed)

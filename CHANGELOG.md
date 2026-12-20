@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- UI v2 Presence. The companion keeps its character and moods; around it, the status pill, caption bubble and
+  compact approval card take the UI v2 tokens. While an approval waits, the pill reads "Needs approval" in amber
+  (it now stays visible above the compact card) and the card has an amber edge. The approval symbol is the same
+  amber triangle on the companion, in Activity's "Approval waiting" row and on Summon's line. Idle Ivy no longer
+  breathes or sways between gestures, and its sprite now draws only when the picture changes (the greeting, a
+  blink, a gesture frame) instead of about eight times a second, which took idle CPU to roughly 3.5 %; a waiting
+  approval and an error draw the same way. Activity's timeline shows a failed task in red and a stopped one in
+  grey. Summon's Attach and mic icons are full Ivy green (they were pale green, under 3:1).
+
 - UI v2 Summon. ⌃⌥Space now does two things: hold it to talk, as before, or tap it (released within 0.35 s with
   nothing said) to open Summon. A tap sends nothing to Gemini: its microphone audio is held back and discarded, and
   the socket closes without an end marker. Summon is a floating panel in the upper third of the screen with one

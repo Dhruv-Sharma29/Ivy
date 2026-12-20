@@ -87,7 +87,7 @@ The companion character, its sprite sheets and its moods stay exactly as they ar
 
 - The status pill, caption bubble and compact approval card take the new tokens.
 - The pill and the card's edge turn `attention` amber while an approval waits.
-- Captions show under the character and no longer depend on the `showLiveTranscript` toggle.
+- Captions show above the character and no longer depend on the `showLiveTranscript` toggle.
 - Dragging and placement work as today. `companionCorner` is removed, and the position is still saved silently.
 - Hidden only when "Show Ivy on screen" is off. In that case approvals fall back to Activity, which comes forward.
 

@@ -58,7 +58,7 @@ struct ActivityRow: Identifiable, Equatable {
 
     static func approval(_ detail: String, at date: Date) -> Self {
         Self(selection: .approval, title: "Approval waiting", subtitle: detail,
-             symbol: "exclamationmark.triangle.fill", date: date, needsAttention: true)
+             symbol: IvyTheme.attentionSymbol, date: date, needsAttention: true)
     }
 }
 
