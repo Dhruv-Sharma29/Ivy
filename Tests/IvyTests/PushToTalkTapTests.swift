@@ -211,7 +211,7 @@ struct PushToTalkTapTests {
         let (request, answer) = try await pendingVoiceApproval(coordinator)
         await coordinator.beginPushToTalk()
         failing.set()
-        try await Task.sleep(for: .milliseconds(60)) // the monitor polls every 5 ms
+        try #require(await waitUntil { !coordinator.hasPushToTalkPress }, "the monitor's failure ends the press")
         #expect(coordinator.pendingConfirmation?.id == request.id && coordinator.state == .toolConfirmation && session.isConnected)
         await coordinator.endPushToTalk()
         #expect(taps.value == 0, "the press was already ended by the failure")

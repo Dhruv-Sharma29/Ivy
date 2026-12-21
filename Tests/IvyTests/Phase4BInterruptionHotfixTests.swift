@@ -9,7 +9,7 @@ struct Phase4BInterruptionHotfixTests {
 
     // Helper for deterministic state polling without arbitrary sleeps
     private func waitUntil(
-        timeoutNanoseconds: UInt64 = 500_000_000,
+        timeoutNanoseconds: UInt64 = 10_000_000_000,
         intervalNanoseconds: UInt64 = 5_000_000,
         condition: () async -> Bool
     ) async -> Bool {

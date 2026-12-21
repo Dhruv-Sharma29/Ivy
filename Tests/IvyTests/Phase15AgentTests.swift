@@ -150,12 +150,12 @@ private final class Harness {
     func approveAndWait() async {
         let calls = engine.run?.toolCalls ?? 0
         engine.approvePlan()
-        await waitUntil(timeout: .seconds(3)) {
+        await waitUntil {
             if (self.engine.run?.toolCalls ?? 0) > calls { return true }
             if case .finished? = self.engine.run?.phase { return true }
             return false
         }
-        await waitUntil(timeout: .seconds(3)) {
+        await waitUntil {
             switch self.engine.run?.phase {
             case .finished?, .paused?, .awaitingApproval?: return true
             default: return false

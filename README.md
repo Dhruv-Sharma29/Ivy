@@ -24,7 +24,7 @@
 personal data (<code>scripts/run-ivy-demo.sh</code>). What each part does: <a href="docs/01-using.md#the-activity-window">Using Ivy</a>.</sub></p>
 
 Status (2026-12-21): built and covered by offline tests; hardware acceptance has not started; the only published
-release is v1.0.0. Tests: 1,518 core and 149 UI tests passed on 2026-12-21
+release is v1.0.0. Tests: 1,528 core and 149 UI tests passed on 2026-12-21
 ([verification index](docs/verification/README.md)). Last green CI commit:
 [8e6146f](https://github.com/Dhruv-Sharma29/Ivy/actions/runs/50758475085) (2026-12-21).
 
@@ -64,7 +64,7 @@ it. The full path, with code citations, is in the
 
 | What | Number | Source |
 |---|---|---|
-| Offline tests (2026-12-21) | 1,518 core tests in 210 suites, 149 UI tests in 22 suites, no failures | [Verification index](docs/verification/README.md) |
+| Offline tests (2026-12-21) | 1,528 core tests in 211 suites, 149 UI tests in 22 suites, no failures | [Verification index](docs/verification/README.md) |
 | Changed-line coverage rule | At least 80% of changed lines covered | [CONSTRAINTS.md](CONSTRAINTS.md) |
 | Launch to first frame | Median 272 ms over 6 runs, release build, one M4 Mac | [Performance audit](docs/verification/performance-audit.md) |
 | Idle CPU after the redraw fix | 0.25–0.33% in two short clean windows (target 0.5%; ≈3.5% before) | [Performance audit](docs/verification/performance-audit.md) |

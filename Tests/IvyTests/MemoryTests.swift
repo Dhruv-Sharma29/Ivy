@@ -159,7 +159,7 @@ struct MemoryPromptTests {
         brain.memory = memory
         let old = try memory.add(.project, "Project Falcon is secret", origin: .settings)
         let send = Task { await brain.send("remember I want to learn Rust") }
-        #expect(await waitUntil { brain.pendingConfirmation != nil })
+        try #require(await waitUntil { brain.pendingConfirmation != nil })
         try memory.delete(old.id)
         brain.respondToPendingConfirmation(approved: true)
         await send.value
@@ -183,7 +183,7 @@ struct MemoryPromptTests {
                              credentials: FixedCredentialProvider([:]), conversationStore: store)
         brain.memory = memory
         let send = Task { await brain.send("remember Sam") }
-        #expect(await waitUntil { brain.pendingConfirmation != nil })
+        try #require(await waitUntil { brain.pendingConfirmation != nil })
         brain.respondToPendingConfirmation(approved: true)
         await send.value
         try memory.deleteAll()
@@ -272,7 +272,7 @@ struct MemoryCaptureTests {
         let env = environment(provider: provider)
         let conversation = env.brain.conversationID
         let send = Task { await env.brain.send("remember that Ivy is written in Swift") }
-        #expect(await waitUntil { env.brain.pendingConfirmation != nil })
+        try #require(await waitUntil { env.brain.pendingConfirmation != nil })
         #expect(env.memory.facts.isEmpty, "nothing is stored before the owner answers")
         let card = try #require(env.brain.pendingConfirmation)
         #expect(card.detail.contains("Fact: Ivy is written in Swift") && card.detail.contains("Settings › Personalization › Memory"))
@@ -291,7 +291,7 @@ struct MemoryCaptureTests {
         let provider = Phase21Provider([ModelTurnResponse(functionCalls: [rememberCall("goal", "ship it")]), reply("Fine.")])
         let env = environment(provider: provider)
         let send = Task { await env.brain.send("remember my goal") }
-        #expect(await waitUntil { env.brain.pendingConfirmation != nil })
+        try #require(await waitUntil { env.brain.pendingConfirmation != nil })
         env.brain.respondToPendingConfirmation(approved: false)
         await send.value
         #expect(env.memory.facts.isEmpty)

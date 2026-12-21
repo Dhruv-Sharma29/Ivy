@@ -386,7 +386,7 @@ struct Phase10PreRollTests {
         controller.setEnabled(true)
         await waitUntil { listener.isListening }
         listener.fireWake()
-        #expect(await waitUntil(timeout: .seconds(5)) { controller.unansweredWakeCount == 1 })
+        #expect(await waitUntil { controller.unansweredWakeCount == 1 })
         #expect(await waitUntil { c.state == .idle })
 
         let report = DiagnosticsReport.build(
@@ -883,13 +883,13 @@ struct PushToTalkSubmissionTests {
     }
 
     @Test("Release while capture is returning its stream drains speech or cancels silence", arguments: [true, false])
-    func releaseDuringCaptureStartup(hasSpeech: Bool) async {
+    func releaseDuringCaptureStartup(hasSpeech: Bool) async throws {
         let session = MockGeminiLiveSession()
         let capture = GatedAudioCapture()
         let c = GeminiLiveVoiceCoordinator(session: session, audioCapture: capture,
             audioPlayer: MockLiveAudioPlayer(), wakeWordDetector: MockWakeWordDetector())
         let start = Task { await c.beginPushToTalk() }
-        #expect(await waitUntil { capture.inner.isCapturing })
+        try #require(await waitUntil { capture.inner.isCapturing })
         if hasSpeech { capture.inner.simulateAudioChunk(loud) }
         await c.endPushToTalk()
         #expect(!c.isPushToTalkActive)
@@ -936,13 +936,13 @@ struct PushToTalkSubmissionTests {
     }
 
     @Test("Speech recorded during a slow connection survives release and is submitted before the end marker")
-    func releaseDuringConnection() async {
+    func releaseDuringConnection() async throws {
         let session = GatedLiveSession()
         let capture = MockAudioCapture()
         let c = GeminiLiveVoiceCoordinator(session: session, audioCapture: capture,
             audioPlayer: MockLiveAudioPlayer(), wakeWordDetector: MockWakeWordDetector())
         let start = Task { await c.beginPushToTalk() }
-        #expect(await waitUntil { session.isWaitingToConnect })
+        try #require(await waitUntil { session.isWaitingToConnect })
         capture.simulateAudioChunk(loud)
         await c.endPushToTalk()
         #expect(!capture.isCapturing)
@@ -1061,7 +1061,7 @@ struct PushToTalkSubmissionTests {
     }
 
     @Test("Release or Stop during interruption cannot reopen an unattended microphone", arguments: [false, true])
-    func releaseDuringInterruption(stop: Bool) async {
+    func releaseDuringInterruption(stop: Bool) async throws {
         let session = GatedDisconnectSession()
         let capture = MockAudioCapture()
         let c = GeminiLiveVoiceCoordinator(session: session, audioCapture: capture,
@@ -1071,7 +1071,7 @@ struct PushToTalkSubmissionTests {
         await c.endPushToTalk()
         session.arm()
         let interruption = Task { await c.beginPushToTalk() }
-        #expect(await waitUntil { session.isWaiting })
+        try #require(await waitUntil { session.isWaiting })
         #expect(c.isPushToTalkActive && !capture.isCapturing)
         if stop { await c.stopSession() } else { await c.endPushToTalk() }
         if !stop { await c.beginPushToTalk() } // duplicate before teardown returns stays harmless
@@ -1132,9 +1132,9 @@ struct PushToTalkReleaseRecoveryTests {
         await c.endPushToTalk()
         session.arm()
         let interruption = Task { await c.beginPushToTalk() }
-        #expect(await waitUntil { session.isWaiting })
+        try #require(await waitUntil { session.isWaiting })
         clock.fail()
-        #expect(await waitUntil { if case .error = c.state { return true }; return false })
+        try #require(await waitUntil { if case .error = c.state { return true }; return false })
         session.resume()
         await interruption.value
         guard case .error(let message) = c.state else {
@@ -1204,7 +1204,8 @@ struct PushToTalkReleaseRecoveryTests {
         capture.simulateAudioChunk(loud)
         #expect(await waitUntil { session.sentAudioChunks == [loud] })
         hotkey.simulateKeyUp()
-        #expect(await waitUntil { c.state == .thinking && !capture.isCapturing })
+        // The end marker follows the state change: wait for it, then check it went exactly once.
+        #expect(await waitUntil { c.state == .thinking && !capture.isCapturing && session.audioInputEndCount > 0 })
         #expect(session.audioInputEndCount == 1 && session.isConnected)
         session.simulateEvent(.turnComplete)
         #expect(await waitUntil { c.state == .idle && c.activeTaskCount == 0 })
@@ -1283,11 +1284,11 @@ struct PushToTalkReleaseRecoveryTests {
         try c.registerHotkey()
         hotkey.setShortcutHeld(true)
         let start = Task { await c.beginPushToTalk() }
-        #expect(await waitUntil { session.isWaitingToConnect })
+        try #require(await waitUntil { session.isWaitingToConnect })
         capture.simulateAudioChunk(loud)
         hotkey.setShortcutHeld(false)
         clock.advance()
-        #expect(await waitUntil { !capture.isCapturing && !c.isPushToTalkActive })
+        try #require(await waitUntil { !capture.isCapturing && !c.isPushToTalkActive })
         session.open()
         await start.value
         #expect(await waitUntil { c.state == .thinking && session.inner.audioInputEndCount == 1 })

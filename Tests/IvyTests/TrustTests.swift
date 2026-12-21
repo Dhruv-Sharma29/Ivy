@@ -593,7 +593,7 @@ struct TrustWiringTests {
 
         // Yes/no answers from the chat card never grant.
         var turn = Task { await brain.toolDispatcher.dispatch(create) }
-        #expect(await waitUntil { brain.pendingConfirmation != nil })
+        try #require(await waitUntil { brain.pendingConfirmation != nil })
         #expect(brain.pendingConfirmation?.trustCategory?.displayName == "create reminders")
         brain.respondToPendingConfirmation(approved: true)
         _ = await turn.value
@@ -601,7 +601,7 @@ struct TrustWiringTests {
 
         // A grant answer on a locked card is allow once.
         turn = Task { await brain.toolDispatcher.dispatch(FunctionCall(name: "run_shell", args: ["command": AnyCodable("ls")])) }
-        #expect(await waitUntil { brain.pendingConfirmation != nil })
+        try #require(await waitUntil { brain.pendingConfirmation != nil })
         #expect(brain.pendingConfirmation?.trustCategory == nil)
         brain.respondToPendingConfirmation(id: brain.pendingConfirmation?.id, decision: .allowAlways)
         _ = await turn.value
@@ -609,7 +609,7 @@ struct TrustWiringTests {
 
         // A stale id is ignored; the owner's Always allow on a grantable card grants.
         turn = Task { await brain.toolDispatcher.dispatch(create) }
-        #expect(await waitUntil { brain.pendingConfirmation != nil })
+        try #require(await waitUntil { brain.pendingConfirmation != nil })
         brain.respondToPendingConfirmation(id: UUID(), decision: .allowAlways)
         #expect(brain.pendingConfirmation != nil)
         brain.respondToPendingConfirmation(id: brain.pendingConfirmation?.id, decision: .allowAlways)
@@ -621,7 +621,7 @@ struct TrustWiringTests {
 
         // A newer card replaces a waiting one, which is denied.
         let first = Task { await brain.handleDecision(ConfirmationRequest(toolName: "x", title: "", prompt: "", detail: "")) }
-        #expect(await waitUntil { brain.pendingConfirmation != nil })
+        try #require(await waitUntil { brain.pendingConfirmation != nil })
         let second = Task { await brain.handleConfirmation(ConfirmationRequest(toolName: "y", title: "", prompt: "", detail: "")) }
         #expect(await first.value == .deny)
         brain.respondToPendingConfirmation(decision: .allowForSession)
@@ -644,7 +644,7 @@ struct TrustWiringTests {
         _ = await engine.start(goal: "add two reminders")
         #expect(engine.run?.phase == .awaitingApproval)
         engine.approvePlan()
-        #expect(await waitUntil(timeout: .seconds(3)) {
+        #expect(await waitUntil {
             if case .finished? = engine.run?.phase { return true }
             return false
         })

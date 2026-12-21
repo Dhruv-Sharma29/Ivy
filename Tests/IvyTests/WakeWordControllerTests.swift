@@ -221,7 +221,7 @@ struct WakeWordControllerTests {
             await coordinator.startSession()
             await coordinator.stopSession()
         }
-        await until { listener.isListening }
+        await until { listener.isListening && controller.status == .listening }
         #expect(listener.overlappingStarts == 0)
         #expect(controller.status == .listening)
     }

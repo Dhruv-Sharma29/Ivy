@@ -7,7 +7,7 @@ import Testing
 @MainActor
 struct PushToTalkActivityTests {
     private func waitUntil(_ condition: () -> Bool) async throws {
-        for _ in 0..<100 {
+        for _ in 0..<2000 { // up to 10 s under a loaded full run
             if condition() { return }
             try await Task.sleep(for: .milliseconds(5))
         }

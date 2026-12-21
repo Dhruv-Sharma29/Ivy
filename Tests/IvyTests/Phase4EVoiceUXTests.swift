@@ -92,7 +92,7 @@ struct Phase4EVoiceUXTests {
         return Harness(coordinator: coordinator, session: session, capture: capture, player: player, detector: detector, workspace: workspace)
     }
 
-    private func waitUntil(timeout: UInt64 = 1_000_000_000, _ condition: () -> Bool) async -> Bool {
+    private func waitUntil(timeout: UInt64 = 10_000_000_000, _ condition: () -> Bool) async -> Bool {
         let start = DispatchTime.now().uptimeNanoseconds
         while DispatchTime.now().uptimeNanoseconds - start < timeout {
             if condition() { return true }

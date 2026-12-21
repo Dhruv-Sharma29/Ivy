@@ -171,6 +171,8 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
     private var pushToTalkReleasePending = false
     private var pushToTalkInputClosed = false
     private var pushToTalkPressID: UUID?
+    /// A press is held and watched for its release; a monitor failure or the release clears it.
+    var hasPushToTalkPress: Bool { pushToTalkPressID != nil }
     /// Owns an explicit interruption while the old socket/audio resources are being released.
     private var pushToTalkRestartID: UUID?
     private var pushToTalkReleaseWatchdogTask: Task<Void, Never>?

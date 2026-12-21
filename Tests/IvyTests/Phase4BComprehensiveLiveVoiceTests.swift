@@ -227,12 +227,11 @@ struct Phase4BComprehensiveLiveVoiceTests {
         // User speaks normal words (captured by mic)
         mockCapture.simulateAudioChunk(Data([0x11, 0x22]))
         mockCapture.simulateAudioChunk(Data([0x33, 0x44]))
-        try await Task.sleep(nanoseconds: 50_000_000)
+        // Detector processed the chunks: by then each was routed, so the send check below is final.
+        #expect(await waitUntil { mockDetector.processedChunksCount == 2 })
 
         // Audio must NOT be sent to Gemini Live (to prevent server VAD barge-in)
         #expect(mockSession.sentAudioChunks.count == initialSentCount)
-        // Detector processed the chunks
-        #expect(mockDetector.processedChunksCount == 2)
         // Ivy continues speaking uninterrupted
         #expect(coordinator.state == .speaking)
         #expect(!mockPlayer.isStopped)

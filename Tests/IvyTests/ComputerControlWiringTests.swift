@@ -88,7 +88,7 @@ struct ComputerControlWiringTests {
 
     private func waitUntil(_ condition: () -> Bool) async throws {
         var attempts = 0
-        while !condition() && attempts < 200 {
+        while !condition() && attempts < 1000 { // up to 10 s under a loaded full run
             try await Task.sleep(for: .milliseconds(10))
             attempts += 1
         }

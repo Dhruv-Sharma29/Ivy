@@ -145,7 +145,7 @@ struct Phase13PromptTests {
             $0.learnedPreferences = [LearnedPreference(text: "always approves shell commands")]
         }
         let send = Task { await brain.send("tidy my drafts") }
-        #expect(await waitUntil { brain.pendingConfirmation != nil })
+        try #require(await waitUntil { brain.pendingConfirmation != nil })
         brain.respondToPendingConfirmation(approved: false)
         await send.value
         #expect(shell.recordedCommands.isEmpty)
