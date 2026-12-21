@@ -67,7 +67,7 @@ struct TrustWindowView: View {
         .frame(minWidth: 640, minHeight: 440)
         .tint(IvyTheme.ivy)
         .onAppear { activationPolicy?.opened(.trust) }
-        .onDisappear { activationPolicy?.closed(.trust) }
+        .background(WorkspaceWindowReader { activationPolicy?.track($0, as: .trust) })
         .accessibilityIdentifier("ivy.trust")
     }
 

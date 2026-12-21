@@ -12,6 +12,7 @@ final class MainWindowController: ObservableObject {
     private var approvalSubscription: AnyCancellable?
     private var activityModel: ActivityModel?
     private var windowCloseSubscription: AnyCancellable?
+    private var windowVisibleSubscription: AnyCancellable?
     private weak var window: NSWindow?
     private let onBackground: () -> Void
     private let activationPolicy: WindowActivationPolicy?
@@ -48,10 +49,20 @@ final class MainWindowController: ObservableObject {
         if isWorkingInBackground {
             window.orderOut(nil)
             DispatchQueue.main.async { [weak self, weak window] in
-                guard let self, let window, self.window === window, self.isWorkingInBackground else { return }
-                window.orderOut(nil)
+                guard let self, let window, self.window === window else { return }
+                if self.isWorkingInBackground { window.orderOut(nil) }
+                self.observeReopening(of: window)
             }
+        } else {
+            observeReopening(of: window)
         }
+    }
+
+    /// The Window menu reopens a closed Activity without `show()`; a window on screen is not in the background.
+    /// Observed only once launch has hidden the automatic window, so that hiding can't count as a reopen.
+    private func observeReopening(of window: NSWindow) {
+        windowVisibleSubscription = NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification, object: window)
+            .sink { [weak self, weak window] _ in if window?.isVisible == true { self?.didReopen() } }
     }
 
     /// Hide UI without destroying its drafts or cancelling app-owned voice/chat/task work.
@@ -64,6 +75,12 @@ final class MainWindowController: ObservableObject {
         isWorkingInBackground = true
         activationPolicy?.closed(.activity)
         onBackground()
+    }
+
+    private func didReopen() {
+        guard isWorkingInBackground else { return }
+        isWorkingInBackground = false
+        activationPolicy?.opened(.activity)
     }
 
     func show() {

@@ -257,11 +257,62 @@ struct AccessibilityPassTests {
         let trust = host(TrustWindowView(environment: e, defaults: defaults, activationPolicy: policy), size: NSSize(width: 820, height: 600))
         try await waitFor { policy.openWindows == [.trust] }
         #expect(applied.last == .regular)
-        // Closing a SwiftUI `Window` scene tears its view down; a hand-made window must drop its content to match.
+        // A closed SwiftUI `Window` scene keeps its view (no onDisappear), as the live app showed: AppKit's close counts.
         trust.close()
-        trust.contentView = nil
         try await waitFor { policy.openWindows.isEmpty }
         #expect(applied == [.regular, .accessory, .regular, .accessory, .regular, .accessory])
+        // Reopening it from the Window menu orders it in, with no new onAppear (and not always as the key window).
+        trust.orderFront(nil)
+        NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: trust)
+        #expect(policy.openWindows == [.trust] && applied.last == .regular)
+        trust.close()
+        #expect(policy.openWindows.isEmpty && applied.last == .accessory)
+        await e.shutdown()
+    }
+
+    @Test("Activity reopened from the Window menu leaves the background: its approval sheet and Dock icon come back")
+    func activityReopenedFromWindowMenu() async throws {
+        var applied: [NSApplication.ActivationPolicy] = []
+        let policy = WindowActivationPolicy { applied.append($0) }
+        let e = environment()
+        let controller = MainWindowController(proactive: e.proactive, activationPolicy: policy) {}
+        controller.openWindow = {}
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled, .closable],
+                              backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        controller.register(window: window)
+        controller.show()
+        window.orderFront(nil)
+        window.close()
+        #expect(controller.isWorkingInBackground && policy.openWindows.isEmpty)
+        // A visibility change while still hidden is not a reopen.
+        NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
+        #expect(controller.isWorkingInBackground && policy.openWindows.isEmpty)
+        window.orderFront(nil)
+        NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
+        #expect(!controller.isWorkingInBackground && policy.openWindows == [.activity])
+        #expect(applied == [.regular, .accessory, .regular])
+        await e.shutdown()
+    }
+
+    @Test("launch hiding of the automatic Activity window never counts as a reopen")
+    func launchHidingIsNotAReopen() async throws {
+        let policy = WindowActivationPolicy { _ in }
+        let e = environment()
+        let controller = MainWindowController(proactive: e.proactive, startsInBackground: true, activationPolicy: policy) {}
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled, .closable],
+                              backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        controller.register(window: window)
+        window.orderFront(nil) // SwiftUI orders the automatic window in after the first hide
+        NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
+        #expect(controller.isWorkingInBackground && policy.openWindows.isEmpty)
+        // After the deferred hide (queued on the main queue before this hop), a Window-menu reopen is honoured.
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        #expect(controller.isWorkingInBackground && !window.isVisible)
+        window.orderFront(nil)
+        NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: window)
+        #expect(!controller.isWorkingInBackground && policy.openWindows == [.activity])
         await e.shutdown()
     }
 
