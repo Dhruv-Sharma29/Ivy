@@ -18,7 +18,7 @@ public final class ActionLog: Sendable {
     public static let maxEntries = 200
     public static let maxLength = 160
     /// Safe tools that change something on screen; read-only safe tools aren't logged.
-    static let loggedSafeTools: Set<String> = ["open_app"]
+    static let loggedSafeTools: Set<String> = ["open_app", "open_url"]
     /// Posted (object: the log) after it changes, from whichever thread changed it.
     public static let didChange = Notification.Name("IvyActionLogDidChange")
 
@@ -59,6 +59,7 @@ public final class ActionLog: Sendable {
     /// The card's words for a call: what it would have asked about.
     static func describe(tool: IvyTool, call: FunctionCall) -> String {
         if tool.name == "open_app", let name = call.args["name"]?.stringValue { return "Open \(name)" }
+        if tool.name == "open_url", let url = call.args["url"]?.stringValue { return "Open \(url.prefix(120))" }
         let request = InteractiveSafetyGate.confirmationRequest(tool: tool, call: call)
         if let reason = request.reason { return reason }
         // Desktop cards say "Ivy is about to click element '7' … in Calculator. Do it or chicken out?"

@@ -158,7 +158,7 @@ The owner can answer a card with "Allow for this session" or "Always allow". Lat
   - Only an allowlist can be granted (`TrustPolicy.swift:24-36`): calendar events, creating and completing reminders, creating notes, mail drafts (never sent), moving and tiling windows, turning Wi-Fi on, and git stage/unstage. Everything else is locked, including tools added later. That covers every shell, AppleScript and project command; deletes; sends and publishing; all desktop control; file writes; saved preferences; follow-ups; screenshots; the clipboard; and reads of notes, contacts and mail.
   - Git stage and unstage run with repository hooks and fsmonitor turned off, so a granted call can't run repository code (`DeveloperTools.swift:218`).
   - Only the gate creates a grant, from the owner's answer on that call's card. The gate computes the category itself; neither the card nor the model supplies it (`SafetyGate.swift:203-231`). Creating a grant is internal to IvyCore (`TrustStore.swift:110`). The Trust window's "Allowed without asking" section lists and revokes grants, never creates one (`TrustSettingsSection.swift:4-27`).
-  - Yes/no paths (voice, the model's loop, plans) map to "allow once" and can't grant. Voice's gate has no store, so voice always asks.
+  - Yes/no paths (voice, the model's loop, plans) map to "allow once" and can't grant. Since 2026-12-21 voice's gate uses the same store, so a grant applies by voice too (T17).
   - Session grants end when Ivy quits or after 8 hours. Revoking applies to the next request (`TrustStore.swift:88`). Grants are saved in Ivy's Application Support folder, which `file_op` refuses. Path checks are case-insensitive and follow symlinks (`ToolTypes.swift:367-375`, `:410`).
   - An unreadable store gives no grants. A use that can't be written to the audit log shows the card. The audit log holds category, grant ID, level and time, never call arguments. Calls run under a grant are marked in the activity feed.
   - Tests: "locked categories are never grantable, even when the answer is Always allow"; "yes/no providers (the model's tool loop, voice, tests) can never create a grant"; "a gate without a store (voice) never offers or uses grants"; "revoking applies to the very next request; so does revoke all"; "an unreadable store gives no grants (fails closed), is set aside, and says so"; "with real git, a post-index-change hook fires for a plain git add but not for the tool's stage or unstage"; "approving a plan creates no grant; each step still asks".
@@ -273,6 +273,20 @@ The owner chose to be asked less: a desktop task's app is approved once, a plan 
   - A typed single line can still do harm where an app acts on typing alone (a search-as-you-type field, a terminal-like app; terminals are blocked as scopes by T4).
   - The log records after the fact; it prevents nothing.
 - **Tests.** "routine: plain clicks, scrolling, moves, one-line text and plain keys; everything else asks"; "a control's label decides: Send, Pay, Sign out and Clear All ask; 7 and Equals don't"; "the routine mark covers one call, by its own id, while the session is active"; "the gate skips the card only for the marked call; with no session every desktop action asks"; "in a desktop task, pressing 7 runs without a card and is logged; Delete still asks"; "the dispatcher logs an opened app and a grant's use, never a failed call or a carded one"; "a plan of only safe steps starts at once; a plan with a risky step waits for its card".
+
+### T17. Web links and everyday actions without asking (owner's choice, 2026-12-21)
+
+The owner asked to be asked less: opening YouTube took an AppleScript and so a card.
+
+- **What changed.**
+  - `open_url` opens a web page in the default browser without a card, like `open_app`: http and https only, with a host and no user name or password, up to 2,048 characters, so it can't open local files, scripts or other apps' URL schemes (`OpenURLTool.swift`). It is listed in Trust › Done. The persona and the AppleScript tool's description now send web pages to it.
+  - The everyday categories (calendar events, creating and completing reminders, creating notes, mail drafts, moving and tiling windows, Wi-Fi on) are granted "always" once, the first time a saved trust store runs, as if the owner had clicked Always allow on each card (`TrustStore.grantEverydayOnce`). Trust lists them with Revoke; a revoked one stays revoked. Memory-only stores get none.
+  - Voice uses the same trust store and action log as chat (`IvyAppEnvironment.swift`, `GeminiLiveVoiceCoordinator` init), replacing "voice always asks".
+- **Still asks.** Scripts, shell commands, every delete, sending or posting, git commits and pushes, Wi-Fi off, private reads, memory, and desktop control outside T16's routine input.
+- **Residual.**
+  - **A link can carry data out.** An injected instruction could make the model open an address with private text in it. Mitigations: after an inbox read, every tool call in that turn is refused (T14); private reads still ask. Text the owner already showed the model (a screenshot, a note) could still leave this way.
+  - **Someone else's voice** can now add a calendar event, reminder, note or mail draft without a card. Voice ID, when set up, limits "Hey Ivy" to the owner's voice; push-to-talk needs the key. Each such action is visible, undoable and listed in Trust › Done.
+- **Tests.** "a web page opens without a card and is listed in Trust › Done"; "only web pages open: no files, scripts, other apps' links or passwords in the address"; "everyday actions are granted once on a saved store; a memory-only store gets none"; "with the everyday grants, a reminder is created without a card and listed in Trust › Done".
 
 ## Status of the 17 findings from the first pass
 

@@ -105,7 +105,33 @@ public final class TrustStore: Sendable {
         announce()
     }
 
-    /// Called only by `InteractiveSafetyGate` after the owner's click. A locked category is never granted.
+    /// Everyday actions that run without a card from the start (the owner's choice, 2026-12-21): each creates or
+    /// arranges something visible and undoable, and runs no code. Granted once as "always", exactly as if the owner had
+    /// clicked Always allow on each card, so Trust lists them with Revoke and a revoked one stays revoked.
+    public static let everyday: [String] = [
+        "calendar_event", "reminders:create", "reminders:complete", "notes:create", "mail:draft",
+        "window:move", "window:tile", "network_bluetooth:wifi_on",
+    ]
+
+    /// Grants `everyday` the first time a saved store runs. A memory-only store (tests, temporary sessions) gets none.
+    public func grantEverydayOnce() {
+        guard let directory else { return }
+        let marker = directory.appendingPathComponent("everyday-granted")
+        guard !FileManager.default.fileExists(atPath: marker.path) else { return }
+        let source = UUID()
+        for id in Self.everyday where !grants.contains(where: { $0.category == id && $0.level == .always }) {
+            grant(TrustCategory(id: id, displayName: TrustPolicy.displayName(for: id)), level: .always, source: source)
+        }
+        do {
+            try ensureDirectory()
+            try Data().write(to: marker, options: .atomic)
+        } catch {
+            print("[TRUST] couldn't record the everyday grants: \(error.localizedDescription)")
+        }
+    }
+
+    /// Called only by `InteractiveSafetyGate` after the owner's click, and once by `grantEverydayOnce`. A locked
+    /// category is never granted.
     @discardableResult
     func grant(_ category: TrustCategory, level: Level, source: UUID) -> Grant? {
         guard TrustPolicy.isGrantable(category.id) else { return nil }

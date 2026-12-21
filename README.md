@@ -178,8 +178,10 @@ schedule can't approve a card.
 Each category of action has one of three levels: always ask, allowed for this session (until Ivy quits, at most
 8 hours), or always allowed. Only a short allowlist can be raised: adding calendar events, creating or
 completing reminders, creating notes, opening email drafts, moving and tiling windows, turning Wi-Fi on, and
-staging or unstaging files in git. A grant is created only when you click its button on a card. The model
-can't create one, and Settings can only list and revoke them.
+staging or unstaging files in git. A grant is created only when you click its button on a card, with one
+exception: the everyday actions in that list (all but git) start as always allowed, and Trust lists them with
+Revoke. Opening a web page never asks, like opening an app. The model can't create a grant, and Settings can only
+list and revoke them. Voice uses the same grants as chat.
 
 ### Locked to always ask
 

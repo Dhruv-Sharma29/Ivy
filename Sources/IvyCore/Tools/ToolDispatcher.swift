@@ -83,7 +83,8 @@ public final class ToolDispatcher: Sendable {
             )
         case .approve:
             if ActionLog.loggedSafeTools.contains(tool.name) {
-                ranUnasked((ActionLog.describe(tool: tool, call: call), "Opening an app never asks"))
+                ranUnasked((ActionLog.describe(tool: tool, call: call),
+                            tool.name == "open_url" ? "Opening a web page never asks" : "Opening an app never asks"))
             }
         case .approvedByGrant(let category):
             await activity.markAllowedByGrant(activityID, category: category)

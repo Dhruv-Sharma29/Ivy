@@ -84,7 +84,10 @@ tool. Active requests, approvals, tasks and voice sessions block switching conve
 
 ## Approval cards
 
-A risky tool call waits for an approval card. There are two places to answer it.
+A risky tool call waits for an approval card. Opening an app or a web page never asks, and the everyday actions
+(calendar events, reminders, notes, mail drafts, moving windows, Wi-Fi on) start as always allowed: each is listed
+in Trust › Done, and you can revoke any of them in Trust › Allowed without asking. Scripts, shell commands,
+deletes, sending and git commits always ask. There are two places to answer a card.
 
 The full card is a sheet on the Activity window. It stays up whatever the timeline selects, and Activity
 comes forward when it arrives, unless the request came from voice, or you are in another app and the window

@@ -96,6 +96,7 @@ public final class IvyAppEnvironment {
         runningApplications: any RunningApplicationsProviding = SystemRunningApplications(),
         loginItem: LoginItemManaging? = nil,
         trust: TrustStore = TrustStore(),
+        actionLog: ActionLog? = nil,
         voiceID: VoiceID = VoiceID(embedder: nil),
         now: @escaping () -> Date = { Date() },
         makeLiveCoordinator: (CredentialProvider, IvySettings) -> GeminiLiveVoiceCoordinator
@@ -125,11 +126,12 @@ public final class IvyAppEnvironment {
                                          mailReader: provider, desktopTasks: desktopTaskRelay)
             .registering(contentsOf: ComputerControlTools.all(session: desktopSession, driver: computerInputDriver,
                                                               observationProvider: observation, apps: runningApplications))
-        let actionLog = ActionLog(directory: trust.directory)
+        let actionLog = actionLog ?? ActionLog(directory: trust.directory)
         let brain = IvyBrain(client: geminiClient, modelProvider: provider, toolRegistry: registry,
                              credentials: credentials, conversationStore: conversationStore, trust: trust,
                              desktop: desktopSession, actionLog: actionLog)
         self.trust = trust
+        trust.grantEverydayOnce()
         self.actionLog = actionLog
         let personalization = PersonalizationModel(store: personalizationStore)
         self.personalization = personalization
@@ -403,6 +405,9 @@ public final class IvyAppEnvironment {
         let geometry = ScreenGeometryRelay()
         let annotations = annotationPresenter
         let deliverer = SystemProactiveDeliverer()
+        // One store for chat and voice: a grant (an everyday action, or the owner's Always allow) applies to both.
+        let trust = TrustStore(directory: TrustStore.defaultDirectory)
+        let actionLog = ActionLog(directory: trust.directory) // voice's unasked runs list in Trust › Done too
         let environment = IvyAppEnvironment(
             settingsStore: UserDefaultsSettingsStore(defaults: DemoMode.defaults),
             credentials: credentials,
@@ -423,7 +428,8 @@ public final class IvyAppEnvironment {
             screenGeometry: geometry,
             annotationPresenter: annotations,
             loginItem: demo == nil ? SystemLoginItem() : nil,
-            trust: TrustStore(directory: TrustStore.defaultDirectory),
+            trust: trust,
+            actionLog: actionLog,
             voiceID: VoiceID(directory: VoiceID.defaultDirectory, embedder: LazySpeakerEmbedder(directory: voiceModelDirectory))
         ) { credentials, _ in
             GeminiLiveVoiceCoordinator(
@@ -437,7 +443,9 @@ public final class IvyAppEnvironment {
                 toolRegistry: toolRegistry(relay: relay, memory: memory, byVoice: true, workspace: workspaceScope,
                                            geometry: geometry, presenter: annotations,
                                            mailReader: GeminiModelProvider(client: URLSessionGeminiClient(), credentials: credentials),
-                                           desktopTasks: desktopTasks, skills: skills)
+                                           desktopTasks: desktopTasks, skills: skills),
+                trust: trust,
+                actionLog: actionLog
             )
         }
         deliverer.onAction = { [weak environment] action, trigger, kind, body in

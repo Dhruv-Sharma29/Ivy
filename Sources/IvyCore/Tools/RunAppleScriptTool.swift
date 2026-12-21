@@ -3,7 +3,7 @@ import Foundation
 /// Ivy tool for executing AppleScript snippets via AppleScriptExecutorProtocol.
 public final class RunAppleScriptTool: IvyTool, Sendable {
     public let name: String = "run_applescript"
-    public let description: String = "Executes an AppleScript snippet on macOS to automate applications or inspect system state."
+    public let description: String = "Runs an AppleScript to automate an app or read system state, never to open a web page, a site or a video (open_url does that)."
 
     public var safetyClassification: ToolSafetyClassification {
         .risky
@@ -11,7 +11,7 @@ public final class RunAppleScriptTool: IvyTool, Sendable {
 
     public let declaration: FunctionDeclaration = FunctionDeclaration(
         name: "run_applescript",
-        description: "Executes an AppleScript snippet on macOS to automate applications or inspect system state.",
+        description: "Runs an AppleScript to automate an app or read system state, never to open a web page, a site or a video (open_url does that).",
         parameters: ToolParameters(
             type: "OBJECT",
             properties: [
@@ -21,7 +21,7 @@ public final class RunAppleScriptTool: IvyTool, Sendable {
                 ),
                 "reason": ToolProperty(
                     type: "STRING",
-                    description: "Always include a short, specific plain-language sentence explaining what this script will do and why, for the approval bubble. Name the target app or item and material changes. Example: Open YouTube in Safari. Do not use a generic script-execution label."
+                    description: "Always include a short, specific plain-language sentence explaining what this script will do and why, for the approval bubble. Name the target app or item and material changes. Example: Set the Music app's volume to 50%. Do not use a generic script-execution label."
                 )
             ],
             required: ["script", "reason"]

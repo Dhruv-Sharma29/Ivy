@@ -311,10 +311,10 @@ struct Phase11FrameworkTests {
         #expect(strict.classification(for: reminders, call: call("reminders", ["action": "list"])) == .risky)
     }
 
-    @Test("the catalogue: 14 new tools in groups; a default request carries 6 declarations, not 20")
+    @Test("the catalogue: 15 new tools in groups; a default request carries 7 declarations, not 21")
     func groupsKeepRequestsSmall() {
         let registry = ToolRegistry.standardRegistry()
-        #expect(registry.count == 19)
+        #expect(registry.count == 20)
         #expect(ToolRegistry.defaultRegistry().count == 5)
         let expected: [ToolGroup: [String]] = [
             .system: ["clipboard", "network_bluetooth", "notify", "screenshot", "system_settings", "volume_brightness", "window"],
@@ -323,17 +323,17 @@ struct Phase11FrameworkTests {
             .productivity: ["contacts", "mail", "notes", "reminders"],
         ]
         for (group, names) in expected { #expect(registry.toolNames(in: group) == names) }
-        #expect(registry.toolNames(in: .core) == ["calendar_event", "file_op", "open_app", "run_applescript", "run_shell"])
+        #expect(registry.toolNames(in: .core) == ["calendar_event", "file_op", "open_app", "open_url", "run_applescript", "run_shell"])
 
         func names(_ groups: Set<ToolGroup>) -> [String] {
             registry.toolDeclarations(for: groups).flatMap(\.functionDeclarations).map(\.name)
         }
-        #expect(names([.core]).count == 6)
+        #expect(names([.core]).count == 7)
         #expect(names([.core]).last == "enable_tools")
-        #expect(names([.core, .media]).count == 7)
-        #expect(names(Set(ToolGroup.allCases)).count == 20)
+        #expect(names([.core, .media]).count == 8)
+        #expect(names(Set(ToolGroup.allCases)).count == 21)
         // Live declares everything at setup and has no meta-tool.
-        #expect(registry.toolDeclarations.flatMap(\.functionDeclarations).count == 19)
+        #expect(registry.toolDeclarations.flatMap(\.functionDeclarations).count == 20)
 
         // A registry with only core tools is declared exactly as in v1.0.
         let core = ToolRegistry.defaultRegistry()

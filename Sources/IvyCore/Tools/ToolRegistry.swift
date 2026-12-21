@@ -99,7 +99,7 @@ public final class ToolRegistry: Sendable {
     /// The v1.0 core tools plus the expanded macOS tools. What the app runs with.
     public static func standardRegistry() -> ToolRegistry {
         defaultRegistry().registering(contentsOf: [
-            NotifyTool(), ClipboardTool(), SystemSettingsTool(), VolumeBrightnessTool(), NetworkBluetoothTool(),
+            OpenURLTool(), NotifyTool(), ClipboardTool(), SystemSettingsTool(), VolumeBrightnessTool(), NetworkBluetoothTool(),
             WindowTool(), ScreenshotTool(), FinderTool(), FileSearchTool(), MediaTool(),
             RemindersTool(), NotesTool(), ContactsTool(), MailTool(),
         ])

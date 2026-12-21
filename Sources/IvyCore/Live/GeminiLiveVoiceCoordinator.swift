@@ -319,12 +319,17 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
         toolDispatcher: ToolDispatcher? = nil,
         transcribesAudio: Bool = false,
         silenceDurationMs: Int? = nil,
-        toolRegistry: ToolRegistry? = nil
+        toolRegistry: ToolRegistry? = nil,
+        trust: TrustStore? = nil,
+        actionLog: ActionLog? = nil
     ) {
         let bridge = ConfirmationBridge()
-        let safetyGate = InteractiveSafetyGate(confirmationProvider: bridge)
+        // With `trust`, voice uses the same grants as chat (the owner's choice, 2026-12-21, replacing "voice always
+        // asks"): what runs unasked creates something visible and undoable, and is listed in Trust › Done.
+        let safetyGate = InteractiveSafetyGate(confirmationProvider: bridge, trust: trust)
         // Live declares every tool once, at setup: there is no later request to add a group to.
-        let dispatcher = toolDispatcher ?? ToolDispatcher(registry: toolRegistry ?? .standardRegistry(), safetyGate: safetyGate)
+        let dispatcher = toolDispatcher ?? ToolDispatcher(registry: toolRegistry ?? .standardRegistry(), safetyGate: safetyGate,
+                                                          actionLog: actionLog)
         let client = GeminiLiveClient(
             apiKey: credentials.credential(for: .geminiAPIKey) ?? "",
             model: model,
