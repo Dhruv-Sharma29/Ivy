@@ -25,8 +25,8 @@ personal data (<code>scripts/run-ivy-demo.sh</code>). What each part does: <a hr
 
 Status (2026-12-21): built and covered by offline tests; hardware acceptance has not started; the only published
 release is v1.0.0. Tests: 1,512 core and 149 UI tests passed on 2026-12-21
-([verification index](docs/verification/README.md)). Last green CI commit: not yet
-<!-- TODO: the CI workflow was added on 2026-12-21 and has not run; fill in the first green commit. -->
+([verification index](docs/verification/README.md)). Last green CI commit:
+[8e6146f](https://github.com/Dhruv-Sharma29/Ivy/actions/runs/50758475085) (2026-12-21).
 
 - **What it does:** one shortcut, ⌃⌥Space, does both: hold it to talk (push-to-talk), or tap it to open Summon
   and type. You can show it your screen, and let it use Mac tools such as Calendar, Reminders, Notes, Finder,
