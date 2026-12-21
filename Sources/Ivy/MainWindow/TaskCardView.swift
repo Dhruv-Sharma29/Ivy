@@ -26,7 +26,7 @@ struct TaskCardView: View {
                 }
 
                 if expanded {
-                    TaskFlowDiagram(steps: run.plan.steps, phase: run.phase)
+                    TaskFlowDiagram(steps: run.plan.steps, phase: run.phase, showsTitle: false)
                 } else {
                   ForEach(run.plan.steps) { step in
                     HStack(alignment: .top, spacing: expanded ? 12 : 6) {

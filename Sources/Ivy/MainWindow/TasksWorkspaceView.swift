@@ -90,25 +90,19 @@ struct TaskReportView: View {
     let run: TaskRun
     var showsGoal = true
 
+    /// Ivy's reply to a finished task: what happened first, then the steps, then when. Its status is in the
+    /// "Ivy · Completed" line above it. A plain surface: glass is for controls, not content.
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 10) {
-                Label(TaskRunDisplay.status(run.phase), systemImage: TaskRunDisplay.symbol(run.phase))
-                    .font(.callout.weight(.medium)).foregroundStyle(IvyTheme.moss)
-                if showsGoal { Text(run.goal).font(.title2.weight(.semibold)).textSelection(.enabled) }
-                Text(run.finishedAt ?? run.createdAt, format: .dateTime.month(.abbreviated).day().year().hour().minute())
-                    .font(IvyTheme.labelFont).foregroundStyle(.secondary)
-            }
-            Divider()
+        VStack(alignment: .leading, spacing: 16) {
+            if showsGoal { Text(run.goal).font(.title2.weight(.semibold)).textSelection(.enabled) }
+            if let report = run.report, !report.isEmpty { MessageBlocksView(text: report) }
             TaskFlowDiagram(steps: run.plan.steps, phase: run.phase)
-            if let report = run.report, !report.isEmpty {
-                Divider()
-                Text("Result").font(.headline)
-                MessageBlocksView(text: report)
-            }
+            Text(run.finishedAt ?? run.createdAt, format: .dateTime.month(.abbreviated).day().year().hour().minute())
+                .font(IvyTheme.labelFont).foregroundStyle(.secondary)
         }
-        .padding(22).frame(maxWidth: .infinity, alignment: .leading)
-        .ivyGlass(cornerRadius: IvyTheme.cardRadius)
+        .padding(20).frame(maxWidth: .infinity, alignment: .leading)
+        .background(IvyTheme.surface, in: RoundedRectangle(cornerRadius: IvyTheme.cardRadius))
+        .overlay(RoundedRectangle(cornerRadius: IvyTheme.cardRadius).strokeBorder(.separator, lineWidth: 0.5))
     }
 
 }
