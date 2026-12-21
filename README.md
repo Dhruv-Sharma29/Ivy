@@ -4,15 +4,15 @@
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white)
 ![SwiftUI](https://img.shields.io/badge/UI-SwiftUI-0A84FF)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-<!-- TODO: add a CI status badge once a CI workflow exists; the repo has none today. -->
+[![CI](https://github.com/Dhruv-Sharma29/Ivy/actions/workflows/ci.yml/badge.svg)](https://github.com/Dhruv-Sharma29/Ivy/actions/workflows/ci.yml)
 
 **Ivy is a native macOS assistant written in Swift 6 and SwiftUI that talks, sees your screen and uses Mac
 tools, and runs a risky action only after you click to approve it.**
 
 Status (2026-12-21): built and covered by offline tests; hardware acceptance has not started; the only published
 release is v1.0.0. Tests: 1,512 core and 149 UI tests passed on 2026-12-21
-([verification index](docs/verification/README.md)). Last green CI commit: n/a
-<!-- TODO: there is no CI; add the last green commit once a workflow runs. -->
+([verification index](docs/verification/README.md)). Last green CI commit: not yet
+<!-- TODO: the CI workflow was added on 2026-12-21 and has not run; fill in the first green commit. -->
 
 - **What it does:** one shortcut, ⌃⌥Space, does both: hold it to talk (push-to-talk), or tap it to open Summon
   and type. You can show it your screen, and let it use Mac tools such as Calendar, Reminders, Notes, Finder,
