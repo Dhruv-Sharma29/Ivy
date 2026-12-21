@@ -111,6 +111,8 @@ folder; memory keeps its file and refuses to save over it.
 | Graduated trust (`Trust/TrustStore.swift`) | `Trust/grants.json`, `Trust/audit.jsonl` | "Always allow" grants (session grants stay in memory); an audit line per grant, use, expiry and revoke, with no call arguments |
 | Memory (`Memory/MemoryStore.swift`) | `Memory/memory.json` | At most 100 facts, each with where it came from |
 | Routines (`Routines/RoutineStore.swift`) | `Routines/routines.json` | Routines, the last 30 runs of each, and calls waiting for Review |
+| Action log (`Trust/ActionLog.swift`) | `Trust/actions.json` | The newest 200 actions that ran without a card, one redacted line each, and why |
+| Voice ID (`Live/VoiceID.swift`) | `VoiceID/voice.json` | One 256-number fingerprint of the owner's voice and whether Voice ID is on. Never audio. Settings › Voice › Forget My Voice deletes it |
 
 ## Security boundaries
 

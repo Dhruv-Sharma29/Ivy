@@ -55,6 +55,8 @@ public final class IvyAppEnvironment {
     public let liveCoordinator: GeminiLiveVoiceCoordinator
     /// Idle "Hey Ivy" wake-up; only listens when the user has turned it on in settings.
     public let wakeWord: WakeWordController
+    /// "Hey Ivy" answers only the owner's voice, once set up (Settings › Voice).
+    public let voiceID: VoiceID
     /// Why push-to-talk isn't available, if registration failed (shown in the UI; no secrets).
     public let pushToTalkShortcutStatus = PushToTalkShortcutStatus()
     public var hotkeyError: String? { pushToTalkShortcutStatus.error }
@@ -92,6 +94,7 @@ public final class IvyAppEnvironment {
         runningApplications: any RunningApplicationsProviding = SystemRunningApplications(),
         loginItem: LoginItemManaging? = nil,
         trust: TrustStore = TrustStore(),
+        voiceID: VoiceID = VoiceID(embedder: nil),
         now: @escaping () -> Date = { Date() },
         makeLiveCoordinator: (CredentialProvider, IvySettings) -> GeminiLiveVoiceCoordinator
     ) {
@@ -253,7 +256,8 @@ public final class IvyAppEnvironment {
             coordinator.respondToPendingConfirmation(id: pending.id, approved: false)
         }
         // Opt-in only: with the setting off (the default) launch never opens the microphone.
-        let wakeWord = WakeWordController(listener: wakeWordListener, coordinator: liveCoordinator)
+        self.voiceID = voiceID
+        let wakeWord = WakeWordController(listener: wakeWordListener, coordinator: liveCoordinator, voiceID: voiceID)
         wakeWord.setEnabled(settings.settings.wakeWordEnabled)
         self.wakeWord = wakeWord
 
@@ -347,6 +351,7 @@ public final class IvyAppEnvironment {
     /// The app target supplies the on-screen overlay that draws `point_at` highlights.
     public static func production(annotationPresenter: AnnotationPresenting = NoAnnotationPresenter(),
                                   credentials: CredentialProvider = KeychainCredentialProvider(),
+                                  voiceModelDirectory: URL? = nil,
                                   prepareBackup: () throws -> Void = { try ReleaseDataBackup().prepare() }) -> IvyAppEnvironment {
         do { try prepareBackup() }
         catch {
@@ -384,7 +389,8 @@ public final class IvyAppEnvironment {
             screenGeometry: geometry,
             annotationPresenter: annotations,
             loginItem: SystemLoginItem(),
-            trust: TrustStore(directory: TrustStore.defaultDirectory)
+            trust: TrustStore(directory: TrustStore.defaultDirectory),
+            voiceID: VoiceID(directory: VoiceID.defaultDirectory, embedder: LazySpeakerEmbedder(directory: voiceModelDirectory))
         ) { credentials, _ in
             GeminiLiveVoiceCoordinator(
                 credentials: credentials,

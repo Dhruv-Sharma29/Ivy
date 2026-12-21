@@ -13,7 +13,9 @@ struct IvyApp: App {
     private let activity: ActivityModel
 
     init() {
-        self.init(environment: IvyAppEnvironment.production(annotationPresenter: AnnotationOverlay()))
+        self.init(environment: IvyAppEnvironment.production(
+            annotationPresenter: AnnotationOverlay(),
+            voiceModelDirectory: Bundle.module.url(forResource: "VoiceID", withExtension: nil)))
         // Line-buffer diagnostics in development and release bundles.
         setvbuf(stdout, nil, _IOLBF, 0)
         CrashDiagnosticsCollector.shared.start()

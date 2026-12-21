@@ -12,6 +12,7 @@ private final class MockWakeWordListener: WakeWordListening, @unchecked Sendable
         var overlappingStarts = 0
         var failure: WakeWordListenerError? = nil
         var onWake: (@Sendable () -> Void)? = nil
+        var preRoll = Data()
     }
     private let state = OSAllocatedUnfairLock(initialState: State())
 
@@ -19,6 +20,8 @@ private final class MockWakeWordListener: WakeWordListening, @unchecked Sendable
     var starts: Int { state.withLock { $0.starts } }
     var overlappingStarts: Int { state.withLock { $0.overlappingStarts } }
     func fail(with error: WakeWordListenerError?) { state.withLock { $0.failure = error } }
+    func setPreRoll(_ data: Data) { state.withLock { $0.preRoll = data } }
+    func takePreRoll() -> Data { state.withLock { s in defer { s.preRoll = Data() }; return s.preRoll } }
 
     func start(onWake: @escaping @Sendable () -> Void) async throws {
         try state.withLock { s in
@@ -51,14 +54,14 @@ private final class MockWakeWordListener: WakeWordListening, @unchecked Sendable
 @Suite("Hey Ivy idle wake-up")
 @MainActor
 struct WakeWordControllerTests {
-    private func make() -> (WakeWordController, MockWakeWordListener, GeminiLiveVoiceCoordinator, MockAudioCapture) {
+    private func make(voiceID: VoiceID? = nil) -> (WakeWordController, MockWakeWordListener, GeminiLiveVoiceCoordinator, MockAudioCapture) {
         let listener = MockWakeWordListener()
         let capture = MockAudioCapture()
         let coordinator = GeminiLiveVoiceCoordinator(
             session: MockGeminiLiveSession(), audioCapture: capture, audioPlayer: MockLiveAudioPlayer(autoDrain: true),
             wakeWordDetector: MockWakeWordDetector(), wakeSilenceTimeout: .seconds(30)
         )
-        return (WakeWordController(listener: listener, coordinator: coordinator), listener, coordinator, capture)
+        return (WakeWordController(listener: listener, coordinator: coordinator, voiceID: voiceID), listener, coordinator, capture)
     }
 
     private func until(_ condition: () -> Bool) async {
@@ -103,6 +106,48 @@ struct WakeWordControllerTests {
         await until { listener.isListening && controller.status == .listening }
         #expect(controller.status == .listening)
         #expect(listener.overlappingStarts == 0)
+    }
+
+    @Test("Voice ID on: another voice's \"Hey Ivy\" is ignored and listening resumes; the owner's starts a session")
+    func voiceIDFiltersWakes() async throws {
+        let embedder = ScriptedEmbedder()
+        let voiceID = VoiceID(embedder: embedder)
+        embedder.next = [1, 0, 0]
+        try await voiceID.enrol([VoiceIDTests.speech])
+        let (controller, listener, coordinator, _) = make(voiceID: voiceID)
+        controller.setEnabled(true)
+        await until { controller.status == .listening }
+
+        embedder.next = [0, 1, 0] // someone else
+        listener.setPreRoll(VoiceIDTests.speechPCM)
+        listener.hearHeyIvy()
+        await until { listener.isListening && controller.ignoredWakeCount == 1 }
+        #expect(controller.ignoredWakeCount == 1 && controller.wakeCount == 0)
+        #expect(!coordinator.state.isLive && controller.status == .listening)
+
+        embedder.next = [0.98, 0.2, 0] // the owner
+        listener.setPreRoll(VoiceIDTests.speechPCM)
+        listener.hearHeyIvy()
+        await until { coordinator.state == .listening }
+        #expect(controller.wakeCount == 1 && coordinator.wasSessionStartedByWakeWord)
+        await coordinator.stopSession()
+    }
+
+    @Test("Voice ID set up but turned off, or unable to check: the wake goes ahead")
+    func voiceIDOffOrUncheckedWakes() async throws {
+        let embedder = ScriptedEmbedder()
+        let voiceID = VoiceID(embedder: embedder)
+        embedder.next = [1, 0, 0]
+        try await voiceID.enrol([VoiceIDTests.speech])
+        voiceID.setEnabled(false)
+        let (controller, listener, coordinator, _) = make(voiceID: voiceID)
+        controller.setEnabled(true)
+        await until { controller.status == .listening }
+        embedder.next = [0, 1, 0]
+        listener.hearHeyIvy()
+        await until { coordinator.state == .listening }
+        #expect(controller.wakeCount == 1 && controller.ignoredWakeCount == 0)
+        await coordinator.stopSession()
     }
 
     @Test("a manually started session pauses the listener, which resumes afterwards")

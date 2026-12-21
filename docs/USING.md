@@ -129,6 +129,14 @@ Voice). Hold
 ⌃⌥Space (or ⌃⌥⌘Space if you picked it in Settings) from any app, speak and release. Releasing submits the
 request and closes the push-to-talk microphone. You don't need to hold the keys while Ivy answers.
 
+**Voice ID** (Settings › Voice › Recognize My Voice) makes "Hey Ivy" wake Ivy only for you. You say "Hey Ivy"
+four times. Ivy turns each recording into a voice fingerprint with a speaker model that runs on this Mac (see
+NOTICE), keeps only their average, and discards the audio. When "Hey Ivy" is heard, the last 2.5 seconds are
+fingerprinted the same way. A voice that doesn't match is ignored, and Ivy goes back to listening. It filters a
+TV or other people; it is not a lock. Push-to-talk and the keyboard work for anyone at your Mac, and a
+recording of you could pass. The match threshold was set with macOS voices standing in for people and has not
+yet been checked with real voices (see the hardware checklist). Forget My Voice deletes the fingerprint.
+
 A tap is different from a hold. Released within 0.35 seconds with nothing said, the shortcut opens **Summon**
 instead, and it sends no audio and no request to Gemini: the microphone audio of a tap is held back and
 discarded (the voice connection opens and closes again without a turn). A quick press where you did speak is still

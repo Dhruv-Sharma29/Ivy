@@ -57,7 +57,7 @@ public final class SystemWakeWordListener: WakeWordListening, @unchecked Sendabl
         var preRoll = PCMRingBuffer(seconds: 1.5)
     }
 
-    private static let preRollFormat = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: false)
+    static let preRollFormat = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: false)
 
     private let state = OSAllocatedUnfairLock(initialState: State())
     private let engine = AVAudioEngine()
@@ -130,7 +130,7 @@ public final class SystemWakeWordListener: WakeWordListening, @unchecked Sendabl
         }
     }
 
-    private static func convert(_ buffer: AVAudioPCMBuffer, with converter: AVAudioConverter) -> Data? {
+    static func convert(_ buffer: AVAudioPCMBuffer, with converter: AVAudioConverter) -> Data? {
         let capacity = AVAudioFrameCount(Double(buffer.frameLength) * 16000.0 / buffer.format.sampleRate)
         guard capacity > 0, let format = preRollFormat,
               let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else { return nil }

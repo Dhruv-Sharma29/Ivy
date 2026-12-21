@@ -34,6 +34,7 @@ struct IvySettingsView: View {
                     Label(wakeStatus.text, systemImage: "mic").foregroundStyle(wakeStatus.color)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                VoiceIDRow(voiceID: environment.voiceID, wakeWord: wakeWord)
                 Picker("Spoken answer length", selection: spokenAnswerLength) {
                     Text("Brief").tag(VoiceResponseLength.brief)
                     Text("Normal").tag(VoiceResponseLength.normal)

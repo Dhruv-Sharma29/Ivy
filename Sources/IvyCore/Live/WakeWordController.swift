@@ -20,6 +20,10 @@ public final class WakeWordController: ObservableObject {
 
     private let listener: WakeWordListening
     private let coordinator: GeminiLiveVoiceCoordinator
+    /// When on, a wake whose voice isn't the owner's is ignored.
+    private let voiceID: VoiceID?
+    /// Wakes Voice ID ignored this launch. Local only.
+    public private(set) var ignoredWakeCount = 0
     private var enabled = false
     /// Why listening is held off even though it is enabled ("sleep", "lock"). Empty = not suspended.
     private var suspensions: Set<String> = []
@@ -35,9 +39,10 @@ public final class WakeWordController: ObservableObject {
     private var syncWaiters: [CheckedContinuation<Void, Never>] = []
     private var stateSubscription: AnyCancellable?
 
-    public init(listener: WakeWordListening, coordinator: GeminiLiveVoiceCoordinator) {
+    public init(listener: WakeWordListening, coordinator: GeminiLiveVoiceCoordinator, voiceID: VoiceID? = nil) {
         self.listener = listener
         self.coordinator = coordinator
+        self.voiceID = voiceID
         stateSubscription = coordinator.$state
             .removeDuplicates { $0.isLive == $1.isLive }
             .sink { [weak self] _ in
@@ -132,11 +137,31 @@ public final class WakeWordController: ObservableObject {
             requestSync()
             return
         }
+        let preRoll = listener.takePreRoll()
+        if let voiceID {
+            switch await voiceID.check(preRoll: preRoll) {
+            case .other(let score):
+                // Scores and counts only: never audio or words.
+                ignoredWakeCount += 1
+                print("[WAKE] ignored: not the owner's voice (score \(String(format: "%.2f", score)))")
+                requestSync()
+                return
+            case .owner(let score):
+                print("[WAKE] owner's voice (score \(String(format: "%.2f", score)))")
+            case .notChecked(let why):
+                if voiceID.isOn { print("[WAKE] Voice ID couldn't check this wake: \(why)") }
+            }
+            // The check took a moment: the setting or a session may have changed meanwhile.
+            guard enabled, suspensions.isEmpty, !coordinator.state.isLive else {
+                requestSync()
+                return
+            }
+        }
         wakeCount += 1
         status = .paused
         print("[WAKE] \"Hey Ivy\" heard while idle; starting a wake session")
         onWake?()
-        await coordinator.startWakeSession(preRoll: listener.takePreRoll())
+        await coordinator.startWakeSession(preRoll: preRoll)
         requestSync() // if the session failed to start, resume listening
     }
 }

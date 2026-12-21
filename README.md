@@ -169,3 +169,5 @@ tool output. See [permissions and entitlements](docs/PERMISSIONS_AND_SANDBOX.md)
 - [CONSTRAINTS.md](CONSTRAINTS.md): quality and safety rules
 - [Release guide](docs/RELEASE.md): signing, packaging, notarization
 - [CHANGELOG.md](CHANGELOG.md): build-by-build history
+- [NOTICE](NOTICE): third-party material. Voice ID uses a Core ML conversion of the WeSpeaker ResNet34
+  speaker model (pyannote community-1, converted by Fluid Inference), CC-BY-4.0

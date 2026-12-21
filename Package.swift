@@ -28,7 +28,9 @@ let package = Package(
                 "Resources/AppIcon.icns"
             ],
             resources: [.copy("Resources/IvyAppIcon.png"), .copy("Resources/IvyCompanionSprites.png"),
-                        .copy("Resources/IvyCompanionIdleSprites.png"), .copy("Resources/IvyCompanionBlushSprites.png")],
+                        .copy("Resources/IvyCompanionIdleSprites.png"), .copy("Resources/IvyCompanionBlushSprites.png"),
+                        // Voice ID model (CC-BY-4.0, see NOTICE): Core ML conversions of WeSpeaker ResNet34.
+                        .copy("Resources/VoiceID")],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ],
