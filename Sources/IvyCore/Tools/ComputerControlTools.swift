@@ -436,7 +436,8 @@ public final class UIKeyTool: IvyTool, Sendable {
             parameters: ToolParameters(
                 properties: [
                     "key": ToolProperty(type: "STRING", description: "Key name (e.g. 'return', 'tab', 'escape', 'space', 'up', 'down', 'a')."),
-                    "modifiers": ToolProperty(type: "ARRAY", description: "Modifier keys: 'command', 'shift', 'option', 'control'.")
+                    "modifiers": ToolProperty(type: "ARRAY", description: "Modifier keys: 'command', 'shift', 'option', 'control'.",
+                                              items: ToolProperty.Items(type: "STRING"))
                 ],
                 required: ["key"]
             )

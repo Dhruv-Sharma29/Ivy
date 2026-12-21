@@ -276,9 +276,9 @@ public final class ComputerControlCoordinator: ObservableObject {
                 if isCancelled || isTaskCancelled() || !session.state.isActive {
                     return .cancelled
                 }
-                // Invalid or unknown output cannot execute
-                session.pause(reason: .userRequested)
-                feedbackController?.pause(reason: .userRequested)
+                // Invalid or unknown output cannot execute; a refused request (bad schema, quota) lands here too.
+                session.pause(reason: .decisionFailed)
+                feedbackController?.pause(reason: .decisionFailed)
                 return .paused(.stepFailed(stepID: "\(stepCount)", reason: "Model decision invalid or rejected: \(error.localizedDescription)"))
             }
 

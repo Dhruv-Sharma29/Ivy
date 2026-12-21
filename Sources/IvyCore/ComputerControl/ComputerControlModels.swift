@@ -301,6 +301,7 @@ public enum ComputerControlPauseReason: String, Equatable, Sendable, Codable {
     case scopeReviewRequired = "Cross-application action requires scope review"
     case appNotOpen = "The app isn't open"
     case observationFailed = "Couldn't read the app's window"
+    case decisionFailed = "Ivy couldn't decide the next step"
 }
 
 /// Lifecycle states of a computer control session.

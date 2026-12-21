@@ -586,6 +586,17 @@ struct ComputerControlAppLaunchTests {
         #expect(rig.workspace.openedURLs.count == 1)
     }
 
+    @Test("a refused decision request pauses as Ivy failing to decide, not as the owner pausing")
+    func decisionFailure() async {
+        let rig = Rig()
+        rig.decisions.enqueueFailure(URLError(.badServerResponse))
+        var calls = 0
+        let result = await rig.run(calls: &calls)
+        guard case .paused(.stepFailed(_, let reason)) = result else { Issue.record("expected a pause, got \(result)"); return }
+        #expect(reason.hasPrefix("Model decision invalid or rejected"))
+        #expect(rig.pauseReason == .decisionFailed)
+    }
+
     @Test("other observation failures say so instead of blaming a changed target", arguments: [
         (DesktopObservationError.timeout, ComputerControlPauseReason.observationFailed),
         (DesktopObservationError.accessibilityPermissionDenied, ComputerControlPauseReason.permissionRevoked),

@@ -61,12 +61,21 @@ public struct ToolParameters: Codable, Sendable, Equatable {
 }
 
 public struct ToolProperty: Codable, Sendable, Equatable {
+    /// What an ARRAY holds. Gemini refuses a whole request whose array parameter has no `items`.
+    public struct Items: Codable, Sendable, Equatable {
+        public let type: String
+        public init(type: String) { self.type = type }
+    }
+
     public let type: String
     public let description: String
+    /// Required for ARRAY; omitted from the JSON otherwise.
+    public let items: Items?
 
-    public init(type: String, description: String) {
+    public init(type: String, description: String, items: Items? = nil) {
         self.type = type
         self.description = description
+        self.items = items
     }
 }
 
