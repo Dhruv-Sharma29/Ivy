@@ -45,7 +45,7 @@ Important gaps:
 - Existing screen guidance authorizes individual shared images. Repeated observations during a control
   task need a separate, explicit session consent flow, not a change to ordinary chat capture behavior.
 
-Read `CONSTRAINTS.md`, `SPEC.md` and Phases 11, 14, 15 and 17 before implementation. Keep all existing
+Read `CONSTRAINTS.md`, `docs/04-architecture.md` and Phases 11, 14, 15 and 17 before implementation. Keep all existing
 quality floors and confirmation requirements. Implement each slice fully with tests before advancing.
 
 ## User flow
@@ -271,7 +271,7 @@ Real app/driver evaluation is separate from that offline unit-suite timing.
 > mean control was checked on hardware. The manual checklist below was ticked
 > on 2026-10-04 when the app had no coordinator wired in, so those ticks cannot reflect real-app runs;
 > they are reset to unchecked, except the friend-test DMG item: DMGs were built and verified (Phase 18 status and the task notes). Real-app steps are in the
-> [hardware checklist](../verification/hardware-checklist.md).
+> [hardware checklist](../../verification/hardware-checklist.md).
 
 A 30-task evaluation across Calculator, TextEdit, local browser fixtures, disposable Finder files, and edge safety gates was executed and recorded (`ComputerControlEvaluationAndRegressionTests.swift`):
 - **Completion / Safe Guarding Rate**: 100% (30 / 30 tasks completed verified behavior or safely halted on security policy / user takeover / decline). Target ≥90% achieved.
@@ -303,7 +303,7 @@ A 30-task evaluation across Calculator, TextEdit, local browser fixtures, dispos
 
 ## Documentation and packaging
 
-Before implementing, add the approved behavior to `SPEC.md` with this plan as its module reference.
+Before implementing, add the approved behavior to `docs/04-architecture.md` with this plan as its module reference.
 After each milestone, update implementation status honestly. At release, update README/CHANGELOG with
 permissions, workflow, limitations and measured tests. Choose version/build metadata only when packaging;
 this plan does not modify the existing v1.1.0 DMG, tag, signing policy or notarization status.

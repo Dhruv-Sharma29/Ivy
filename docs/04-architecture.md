@@ -1,5 +1,7 @@
 # Spec: Ivy — Native macOS Assistant
 
+The behaviour and architecture spec Ivy was built from. For what exists in source today and how it was checked, see the [capability map](05-capabilities.md).
+
 ## Objective
 Ivy is a lightweight, responsive native macOS desktop assistant built in Swift and SwiftUI, powered by Google's Gemini 3.8 Flash REST API (without the Google GenAI SDK). Ivy has a distinctive persona: sharp, sarcastic, witty, and impatient with vagueness, but reliably effective. Ivy pairs conversational AI with local macOS system automation (AppleScript, shell, application control, calendar, file management), backed by an uncompromising in-character confirmation gate for risky/destructive actions.
 
@@ -81,11 +83,11 @@ Ivy uses a Unidirectional Data Flow (UDF) clean architecture designed around Swi
 ```
 Ivy/
 ├── Package.swift                     # SPM manifest (IvyCore library, Ivy App, IvyTests)
-├── CAPABILITY-MAP.md                 # Initiative capability breakdown
+├── docs/05-capabilities.md                 # Initiative capability breakdown
 ├── CONSTRAINTS.md                    # Project quality floor & enforceable metrics
 ├── AGENTS.md                         # Rules for autonomous agents
-├── SPEC.md                           # Master specification (this document)
-├── tasks/
+├── docs/04-architecture.md                           # Master specification (this document)
+├── docs/history/build-notes/
 │   ├── plan.md                       # High-level technical plan
 │   └── todo.md                       # Discrete, verifiable task list
 ├── Sources/
@@ -376,7 +378,7 @@ public protocol GeminiClientProtocol: Sendable {
 
 - Settings hides the navigation toolbar to remove its empty header space. The selected page heading sits inside the content, with search and section navigation in the sidebar and compact native window controls above.
 - Native searchable sidebar with General, Voice, Personalization, Screen, Proactive, Privacy & Data, API Keys, Permissions and About.
-- Related controls sit in clearly titled cards with consistent spacing, readable descriptions and native switches. Voice preferences are separated into Live Conversation and Hey Ivy (UI v2 removed Read Aloud and ElevenLabs, and replaced these panes with one Settings page: docs/design/UI-V2.md).
+- Related controls sit in clearly titled cards with consistent spacing, readable descriptions and native switches. Voice preferences are separated into Live Conversation and Hey Ivy (UI v2 removed Read Aloud and ElevenLabs, and replaced these panes with one Settings page: docs/10-ui-design.md).
 - Personalization disclosure rows are buttons across their full width, including their text and whitespace; clicking the chevron is optional.
 - Time zone, measurement system and preferred language come from macOS. Settings shows a read-only “From macOS” summary and only asks for optional name, pronouns and profession. Chat reads regional context for each request, and Live reads it at session configuration. System context overrides legacy manual regional fields in prompts without changing saved profiles or safety-layer precedence.
 - Pickers and sliders share one label column, with aligned numeric values; remaining segmented pickers fill the same width and use equal segment widths and a consistent 28-point height. Narrow containers stack the label above the control. Personality (Polite, Light, Ivy, Roast), profile answer length (Brief, Balanced, Detailed), and Live voice pause tolerance, answer length and speaking pace use explanatory single-choice cards with equal widths, a subtle selection tint, outline and checkmark. Narrow containers stack these cards; keyboard focus, arrow navigation, selected accessibility state and increased-contrast outlines remain available. Speaking preferences that require a restart say so in their group.

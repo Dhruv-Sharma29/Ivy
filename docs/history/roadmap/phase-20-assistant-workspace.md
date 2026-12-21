@@ -9,7 +9,7 @@
 
 > **2026-10-08, build 12:** Existing voice/chat/approved Tasks can continue with the workspace hidden
 > or closed; Work in Background keeps the companion available and pending approval remains explicit.
-> See [verification](../../tasks/background-companion.md). This does not implement the new floating task
+> See [verification](../build-notes/background-companion.md). This does not implement the new floating task
 > panel, notch overview, concurrent agents or recurring work after Quit.
 
 
@@ -17,7 +17,7 @@ Status (2026-10-05, historical): fourteen workstreams were open and 20.12 was ca
 Current status (2026-12-19) is in the scope note above: four items planned, the rest not planned.
 Expanded 2026-10-04; revised 2026-10-05 at the user's request. The floating Pointer feature and
 20.12 hover/circle selection have been removed from source and scope. Push-to-talk remains voice-only.
-See [the removal report](../../tasks/pointer-removal.md).
+See [the removal report](../build-notes/pointer-removal.md).
 This extends [Phase 19 — Computer Control](phase-19-computer-control.md) with the full personal-assistant
 workspace plan. Existing voice, memory, screen annotations and companion approvals are foundations;
 they do not mean these expanded capabilities are complete.
@@ -40,7 +40,7 @@ notch/Home experience and these capabilities; preserve data, task/voice behavior
 through migration rather than limiting the design to cosmetic edits. Windows and server-side unattended
 agents remain outside scope.
 
-Read `CONSTRAINTS.md`, `SPEC.md` and relevant Phases 9–17 before implementing. Update the master spec for
+Read `CONSTRAINTS.md`, `docs/04-architecture.md` and relevant Phases 9–17 before implementing. Update the master spec for
 each implemented milestone. Do not relax existing safety, privacy, dependency or strict-concurrency rules.
 
 ## Ivy's own interface — design requirement
@@ -492,6 +492,6 @@ No GitHub publishing, new release tag, paid service enrollment or notarization h
 
 ## Implementation guidance
 
-The [UI refresh report](../../tasks/ui-refresh.md) records existing Ivy foundations and verification.
+The [UI refresh report](../build-notes/ui-refresh.md) records existing Ivy foundations and verification.
 Build these capabilities within Ivy with its own assets, configuration and service credentials. Preserve
 any required third-party license notices if source is reused in future implementation.

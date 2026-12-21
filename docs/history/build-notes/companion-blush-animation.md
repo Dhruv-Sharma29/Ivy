@@ -14,7 +14,7 @@ Dancing remains removed: indices 24–27 stay unavailable. New blush frames use 
 
 ## Artwork and integration
 
-- Saved asset: [IvyCompanionBlushSprites.png](../Sources/Ivy/Resources/IvyCompanionBlushSprites.png).
+- Saved asset: [IvyCompanionBlushSprites.png](../../../Sources/Ivy/Resources/IvyCompanionBlushSprites.png).
   The original phone/laptop and real-activity sheets are preserved.
 - Generated with the built-in `image_gen` tool using existing Ivy sprites as character/style references.
   No API-key workflow or third-party generation service was used. Actual alpha is preserved.

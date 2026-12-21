@@ -1,6 +1,6 @@
 import Foundation
 
-/// The voice shortcut does two things (docs/design/UI-V2.md, "2. Summon"). A press released within `window` with no
+/// The voice shortcut does two things (docs/10-ui-design.md, "2. Summon"). A press released within `window` with no
 /// speech heard is a tap: it sends nothing to Gemini and the app opens Summon. Every other press is push-to-talk.
 public struct PushToTalkTap: Sendable, Equatable {
     /// How long a tap may last. Zero turns taps off: every press is push-to-talk.

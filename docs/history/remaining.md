@@ -1,58 +1,58 @@
 # Remaining work
 
 Updated 2026-10-08 for the v1.1.0 build-24 friend-testing build. Status lines rechecked against source on 2026-12-20. Original phase checklists are acceptance criteria,
-not proof that every proposed feature has shipped. See [CHANGELOG](../CHANGELOG.md) for implemented scope.
+not proof that every proposed feature has shipped. See [CHANGELOG](../../CHANGELOG.md) for implemented scope.
 
 ## Implemented in this release
 
 - Build 24 fixes the companion upper drag limit by allowing transparent panel space above the
-  display. Visible content retains the existing screen bounds. See [verification](companion-top-edge.md).
+  display. Visible content retains the existing screen bounds. See [verification](build-notes/companion-top-edge.md).
 
 - Build 23 shows script/command purposes in the compact companion approval; the app retains
-  complete payload review. See [verification](script-approval-purpose.md).
+  complete payload review. See [verification](build-notes/script-approval-purpose.md).
 
 - Build 22 explicitly marks PTT audio activity start/end; synthetic audio recognition and Tavi reply
-  were verified after automatic-VAD input stalled. See [verification](ptt-activity-boundaries.md).
+  were verified after automatic-VAD input stalled. See [verification](build-notes/ptt-activity-boundaries.md).
 
 - Build 21 uses Google’s commercial Tavi voice on Gemini 3.8 Live with blocking Live tools.
   Google setup and short audio generation were verified; physical microphone/PTT listening remains manual.
-  See [verification and testing](tavi-live-voice.md).
+  See [verification and testing](build-notes/tavi-live-voice.md).
 
 - Build 20 makes the companion the default launch surface without a Dock/Command-Tab entry.
-  The workspace opens on demand. See [verification](companion-first-launch.md).
+  The workspace opens on demand. See [verification](build-notes/companion-first-launch.md).
 
 - Build 19 removes the sidebar background icon while retaining menu actions and close-to-background.
-  See [verification](sidebar-background-button-removal.md).
+  See [verification](build-notes/sidebar-background-button-removal.md).
 
 - Build 18 refreshes Personality and Answer length in Personalization with explanatory choice cards.
-  See [previews and verification](personality-settings-refresh.md).
+  See [previews and verification](build-notes/personality-settings-refresh.md).
 
 - Build 17 bounds voice reply inactivity and recognition failure, preserving approvals and real tool
-  execution without replaying commands. See [voice recovery verification](voice-reply-recovery.md).
+  execution without replaying commands. See [voice recovery verification](build-notes/voice-reply-recovery.md).
 
 - Build 16 adds detailed workspace approval review with scrollable action details and pinned decisions,
-  preserving the compact companion card. See [verification](app-approval-details.md).
+  preserving the compact companion card. See [verification](build-notes/app-approval-details.md).
 
 - Build 15 refines companion reason, decision buttons, speech captions and status typography with
-  readable surfaces. See [companion text verification](companion-text-refresh.md).
+  readable surfaces. See [companion text verification](build-notes/companion-text-refresh.md).
 
 - Build 14 refreshes the three Live voice preferences with explanatory option cards and keyboard/
-  accessibility support. See [voice settings verification](voice-settings-refresh.md).
+  accessibility support. See [voice settings verification](build-notes/voice-settings-refresh.md).
 
 - Build 13 fixes task draft creation while voice/chat or another task is active, retaining submission
-  and approval guards. See [drafting verification](new-task-drafting.md).
+  and approval guards. See [drafting verification](build-notes/new-task-drafting.md).
 
 - Build 12 adds explicit background workspace controls and companion approval handoff while resident
-  work continues. See [background verification](background-companion.md). Recurring read-only execution was
+  work continues. See [background verification](build-notes/background-companion.md). Recurring read-only execution was
   built as 20.3 on 2026-12-20 (routines); login-time agents and the notch overview are not planned as of 2026-12-19.
 
 - Build 11 adds shortcut interruption and release-to-submit for a replacement question;
-  see [PTT interruption verification](ptt-interrupt-reply.md). Physical cross-app audio checks remain pending.
+  see [PTT interruption verification](build-notes/ptt-interrupt-reply.md). Physical cross-app audio checks remain pending.
 
-- Build 10 adds a gentle blushing/clasped-hands idle moment; see [blush verification](companion-blush-animation.md).
-- Build 9 removes companion dancing; phone/laptop idle moments remain. See [removal verification](companion-dance-removal.md).
+- Build 10 adds a gentle blushing/clasped-hands idle moment; see [blush verification](build-notes/companion-blush-animation.md).
+- Build 9 removes companion dancing; phone/laptop idle moments remain. See [removal verification](build-notes/companion-dance-removal.md).
 - Build 8 fixes request/card ordering, including late voice transcription and stable status updates;
-  see [chat ordering verification](chat-feed-ordering.md).
+  see [chat ordering verification](build-notes/chat-feed-ordering.md).
 - Chat tool cards, diff-to-composer drafts, Command Bar front-window attachment and screen-edge annotation arrows.
 - One-time pre-load rollback backup, v1.1.0 build 1 metadata, changelog and packaging that keeps old DMGs.
 - Push-to-talk capture release during replies/approval, with output-only reply playback.
@@ -65,17 +65,17 @@ not proof that every proposed feature has shipped. See [CHANGELOG](../CHANGELOG.
 
 - Build 3 adds a configurable voice shortcut, visible registration feedback and exclusive PTT ownership.
   A two-process native registration probe verifies conflict detection/recovery; test a held physical
-  shortcut over another app and verify microphone release separately. See [shortcut recovery](ptt-shortcut-recovery.md).
+  shortcut over another app and verify microphone release separately. See [shortcut recovery](build-notes/ptt-shortcut-recovery.md).
 
 - Build 4 guards against immediate PTT cancellation from unobserved keyboard-state readings and
-  preserves next-press recovery after release/Stop. See [startup recovery](ptt-startup-recovery.md) for
+  preserves next-press recovery after release/Stop. See [startup recovery](build-notes/ptt-startup-recovery.md) for
   native notification tests and the still-pending physical cross-app acceptance check.
 
 - Build 7 introduced brief random idle animations; build 9 retains phone/laptop and removes dancing.
-  See [companion idle verification](companion-idle-animation.md).
-- Build 6 fixes VS Code/vscode app aliases and keeps Insiders separate; see [app lookup verification](app-name-resolution.md).
+  See [companion idle verification](build-notes/companion-idle-animation.md).
+- Build 6 fixes VS Code/vscode app aliases and keeps Insiders separate; see [app lookup verification](build-notes/app-name-resolution.md).
 - Build 5 adds in-panel task conversations, follow-up plan context, separate drafts and live execution
-  flows in active/saved tasks. See [the task-panel report](task-panel-flow.md). The Phase 20 floating
+  flows in active/saved tasks. See [the task-panel report](build-notes/task-panel-flow.md). The Phase 20 floating
   task panel remains pending; unattended recurring execution exists only as read-only routines (2026-12-20).
 
 ## Before broader distribution
@@ -85,11 +85,11 @@ not proof that every proposed feature has shipped. See [CHANGELOG](../CHANGELOG.
   already prefer. After "Always Allow" on each prompt (companion visible, voice replied), a re-signed
   relaunch raised no Keychain prompt. Real dragging and mic/speech grants after a rebuild remain unchecked.
 
-- [Phase 21 — Reliability and model readiness](../docs/roadmap/phase-21-model-readiness.md) is the
+- [Phase 21 — Reliability and model readiness](roadmap/phase-21-model-readiness.md) is the
   current phased delivery plan. Companion upper drag-limit repair, the shared model boundary and initial
   offline evaluations are implemented in source. Physical voice acceptance, own-model HTTP integration,
   live-provider comparisons, full task-engine evaluations and the floating task panel remain pending.
-  See [foundation verification](model-readiness-foundation.md). Existing Phase 19/20
+  See [foundation verification](build-notes/model-readiness-foundation.md). Existing Phase 19/20
   scope and cancelled Pointer work remain unchanged.
 
 - Test the rebuilt DMG's UI refresh, compact companion Cancel / Do it card and PTT release on hardware.
@@ -109,12 +109,12 @@ not proof that every proposed feature has shipped. See [CHANGELOG](../CHANGELOG.
   interactive region selector still uses a protected temporary capture file that is deleted after reading;
   a fully in-process selector remains future work.
 - Developer ID signing, notarization/stapling and clean-download Gatekeeper checks: not done. Which identity
-  signs a public release is not decided; see the [hardware checklist](../docs/verification/hardware-checklist.md).
+  signs a public release is not decided; see the [hardware checklist](../verification/hardware-checklist.md).
 - Publish a GitHub release only when requested; local artifacts/tags do not publish it automatically.
 
 ## Planned computer-control feature
 
-- [Phase 19 — Computer Control](../docs/roadmap/phase-19-computer-control.md) is wired into the app
+- [Phase 19 — Computer Control](roadmap/phase-19-computer-control.md) is wired into the app
   source as of 2026-12-19 (21.5): `IvyAppEnvironment` builds one coordinator on `brain.toolDispatcher`
   (chat's SafetyGate) and the `ModelProvider` boundary and injects it with `tasks.setCoordinator`. The
   `ui_*` primitives are never declared to chat/voice and are forbidden in static plans. Only the plan
@@ -126,12 +126,12 @@ not proof that every proposed feature has shipped. See [CHANGELOG](../CHANGELOG.
   password fields are found by their `AXSecureTextField` subrole and never typed into; keystrokes stop
   while any app has Secure Input on; terminals, Script Editor/Shortcuts/Automator, common password
   managers and other agent apps are forbidden scopes; Escape twice or Control-Option-Command-Period stops
-  the task from any app. Threats and residual gaps: [threat model](../docs/THREAT-MODEL.md).
+  the task from any app. Threats and residual gaps: [threat model](../06-threat-model.md).
 - All of that is **offline fixture evidence only**. It is not proof of working Mac control in the
   packaged app. Pending, by hand: grant Accessibility, run the reviewed Calculator and TextEdit tasks
   from fresh observations, and check Stop (panel, Escape twice, the shortcut), physical takeover and
   permission revocation in real apps.
-  The steps are in [the hardware checklist](../docs/verification/hardware-checklist.md).
+  The steps are in [the hardware checklist](../verification/hardware-checklist.md).
 - Current Screen Help annotations only point; they cannot click, type, scroll or drag. Removing the
   Pointer decoration/selection feature does not cancel the separately planned computer-control work.
 
@@ -140,15 +140,15 @@ not proof that every proposed feature has shipped. See [CHANGELOG](../CHANGELOG.
 Scope on 2026-12-19: the owner's planned work keeps four items: 20.1 and 20.2 (continuing as
 Phase 21.4 and 21.6), 20.3 and one read-only email connector from 20.8. On 2026-12-20, 20.3 and that
 email connector were built, with offline tests only. The other open items below are not planned. See the
-[roadmap status table](../docs/roadmap/README.md#status-on-2026-12-19).
+[roadmap status table](roadmap/README.md#status-on-2026-12-19).
 
 Expanded 2026-10-04 to cover both requested feature lists (fourteen workstreams then, 20.12 later cancelled); existing
 voice, memory, screen annotations and companion confirmations provide foundations only. See
-[Phase 20 — Assistant Workspace](../docs/roadmap/phase-20-assistant-workspace.md) for the full coverage
+[Phase 20 — Assistant Workspace](roadmap/phase-20-assistant-workspace.md) for the full coverage
 matrix, dependencies, acceptance criteria and combined Phase 19/20 milestones.
 The floating Pointer feature and 20.12 hover/circle selection were removed on 2026-10-05 at the
 user's request. Push-to-talk is voice-only; its global shortcut routing and immediate settings updates
-are covered by regression tests. See [the removal report](pointer-removal.md) for hardware checks.
+are covered by regression tests. See [the removal report](build-notes/pointer-removal.md) for hardware checks.
 Planned workspace additions follow Ivy's identity/design requirement.
 
 - [ ] 20.1 Floating task panel — shared with the computer-control panel.

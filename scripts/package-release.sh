@@ -207,7 +207,7 @@ else
     echo "    To notarize a production release, either:"
     echo "      1. Set NOTARY_PROFILE=<profile_name> (configured via 'xcrun notarytool store-credentials'), OR"
     echo "      2. Set APPLE_ID, APPLE_PASSWORD, and APPLE_TEAM_ID environment variables."
-    echo "    See docs/RELEASE.md for step-by-step instructions."
+    echo "    See docs/09-release.md for step-by-step instructions."
 fi
 
 # Set the disk-image file icon through its resource fork; no Finder/UI scripting is required.

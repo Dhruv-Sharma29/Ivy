@@ -10,7 +10,7 @@
 > **Explicit shortcut interruption — 2026-10-08, build 11:** A fresh PTT hold stops a pending or spoken
 > reply, denies any pending approval and starts a fresh held request. Physical release closes input and
 > submits once. Quick release during cleanup is remembered; explicit Stop cancels the restart.
-> See [verification](../../tasks/ptt-interrupt-reply.md). Completed side effects are not rolled back.
+> See [verification](../build-notes/ptt-interrupt-reply.md). Completed side effects are not rolled back.
 
 ## Goal
 Talking to Ivy should feel like talking to a person: it notices when you've finished, stops the instant you
@@ -193,4 +193,4 @@ notice. Reply chunks renew the deadline. Pending/queued tools, approval review a
 turn completion are excluded. Completion, interruption, reconnect and shutdown cancel the deadline;
 request and connection identity checks prevent old timeouts from closing a replacement turn.
 This bounds failure recovery; it does not claim a measured provider response-time improvement.
-See [verification and manual checks](../../tasks/voice-reply-recovery.md).
+See [verification and manual checks](../build-notes/voice-reply-recovery.md).

@@ -157,4 +157,4 @@ Follow-ups start a new plan with bounded/redacted previous goal, report and step
 fresh approval. Optional parent/origin metadata restores recent task threads and isolates their results
 from ordinary Chat; old task JSON remains compatible. This implements the main-window conversation
 and flow presentation, not the proposed floating panel, recurring autonomy or parallel agent execution.
-See [verification](../../tasks/task-panel-flow.md).
+See [verification](../build-notes/task-panel-flow.md).

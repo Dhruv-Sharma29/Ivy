@@ -1,5 +1,7 @@
 # macOS Permissions, Entitlements & Sandbox Architecture (Phase 6)
 
+Which macOS permissions and entitlements Ivy needs, and why it is distributed with the hardened runtime instead of the App Sandbox.
+
 ## 1. Distribution & Sandbox Decision
 
 ### Production Target: Developer ID + Hardened Runtime

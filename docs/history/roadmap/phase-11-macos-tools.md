@@ -67,7 +67,7 @@ volume_brightness → reminders → window → screenshot → notes → contacts
 New usage strings: `NSRemindersFullAccessUsageDescription`, `NSContactsUsageDescription`, screen recording
 (prompted by ScreenCaptureKit), Accessibility (for `window`), plus Automation per app (existing
 `NSAppleEventsUsageDescription`). Entitlements: `personal-information.addressbook`, `personal-information`
-reminders via calendars entitlement; document each in `docs/PERMISSIONS_AND_SANDBOX.md`.
+reminders via calendars entitlement; document each in `docs/07-permissions-and-sandbox.md`.
 
 ## Safety & privacy
 - Every new tool has a SafetyGate classification test and a "natural language cannot approve" test.

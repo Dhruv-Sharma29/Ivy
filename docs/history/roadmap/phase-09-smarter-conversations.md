@@ -117,7 +117,7 @@ build request history:
 ## Risks
 | Risk | Mitigation |
 |---|---|
-| Summaries lose important details | Cumulative summaries include "open tasks/decisions"; last 6 turns verbatim; user can view the summary |
+| Summaries lose important details | Cumulative summaries include "open docs/history/build-notes/decisions"; last 6 turns verbatim; user can view the summary |
 | Extra Gemini calls (titles, summaries) hit quota | Quota-aware scheduling; both are skippable |
 | Index/file divergence | Index is derived data; rebuild on mismatch |
 

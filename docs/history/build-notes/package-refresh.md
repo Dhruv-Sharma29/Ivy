@@ -26,4 +26,4 @@ This packaging run does not implement any additional roadmap feature or establis
 No `/Applications/Ivy.app` was present to replace. Install from the refreshed DMG to update that location.
 No GitHub release, notarization, version tag, microphone capture or permission changes were performed.
 Physical push-to-talk testing in other apps, screen guidance and second-Mac installation checks remain
-in [remaining work](remaining.md). See [Pointer removal](pointer-removal.md) for the feature-specific tests.
+in [remaining work](../remaining.md). See [Pointer removal](pointer-removal.md) for the feature-specific tests.

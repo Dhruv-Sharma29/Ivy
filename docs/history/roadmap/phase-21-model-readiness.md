@@ -40,7 +40,7 @@ Provider selection must not transfer private history to a different endpoint wit
 
 ## Quality and release gates
 
-- Read `CONSTRAINTS.md`, `SPEC.md` and the relevant module plan before each implementation.
+- Read `CONSTRAINTS.md`, `docs/04-architecture.md` and the relevant module plan before each implementation.
 - Swift 6 strict build: zero warnings/errors; warm incremental build under five seconds.
 - Full offline tests under 60 seconds; changed executable-line coverage at least 80%.
 - Every tool still passes argument validation, classification and SafetyGate; risky actions require
@@ -48,7 +48,7 @@ Provider selection must not transfer private history to a different endpoint wit
 - Stop/cancellation cannot replay tools or undo already-completed side effects by pretending they did not happen.
 - Commit by coherent slice: implementation + tests, then shared release/docs updates. Push normal commits
   after verification; never force-push. A DMG update is distinct from publishing a GitHub release.
-- Ship verified milestones incrementally; keep incomplete work listed in `tasks/remaining.md`.
+- Ship verified milestones incrementally; keep incomplete work listed in `docs/history/remaining.md`.
 
 ## Current status
 
@@ -71,7 +71,7 @@ Provider selection must not transfer private history to a different endpoint wit
 - [ ] 21.8 Usage/performance dashboard audit and additions.
 - [ ] 21.9 Reviewed example export.
 
-Implementation and verification: [model readiness foundation](../../tasks/model-readiness-foundation.md).
+Implementation and verification: [model readiness foundation](../build-notes/model-readiness-foundation.md).
 The evaluation script uses synthetic inputs and in-memory OS drivers through real tools, validation
 and InteractiveSafetyGate. It tests the harness; it does not benchmark a live model or the physical Mac.
 

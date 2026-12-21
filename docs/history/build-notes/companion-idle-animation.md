@@ -8,7 +8,7 @@ and adding [blushing/clasped hands](companion-blush-animation.md).
 
 Ivy now has three additional idle activities: checking a phone, typing on an open laptop and a
 short dance. Each uses four matching pixel-art frames. The original real-activity sheet is preserved.
-The new artwork lives in [IvyCompanionIdleSprites.png](../Sources/Ivy/Resources/IvyCompanionIdleSprites.png).
+The new artwork lives in [IvyCompanionIdleSprites.png](../../../Sources/Ivy/Resources/IvyCompanionIdleSprites.png).
 
 A random seed is chosen on each return to idle. Within each 48-second window, an activity starts
 after 12–24 quiet seconds and lasts 9 seconds (phone), 11 seconds (laptop) or 5 seconds (dance).

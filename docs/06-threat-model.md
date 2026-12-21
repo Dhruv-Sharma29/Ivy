@@ -143,7 +143,7 @@ Desktop sessions add five more checks:
 
 ### T9. No App Sandbox
 
-`Ivy.entitlements` has no `com.apple.security.app-sandbox` key. The project chose not to sandbox: `docs/PERMISSIONS_AND_SANDBOX.md` §1 says the sandbox would block `run_shell`, project-wide `file_op` and Accessibility use. This document does not re-verify those claims. Confinement is app logic only. A bug, or a bad action the user approves, runs with the user's full rights.
+`Ivy.entitlements` has no `com.apple.security.app-sandbox` key. The project chose not to sandbox: `docs/07-permissions-and-sandbox.md` §1 says the sandbox would block `run_shell`, project-wide `file_op` and Accessibility use. This document does not re-verify those claims. Confinement is app logic only. A bug, or a bad action the user approves, runs with the user's full rights.
 
 ### T10. The model provider sees window contents
 

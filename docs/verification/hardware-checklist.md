@@ -29,7 +29,7 @@ and check Settings → General shows the push-to-talk shortcut as registered.
 ## Other owner steps, deferred
 
 - ~~Second Mac launch failure~~: the new DMG launches on another Mac (owner-reported 2026-12-19); see
-  [tasks/remaining.md](../../tasks/remaining.md).
+  [docs/history/remaining.md](../history/remaining.md).
 - **Release signing**: open. Releases are not notarized, and which identity signs a public release is not decided.
 - **Release v1.1.0** (deferred until the other tasks are done): approve the draft notes in `dist/release-v1.1.0/`.
 - **Computer control (wired in source; real-app acceptance).** Rebuild with `scripts/run-ivy-app.sh`.

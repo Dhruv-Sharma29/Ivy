@@ -4,7 +4,7 @@ import Foundation
 
 /// `Fixtures/Settings-v1.1.json` is a v1.1 settings blob with every field off its default, written by hand from the
 /// schema the encoder had at 82fdd1f (same keys, same order). UI v2 must load it: kept settings keep their values,
-/// fixed and removed ones land on the values in docs/design/UI-V2.md ("5. Settings"), whatever the file said.
+/// fixed and removed ones land on the values in docs/10-ui-design.md ("5. Settings"), whatever the file said.
 @Suite("UI v2 - v1.1 settings migration")
 @MainActor
 struct SettingsMigrationTests {

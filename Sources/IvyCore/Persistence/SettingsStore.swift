@@ -6,7 +6,7 @@ import os
 ///
 /// UI v2 cut the settings to the ones the owner changes. A field the cut fixed or removed is no longer a property:
 /// its key in an older file is skipped when decoding, and the code that used it behaves as the fixed value says
-/// (docs/design/UI-V2.md, "5. Settings"). Echo cancellation, pausing "Hey Ivy" while locked, automatic titles,
+/// (docs/10-ui-design.md, "5. Settings"). Echo cancellation, pausing "Hey Ivy" while locked, automatic titles,
 /// reopening the last conversation, the live transcript, push to talk, masking secrets in images, the idle companion
 /// are always on; voice transcripts are saved when history is; text-only vision, keeping image text, the lone-"Ivy"
 /// interrupt are off; pause tolerance and speaking pace are normal; the Dock, corner and read-aloud settings are gone.

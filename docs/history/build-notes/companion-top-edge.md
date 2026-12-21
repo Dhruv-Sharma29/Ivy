@@ -1,7 +1,7 @@
 # Companion upper drag limit — 2026-10-08
 
 Requested after Ivy stopped well below the menu bar when dragged upward. This is the first
-implemented reliability fix in [the model-readiness plan](../docs/roadmap/phase-21-model-readiness.md),
+implemented reliability fix in [the model-readiness plan](../roadmap/phase-21-model-readiness.md),
 delivered in v1.1.0 build 24. The remaining model, evaluation and workspace slices stay planned.
 
 ## Diagnosis and change

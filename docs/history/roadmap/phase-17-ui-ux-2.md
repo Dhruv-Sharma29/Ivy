@@ -2,9 +2,9 @@
 >
 > **Chat ordering — 2026-10-07, build 8:** Cards link to the triggering request rather than sorting
 > ahead of late voice transcripts. Stable IDs keep expansion/status updates on the same card.
-> See [verification](../../tasks/chat-feed-ordering.md).
+> See [verification](../build-notes/chat-feed-ordering.md).
 
-> **Desktop shell revision — 2026-10-02:** The user's request supersedes the original menu-bar-first activation design below. Ivy now uses a native SwiftUI main Window, opens at launch and stays in the Dock after closing it. The menu bar is a shortcut menu. Settings uses searchable sidebar navigation. Legacy implementation status below is retained as history; the current UI contract is in SPEC.md §5. Native render checks and composer regressions live in `Tests/IvyUITests`.
+> **Desktop shell revision — 2026-10-02:** The user's request supersedes the original menu-bar-first activation design below. Ivy now uses a native SwiftUI main Window, opens at launch and stays in the Dock after closing it. The menu bar is a shortcut menu. Settings uses searchable sidebar navigation. Legacy implementation status below is retained as history; the current UI contract is in docs/04-architecture.md §5. Native render checks and composer regressions live in `Tests/IvyUITests`.
 
 > **Idle companion update — 2026-10-07, build 10:** Matching phone, laptop and blushing/clasped-hands sprites add brief,
 > randomly timed idle moments. Real activity and dragging interrupt immediately; Reduce Motion
@@ -286,7 +286,7 @@ command-bar focus, Reduce Motion.
 | 17c.2 Settings window | Done | `SettingsWindowView` (SwiftUI `Settings` scene, ⌘, / "All Settings…"): General, Voice, Personalization, Screen, Proactive, Privacy & Data, Keys, Permissions (all of them, with deep links), About. The popover and the window share one implementation per section (`SettingsPanel.swift`). Privacy & Data adds **Export Diagnostics…** (redacted report via save panel) and Show Ivy's Data Folder |
 | 17c.3 Empty / error / loading states | Partly done | "Try again" under a failed reply (`IvyBrain.retryLastFailed`); empty states point to the next action (key missing, `/agent`). **Not done:** a copy review of every error string |
 | 17c.4 Animations | Done (as built) | Companion, annotations, Live halo and status symbols all respect Reduce Motion; no new animation work |
-| 17c.5 Keyboard map + accessibility | Partly done | `docs/KEYBOARD.md`; ⌃⌘S toggles the sidebar; labels on the new controls (companion orb, annotation announcement, onboarding progress, sidebar toggle). **Not done:** the hands-on VoiceOver walkthrough and contrast measurement |
+| 17c.5 Keyboard map + accessibility | Partly done | `docs/03-keyboard.md`; ⌃⌘S toggles the sidebar; labels on the new controls (companion orb, annotation announcement, onboarding progress, sidebar toggle). **Not done:** the hands-on VoiceOver walkthrough and contrast measurement |
 | 17c.6 Compact / expanded | Done | The window narrows to 420 pt; ⌃⌘S (or the header button) hides/shows the conversation sidebar; the popover is unchanged |
 
 Tests: `Tests/IvyTests/Phase17cOnboardingTests.swift` — who sees onboarding, name/sass/keys steps (sensitive name

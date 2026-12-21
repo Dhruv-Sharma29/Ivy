@@ -4,7 +4,7 @@ Historical report from 2026-10-04. Superseded for Pointer features on 2026-10-05
 [the whole Pointer feature was removed](pointer-removal.md), including hover/circle voice selection.
 The dated package/verification entries below are historical, not current installation instructions.
 
-All future slices follow [Ivy's own interface requirement](../docs/roadmap/phase-20-assistant-workspace.md#ivys-own-interface--design-requirement):
+All future slices follow [Ivy's own interface requirement](../roadmap/phase-20-assistant-workspace.md#ivys-own-interface--design-requirement):
 references establish behavior; Ivy retains original leaf branding, task-first layouts, native settings,
 companion controls and its own copy/assets. Each milestone is reviewed beside existing Ivy surfaces.
 
@@ -130,8 +130,8 @@ not a current feature list or installation guide.
 Recommended workspace order: floating task panel → output-file gallery/preview → routine controls.
 Computer control supplies shared input and observation foundations for dictation and walkthroughs.
 
-Fourteen active workstreams are planned; 20.12 is cancelled in [Phase 20 — Assistant Workspace](../docs/roadmap/phase-20-assistant-workspace.md),
-linked to [Phase 19 — Computer Control](../docs/roadmap/phase-19-computer-control.md) with a combined
+Fourteen active workstreams are planned; 20.12 is cancelled in [Phase 20 — Assistant Workspace](../roadmap/phase-20-assistant-workspace.md),
+linked to [Phase 19 — Computer Control](../roadmap/phase-19-computer-control.md) with a combined
 milestone order. The pointer slice and [screen-question slice](screen-questions.md) are retired;
 remaining workstreams stay open. Planning does not enable accounts, capture, background
 execution or permissions.

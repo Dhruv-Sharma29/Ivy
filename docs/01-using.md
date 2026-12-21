@@ -1,11 +1,11 @@
 # Using Ivy
 
 How Ivy behaves day to day. For what is built and how it was checked, see the
-[capability map](../CAPABILITY-MAP.md). For shortcuts, see the [keyboard map](KEYBOARD.md).
+[capability map](05-capabilities.md). For shortcuts, see the [keyboard map](03-keyboard.md).
 
 This describes the current source. The published v1.0.0 release has voice, push-to-talk and approval cards
 only. The companion, Activity window, tasks, graduated trust, routines, memory, email and computer control need a
-source build (see the [README](../README.md#build-from-source)).
+source build (see the [README](../README.md#quick-start)).
 
 ## Launch, companion and Activity
 
@@ -93,7 +93,7 @@ needs your approval: …") wherever it appears. From the keyboard, **Review Appr
 also on Summon's approval line) opens Activity on the approval; it never answers it. A task plan waiting for your OK follows the same rule. The sheet shows the action, an explanation and the details in a scrollable area, such
 as a calendar event's title and time. Scripts, shell commands and deletes are shown whole. A file write shows
 the first 300 characters and the total length, and a desktop typing card shows a 40-character preview (see T1
-in the [threat model](THREAT-MODEL.md)). **Cancel** and **Do it**
+in the [threat model](06-threat-model.md)). **Cancel** and **Do it**
 stay visible while you scroll. ⌘Return approves; plain Return never does. Escape cancels.
 
 The compact card on the companion shows the action's reason and the detail it approves. It offers **Do it**
@@ -263,7 +263,7 @@ Ask something like "What needs my reply today?" and Ivy asks to read the recent 
 30 newest messages). A separate model request with no tools reads them; chat gets only its cleaned answer. Ivy
 never sends mail. The `mail` tool only opens a draft for you to send yourself.
 
-How each of these resists prompt injection is in the [threat model](THREAT-MODEL.md) (T12, T13, T14).
+How each of these resists prompt injection is in the [threat model](06-threat-model.md) (T12, T13, T14).
 
 ## Settings and Trust
 

@@ -1,5 +1,7 @@
 # Ivy keyboard map
 
+Every key Ivy responds to: the two global keys, and the shortcuts inside its windows.
+
 ## Anywhere (global)
 
 Ivy has two global keys. The voice shortcut's registration changes immediately when you change it in Settings ›

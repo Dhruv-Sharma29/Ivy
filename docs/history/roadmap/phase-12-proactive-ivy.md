@@ -107,7 +107,7 @@ struct ProactiveTrigger: Codable, Identifiable {
 
 ## Exit criteria
 All slices accepted; virtual-clock suite covers DST/timezone/sleep; manual checklist passed; privacy review
-section added to `docs/PERSISTENCE_AND_SECURITY.md`.
+section added to `docs/08-persistence-and-security.md`.
 
 ## Manual checklist
 - [ ] Enable Proactive Ivy; "remind me in 2 minutes to stretch" → confirmation → notification fires.

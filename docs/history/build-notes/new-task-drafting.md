@@ -19,7 +19,7 @@ task remains accessible in the sidebar, and its saved result is retained.
 
 The header and starter buttons used the same `blocked` condition as Send. That condition includes
 an active voice session, chat/approval, attachment processing and active task. The sidebar also
-disabled its button during active tasks/chat. Prompt routing and the session then rejected draft
+disabled its button during active docs/history/build-notes/chat. Prompt routing and the session then rejected draft
 creation. These guards made harmless navigation/drafting look broken.
 
 Draft actions now gate only a submission already in progress in their own session. Existing Send,

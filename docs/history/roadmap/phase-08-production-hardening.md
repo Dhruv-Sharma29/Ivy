@@ -124,7 +124,7 @@ send setup (+ sessionResumption handle if the server gave one) â†’ resume mic â†
 | 8.3 | AudioRouteMonitor + engine rebuild | Unplug/replug headset mid-session: session continues or errors cleanly; no crash, no silent mic |
 | 8.4 | Permission refresh + deep links | Granting mic in Settings then returning updates UI without relaunch |
 | 8.5 | Quarantine + schema versioning + save-failure surfacing | Corrupt file moved to Quarantine and reported once; v1.0 files migrate |
-| 8.6 | Leak invariants + Instruments runs | 30 sessions: no growth in tasks/engines/observers |
+| 8.6 | Leak invariants + Instruments runs | 30 sessions: no growth in docs/history/build-notes/engines/observers |
 | 8.7 | Budgets measured + fixes | Table above met on an M-series MacBook Air |
 | 8.8 | Accessibility pass | VoiceOver can complete a chat + confirmation end to end |
 | 8.9 | MetricKit + diagnostics export | Export contains no secrets (scanned by test) |

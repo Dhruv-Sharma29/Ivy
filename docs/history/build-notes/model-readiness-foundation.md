@@ -60,4 +60,4 @@ The suite never contacts a network endpoint or changes a production approval pol
   planning/execution and real-app acceptance. The current harness evaluates chat/tool dispatch.
 - Build the floating task panel, then complete production computer control and hardware acceptance.
 - Physical voice/device checks, files gallery, memory/usage audits and reviewed example export remain
-  listed in [the roadmap](../docs/roadmap/phase-21-model-readiness.md).
+  listed in [the roadmap](../roadmap/phase-21-model-readiness.md).

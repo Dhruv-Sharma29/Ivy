@@ -12,7 +12,7 @@ private final class SummonPanel: NSPanel {
     override func cancelOperation(_ sender: Any?) { onCancel() }
 }
 
-/// Summon (docs/design/UI-V2.md, "2. Summon"): tap the voice shortcut, or choose Summon in the menu, to type to Ivy.
+/// Summon (docs/10-ui-design.md, "2. Summon"): tap the voice shortcut, or choose Summon in the menu, to type to Ivy.
 /// A floating, non-activating panel (HIG `panels.md`): no minimize button, centred in the upper third of the screen
 /// with the pointer, and hidden on Esc, when it loses focus and when Ivy becomes inactive. Sending goes through the
 /// brain as the composer does; approvals stay in Activity and the companion.

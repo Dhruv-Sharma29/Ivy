@@ -1,5 +1,7 @@
 # Ivy app icon
 
+This note describes the purple leaf icon Ivy used until 2026-12-21. The current icon is the companion's pixel face, drawn by `scripts/make-app-icon-source.py` into `Sources/Ivy/Resources/IvyAppIcon.png`.
+
 Master: `IvyAppIcon.png` (1254 × 1254 RGBA, transparent exterior).
 Packaged macOS icon: `Sources/Ivy/Resources/AppIcon.icns`.
 

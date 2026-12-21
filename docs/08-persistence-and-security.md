@@ -1,5 +1,7 @@
 # Persistence & Security (Phase 5)
 
+Where Ivy keeps credentials, conversations and its other stores, with their file permissions, and the security boundaries around them.
+
 ## Credentials (Keychain)
 
 ```

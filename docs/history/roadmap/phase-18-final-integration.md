@@ -9,7 +9,7 @@ notarized build, a changelog, a tag and a release artifact — with a rollback p
 ## Baseline
 - Release tooling from Phase 7: `scripts/package-release.sh` (release build, `.app` assembly, hardened runtime
   + entitlements, Developer ID or ad-hoc signing, DMG, notarization via `notarytool`, stapling),
-  `docs/RELEASE.md`, `IvyVersion` (1.0.0 build 1), `Phase7ReleaseTests`.
+  `docs/09-release.md`, `IvyVersion` (1.0.0 build 1), `Phase7ReleaseTests`.
 - Test suite (861 at the time of writing) plus per-phase manual checklists.
 
 ## Workflow
@@ -67,7 +67,7 @@ Instruments Leaks run: 30 Live sessions, 20 tasks, 50 captures — no leaks.
 - `CHANGELOG.md` (new): v1.1.0 grouped by phase — Added / Changed / Fixed / Security / Privacy — written for
   users, with a "What Ivy never does" section (never sends mail on its own, never stores screenshots, …).
 - Annotated tag `v1.1.0` on the release commit; GitHub release with DMG + SHA-256 checksum + changelog.
-- `docs/RELEASE.md` updated for anything that changed in the process.
+- `docs/09-release.md` updated for anything that changed in the process.
 
 ### 18.7 Rollback & support
 - Keep v1.0.0 DMG available; v1.1 migrations write a one-time backup of v1.0 data
