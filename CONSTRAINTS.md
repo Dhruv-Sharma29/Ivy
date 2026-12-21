@@ -4,7 +4,7 @@ Last reviewed: 2026-09-26
 
 ## Floor (Always Enforced, No Setup Required)
 
-- **No secrets in source code**: Never commit API keys (Gemini, ElevenLabs). All API keys must be retrieved from environment variables or the macOS Keychain.
+- **No secrets in source code**: Never commit API keys or other credentials (the Gemini key, and keys of retired providers such as ElevenLabs). All API keys must be retrieved from environment variables or the macOS Keychain.
 - **No unimplemented stubs**: No `fatalError("TODO")`, `fatalError("Not implemented")`, or empty `catch {}` blocks that swallow errors.
 - **No skipped or deleted tests**: No removing test assertions or disabling test cases without explicit rationale in commit messages.
 - **No suppression comments**: No unapproved compiler warning suppressions or silencing flags without documented architectural justification.
