@@ -529,7 +529,9 @@ struct ComputerControlAppLaunchTests {
         let scope = ComputerControlScope(bundleIdentifier: "com.apple.calculator", processIdentifier: 1001, isAuthorized: true)
         let calculator = URL(fileURLWithPath: "/System/Applications/Calculator.app")
 
-        init() {
+        /// `launchWait` is wall-clock time. Only tests that need the wait to run out keep it short; a short wait in a
+        /// test that expects the app to open fails when the full suite's load slows the loop past it.
+        init(launchWait: TimeInterval = 0.2) {
             workspace.knownApps["calculator.app"] = calculator
             let tools: [any IvyTool] = ComputerControlTools.all(session: session, driver: MockComputerInputDriver(),
                                                              observationProvider: observations, apps: MockRunningApplications())
@@ -539,7 +541,7 @@ struct ComputerControlAppLaunchTests {
             coordinator = ComputerControlCoordinator(session: session, decisionProvider: decisions, dispatcher: dispatcher,
                                                      observationProvider: observations, feedbackController: feedback,
                                                      apps: MockRunningApplications())
-            coordinator.appLaunchWait = 0.2
+            coordinator.appLaunchWait = launchWait
             coordinator.appLaunchPoll = .milliseconds(5)
             _ = session.start(goal: "Type 12+30=", scope: scope)
         }
@@ -562,7 +564,7 @@ struct ComputerControlAppLaunchTests {
 
     @Test("an app that isn't open is opened once, without asking, and the task carries on")
     func opensTheApp() async {
-        let rig = Rig()
+        let rig = Rig(launchWait: 60) // the second look succeeds, so the run never waits this long
         // Each look reads twice: the dispatched ui_observe tool, then the loop's own observation.
         rig.observations.fail(DesktopObservationError.applicationNotRunning("Calculator"))
         rig.observations.fail(DesktopObservationError.windowNotFound) // opened, no window yet

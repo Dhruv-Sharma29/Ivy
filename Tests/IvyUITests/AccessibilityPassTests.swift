@@ -350,11 +350,10 @@ struct AccessibilityPassTests {
     @Test("the Settings window is titled Ivy Settings")
     func settingsTitle() async throws {
         let e = environment()
-        let controller = NSHostingController(rootView: IvySettingsView(environment: e, settings: e.settings, wakeWord: e.wakeWord))
-        let window = NSWindow(contentViewController: controller)
-        window.isReleasedWhenClosed = false
-        window.setFrameOrigin(NSPoint(x: -10_000, y: 0))
-        window.orderFront(nil)
+        // A plain hosting view, as the other tests here use: a window built from an NSHostingController follows the
+        // controller's title, which SwiftUI can reset to nil after the view sets the window title under a loaded run.
+        let window = host(IvySettingsView(environment: e, settings: e.settings, wakeWord: e.wakeWord),
+                          size: NSSize(width: 620, height: 720))
         defer { window.close() }
         try await waitFor { window.title == "Ivy Settings" }
         await e.shutdown()
