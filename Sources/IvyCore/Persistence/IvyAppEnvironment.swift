@@ -362,17 +362,28 @@ public final class IvyAppEnvironment {
                                   credentials: CredentialProvider = KeychainCredentialProvider(),
                                   voiceModelDirectory: URL? = nil,
                                   prepareBackup: () throws -> Void = { try ReleaseDataBackup().prepare() }) -> IvyAppEnvironment {
-        do { try prepareBackup() }
-        catch {
-            // No existing store is opened: loading itself can migrate or quarantine data.
-            // No push-to-talk: the convenience coordinator has no hotkey manager.
-            let settings = IvySettings(persistConversationHistory: false, onboardingCompleted: true)
-            let environment = IvyAppEnvironment(settingsStore: TemporarySettingsStore(settings),
-                credentials: credentials, conversationStore: TemporaryConversationStore()) { credentials, _ in
-                GeminiLiveVoiceCoordinator(credentials: credentials)
+        // Demo mode (DemoMode): its own folder and settings, no API key, nothing of the owner's read or backed up.
+        let demo = DemoMode.folder
+        let credentials: CredentialProvider = demo == nil ? credentials : FixedCredentialProvider([:])
+        if let demo {
+            do { try DemoMode.seedIfEmpty(demo) } catch { print("[DEMO] couldn't seed \(demo.path): \(error.localizedDescription)") }
+            if DemoMode.defaults.object(forKey: UserDefaultsSettingsStore.storageKey) == nil {
+                do { try UserDefaultsSettingsStore(defaults: DemoMode.defaults).save(IvySettings(onboardingCompleted: true)) }
+                catch { print("[DEMO] couldn't save demo settings: \(error.localizedDescription)") }
             }
-            environment.brain.reportStorageNotice("The upgrade backup failed. Existing data is untouched; this session uses temporary history and settings. Quit Ivy, resolve the backup error and reopen to retry. " + error.localizedDescription)
-            return environment
+        } else {
+            do { try prepareBackup() }
+            catch {
+                // No existing store is opened: loading itself can migrate or quarantine data.
+                // No push-to-talk: the convenience coordinator has no hotkey manager.
+                let settings = IvySettings(persistConversationHistory: false, onboardingCompleted: true)
+                let environment = IvyAppEnvironment(settingsStore: TemporarySettingsStore(settings),
+                    credentials: credentials, conversationStore: TemporaryConversationStore()) { credentials, _ in
+                    GeminiLiveVoiceCoordinator(credentials: credentials)
+                }
+                environment.brain.reportStorageNotice("The upgrade backup failed. Existing data is untouched; this session uses temporary history and settings. Quit Ivy, resolve the backup error and reopen to retry. " + error.localizedDescription)
+                return environment
+            }
         }
         let relay = ProactiveRelay()
         let desktopTasks = DesktopTaskRelay()
@@ -383,7 +394,7 @@ public final class IvyAppEnvironment {
         let annotations = annotationPresenter
         let deliverer = SystemProactiveDeliverer()
         let environment = IvyAppEnvironment(
-            settingsStore: UserDefaultsSettingsStore(),
+            settingsStore: UserDefaultsSettingsStore(defaults: DemoMode.defaults),
             credentials: credentials,
             conversationStore: FileConversationStore(),
             proactiveStore: FileProactiveStore(),
@@ -401,7 +412,7 @@ public final class IvyAppEnvironment {
             workspaceScope: workspaceScope,
             screenGeometry: geometry,
             annotationPresenter: annotations,
-            loginItem: SystemLoginItem(),
+            loginItem: demo == nil ? SystemLoginItem() : nil,
             trust: TrustStore(directory: TrustStore.defaultDirectory),
             voiceID: VoiceID(directory: VoiceID.defaultDirectory, embedder: LazySpeakerEmbedder(directory: voiceModelDirectory))
         ) { credentials, _ in

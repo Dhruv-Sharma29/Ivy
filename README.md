@@ -97,6 +97,7 @@ macOS 14 and has no third-party dependencies.
 
 ```bash
 ./scripts/run-ivy-app.sh                            # build, sign and launch .build/Ivy.app
+./scripts/run-ivy-demo.sh                           # demo mode: invented data, own settings, no API key
 swift test                                          # run the test suite
 swift build -Xswiftc -strict-concurrency=complete   # strict build, must have zero warnings
 swift build -c release -Xswiftc -strict-concurrency=complete

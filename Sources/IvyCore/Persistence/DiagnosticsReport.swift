@@ -6,9 +6,7 @@ import Foundation
 public enum DiagnosticsReport {
     /// Where crash/hang diagnostics delivered by the system (MetricKit) are kept locally.
     public static var crashReportsDirectory: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
-        return base.appendingPathComponent("Ivy/Diagnostics", isDirectory: true)
+        FileConversationStore.defaultDirectory.deletingLastPathComponent().appendingPathComponent("Diagnostics", isDirectory: true)
     }
 
     public static func build(

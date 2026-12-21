@@ -32,7 +32,7 @@ log="$HOME/Library/Logs/Ivy.log"
 : > "$log"
 # `open --env NAME` alone does NOT forward the value; it must be NAME=value.
 env_args=()
-for key in GEMINI_API_KEY; do
+for key in GEMINI_API_KEY IVY_DEMO_DATA; do
     [ -n "${!key:-}" ] && env_args+=(--env "$key=${!key}")
 done
 open -n "$app" ${env_args[@]+"${env_args[@]}"} --stdout "$log" --stderr "$log"

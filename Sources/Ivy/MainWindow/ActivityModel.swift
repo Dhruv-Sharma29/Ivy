@@ -28,7 +28,7 @@ final class ActivityModel: ObservableObject {
     /// What the "Approval waiting" row showed, so the detail stays put after the approval is answered.
     private var lastApprovalOwner: ActivitySelection?
 
-    init(environment: IvyAppEnvironment, defaults: UserDefaults = .standard,
+    init(environment: IvyAppEnvironment, defaults: UserDefaults = DemoMode.defaults,
          exporter: @escaping Exporter = ConversationFileExport.run, onShow: @escaping () -> Void = {}) {
         self.environment = environment
         self.defaults = defaults

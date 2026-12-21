@@ -43,7 +43,7 @@ struct TrustWindowView: View {
     let activationPolicy: WindowActivationPolicy?
     @AppStorage var selection: TrustSection
 
-    init(environment: IvyAppEnvironment, defaults: UserDefaults = .standard, activationPolicy: WindowActivationPolicy? = nil) {
+    init(environment: IvyAppEnvironment, defaults: UserDefaults = DemoMode.defaults, activationPolicy: WindowActivationPolicy? = nil) {
         self.environment = environment
         self.activationPolicy = activationPolicy
         _selection = AppStorage(wrappedValue: .allowed, TrustSection.storageKey, store: defaults)

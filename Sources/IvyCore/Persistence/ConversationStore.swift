@@ -224,7 +224,9 @@ public struct FileConversationStore: ConversationStore {
     /// Serialises read-modify-write of `index.json`.
     private let indexLock = OSAllocatedUnfairLock()
 
+    /// Every store's folder derives from this one (its parent is Ivy's data root). A demo launch moves it.
     public static var defaultDirectory: URL {
+        if let demo = DemoMode.folder { return demo.appendingPathComponent("Conversations", isDirectory: true) }
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
         return base.appendingPathComponent("Ivy/Conversations", isDirectory: true)
