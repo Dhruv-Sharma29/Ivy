@@ -303,6 +303,32 @@ struct ComputerControlWiringTests {
         #expect(session.state.isActive == false)
     }
 
+    @Test("Chat and voice can propose a desktop task without a card of their own; only the plan card authorizes it")
+    func chatAndVoiceCanPropose() async throws {
+        let env = environment(Phase21Provider([]))
+        let tool = try #require(env.brain.toolDispatcher.registry.tool(named: "control_app"), "chat gets control_app")
+        #expect(tool.group == .core, "declared without enable_tools")
+        #expect(env.brain.toolDispatcher.registry.toolDeclarations(for: [.core]).flatMap(\.functionDeclarations).contains { $0.name == "control_app" })
+        let voice = IvyAppEnvironment.toolRegistry(relay: ProactiveRelay(), byVoice: true, desktopTasks: DesktopTaskRelay())
+        #expect(voice.tool(named: "control_app") != nil, "voice gets it when given the relay")
+        #expect(IvyAppEnvironment.toolRegistry(relay: ProactiveRelay()).tool(named: "control_app") == nil)
+
+        // Proposing shows no card: the gate runs it straight away.
+        let call = FunctionCall(name: "control_app", args: ["bundle_id": AnyCodable("com.apple.calculator"), "goal": AnyCodable("Add 2 and 2")])
+        let asked = InteractiveSafetyGate(confirmationProvider: ClosureConfirmationProvider { _ in
+            Issue.record("proposing must not show a card"); return false
+        })
+        #expect(await asked.evaluate(tool: tool, call: call) == .approve)
+        let result = try await tool.execute(arguments: call.args)
+        #expect(!result.isError)
+        #expect(env.tasks.run?.phase == .awaitingApproval && env.tasks.run?.plan.scope?.isAuthorized == false)
+        #expect(env.computerControl.session.state.isActive == false, "nothing runs until the owner allows control")
+        env.tasks.cancel()
+
+        #expect(await DesktopTaskRelay().start(goal: "x", scope: Self.calculator) == .rejected(reason: "Desktop control isn't available right now."))
+        #expect(IvyPersona.systemPrompt.contains("use control_app"))
+    }
+
     @Test("Voice can stop a proposed desktop task but has no way to approve it")
     func voiceStopsButCannotApprove() async throws {
         let env = environment(Phase21Provider([]))

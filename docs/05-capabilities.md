@@ -65,9 +65,8 @@ has been run.
 
 ## Known gaps in source
 
-- `control_app` (a model-callable way to start computer control) exists in
-  `IvyCore/Tools/ComputerControlTools.swift` but is only constructed in tests. It is not registered in the app,
-  so voice cannot start computer control.
+- `control_app` (`IvyCore/Tools/ComputerControlTools.swift`) lets chat and voice propose computer control
+  (2026-12-21). Proposing shows the plan card; nothing runs until the owner clicks Allow control of the app.
 
 ## Not in source
 

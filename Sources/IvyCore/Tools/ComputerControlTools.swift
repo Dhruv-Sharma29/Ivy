@@ -864,11 +864,26 @@ public final class UIObserveTool: IvyTool, Sendable {
 
 /// Tool enabling the assistant (via chat or voice) to plan an adaptive desktop control task.
 /// It dispatches through SafetyGate and sets the task into `awaitingApproval`; it cannot execute autonomously.
+/// Proposes a desktop task: Ivy clicks, types and scrolls in one app with its own cursor. Proposing runs nothing,
+/// so it needs no card of its own: the task waits on its plan card, and the owner's "Allow control of <app>" click
+/// is still the one place a desktop scope is authorized (`TaskEngine.approvePlan`).
+/// Lets chat and voice propose a desktop task once the task engine exists.
+public final class DesktopTaskRelay: Sendable {
+    @MainActor public weak var engine: TaskEngine?
+
+    public init() {}
+
+    public func start(goal: String, scope: ComputerControlScope) async -> TaskStartResult {
+        guard let engine = await engine else { return .rejected(reason: "Desktop control isn't available right now.") }
+        return await engine.startAdaptiveDesktop(goal: goal, scope: scope)
+    }
+}
+
 public final class ControlAppTool: IvyTool, Sendable {
     public let name = "control_app"
-    public let description = "Requests an adaptive computer control task on a target application. The task is planned and requires explicit user review and confirmation before any action is executed."
-    public let group = ToolGroup.system
-    public let safetyClassification = ToolSafetyClassification.risky
+    public let description = "Proposes a task in which Ivy uses its own cursor to click, type and scroll inside one application's window, step by step (for example: type a search into a web page in Safari, fill a form, press buttons in Calculator). Use it whenever the request means operating an app's window rather than something the app can do from a script. The owner must allow control of the app before anything happens."
+    public let group = ToolGroup.core
+    public let safetyClassification = ToolSafetyClassification.safe
 
     public var declaration: FunctionDeclaration {
         FunctionDeclaration(

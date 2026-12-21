@@ -833,25 +833,15 @@ struct ComputerControlEvaluationAndRegressionTests {
             let scope = ComputerControlScope(bundleIdentifier: "com.apple.TextEdit", isAuthorized: true)
             _ = await harness.engine.startAdaptiveDesktop(goal: "Dangerous operation", scope: scope)
 
-            // Calling risky tool should be rejected by safety gate
-            let tool = ControlAppTool(
-                onStartTask: { [weak engine = harness.engine] goal, scope in
-                    await engine?.startAdaptiveDesktop(goal: goal, scope: scope) ?? .rejected(reason: "deallocated")
-                },
-                isDesktopActive: { [weak engine = harness.engine] in
-                    MainActor.assumeIsolated {
-                        engine?.isDesktopControlActive ?? false
-                    }
-                }
-            )
+            // A risky desktop action is refused by an unapproved safety gate. (control_app used to stand in here; it now
+            // only proposes a task, whose plan card is the approval, so a desktop primitive is the risky call.)
+            let tool = try #require(ComputerControlTools.all(session: ComputerControlSession(), driver: MockComputerInputDriver(),
+                                                             observationProvider: MockDesktopObservationProvider(),
+                                                             apps: MockRunningApplications()).first { $0.name == "ui_click" })
             #expect(tool.safetyClassification == .risky)
-            let confirmation = tool.confirmation(for: [
-                "bundle_id": AnyCodable("com.apple.TextEdit"),
-                "goal": AnyCodable("Delete all notes")
-            ])
-            #expect(confirmation != nil)
+            #expect(tool.confirmation(for: ["element_id": AnyCodable("btn_delete")]) != nil)
 
-            let call = FunctionCall(name: "control_app", args: ["bundle_id": AnyCodable("com.apple.TextEdit")])
+            let call = FunctionCall(name: "ui_click", args: ["element_id": AnyCodable("btn_delete")])
             let decision = await harness.dispatcher.safetyGate.evaluate(tool: tool, call: call)
             guard case .reject(let reason) = decision else {
                 Issue.record("Expected rejection from unapproved SafetyGate")

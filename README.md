@@ -83,7 +83,7 @@ apps. None of it has been through the hardware checklist yet. Per-feature detail
 | Mac tools: calendar, reminders, notes, files, mail drafts, git, shell and more | Built | Offline. Most tools have never run on a real Mac |
 | Multi-step tasks with per-step approval | Built | Offline |
 | Skills (`/name` with an optional tool list, shared as files) | Built | Offline and render tests |
-| Computer control (`/desktop`) | Wired into the app | Offline safety tests only. Not yet accepted on real apps; voice can't start it |
+| Computer control (`/desktop`, or ask in chat or by voice) | Wired into the app | Offline safety tests only. Not yet accepted on real apps |
 | Routines: the Morning briefing | Built | Offline. A week of unattended runs not observed |
 | Memory of approved facts | Built | Offline and render tests |
 | Read-only email from Apple Mail | Built | Offline with synthetic mail. Not run against a real inbox |
@@ -196,7 +196,7 @@ which is why only visible, undoable actions can be granted. Details, code citati
 - Hardware acceptance has not started. The [hardware checklist](docs/verification/hardware-checklist.md) has 13
   numbered checks, and all 13 are "not run". Its computer-control and real-inbox email steps are not run either.
   Evidence per build is in the [verification index](docs/verification/README.md).
-- Computer control is wired into the app but not yet accepted on real apps, and voice can't start it.
+- Computer control is wired into the app but not yet accepted on real apps.
 - v1.0.0 is not notarized, and Ivy has no App Sandbox; the model provider sees window contents.
 - Prompt injection is unsolved in general, and Voice ID filters false wakes but is not authentication. See the
   threat model's [known limits](docs/06-threat-model.md#known-limits).

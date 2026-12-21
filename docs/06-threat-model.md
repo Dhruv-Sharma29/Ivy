@@ -292,7 +292,7 @@ The owner chose to be asked less: a desktop task's app is approved once, a plan 
 | 12 | Untrusted tag cut by truncation; window title untagged | **Fixed** (`a18ae42`). "A long flagged value keeps its closing tag; …" |
 | 13 | `SecretRedactor` has narrow patterns | **Open** |
 | 14 | Keychain item not `ThisDeviceOnly` | **Open** |
-| 15 | `isAuthorized` is a Boolean; `transitionScope` is dead; `control_app` is unregistered | **Partly fixed**. Approval now also requires a pinned run (`TaskEngine.swift:275-278`). `transitionScope` is still unused (`ComputerControlSession.swift:256`). `ControlAppTool` is still not registered, so voice and chat cannot start desktop control. It starts only from `/desktop` typed in the Activity composer or Summon (`MainWindowView.swift:337-354`, `CommandBarSession.swift:57-58`) |
+| 15 | `isAuthorized` is a Boolean; `transitionScope` is dead; `control_app` is unregistered | **Partly fixed**. Approval now also requires a pinned run (`TaskEngine.swift:275-278`). `transitionScope` is still unused (`ComputerControlSession.swift:256`). Since 2026-12-21 `ControlAppTool` is registered for chat and voice. It only proposes: the run waits on its plan card with the scope unauthorized, so the owner's Allow click in `approvePlan` stays the single authorization point. `/desktop` in the Activity composer or Summon still works (`MainWindowView.swift:337-354`, `CommandBarSession.swift:57-58`). Test: "Chat and voice can propose a desktop task without a card of their own; only the plan card authorizes it" |
 | 16 | Cards show opaque IDs and truncated text | **Partly fixed**. Click and type cards name the control. The type preview is still 40 characters |
 | 17 | Invalid decision labelled `.userRequested`; `Date()` not injected | **Open** (`ComputerControlCoordinator.swift:243`, `:184`) |
 
@@ -323,7 +323,7 @@ The owner chose to be asked less: a desktop task's app is approved once, a plan 
 - **There is no App Sandbox.** The model provider sees window contents.
 - **An imported skill is someone else's prompt.** Its instructions are sent as the owner's message whenever they type its name. Import reads only a file the owner picks, refuses secret-looking text, drops unknown and desktop tools, and shows everything before Add Skill (`SkillFile.swift`, `PersonalizationPanel.swift`). A tool list narrows the turn in code (`IvyBrain.swift`, `ToolRegistry.toolDeclarations(named:)`); a skill without one may use any tool, and risky tools still ask.
 - **Voice ID is not authentication.** It only stops "Hey Ivy" from other voices starting a session; push-to-talk and the keyboard are open to anyone at the Mac, a recording of the owner can pass, and every action still goes through the gate as before (`VoiceID.swift`, `WakeWordController.swift`).
-- **Smaller open items:** `SecretRedactor` patterns are narrow, and the Keychain item is `kSecAttrAccessibleWhenUnlocked`, not `ThisDeviceOnly`. `control_app` is unregistered, so voice cannot start control.
+- **Smaller open items:** `SecretRedactor` patterns are narrow, and the Keychain item is `kSecAttrAccessibleWhenUnlocked`, not `ThisDeviceOnly`. Chat and voice can propose computer control (`control_app`); the plan card is still the only way to start it.
 
 ## Not yet verified on hardware
 

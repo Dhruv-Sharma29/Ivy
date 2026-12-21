@@ -145,7 +145,7 @@ struct TrustCategoryTests {
                                                                                                               apps: SystemRunningApplications()),
                                                               apps: SystemRunningApplications()))
         let names = Set(registry.allTools.map(\.name))
-        // `control_app` (ControlAppTool) isn't registered today; it is checked anyway so adding it stays locked.
+        // `control_app` is registered only with a desktop task relay (production); it stays locked either way.
         for desktop in ToolRegistry.desktopPrimitives.union(["control_app"]) {
             #expect(names.contains(desktop) || desktop == "control_app")
             for action in [nil, "click", "type", "open"] as [String?] {

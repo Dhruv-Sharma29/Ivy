@@ -75,6 +75,7 @@ public final class IvyAppEnvironment {
         proactiveDeliverer: ProactiveDelivering = UnavailableProactiveDeliverer(),
         proactiveSignals: ProactiveSignals = NoProactiveSignals(),
         proactiveRelay: ProactiveRelay = ProactiveRelay(),
+        desktopTaskRelay: DesktopTaskRelay = DesktopTaskRelay(),
         routineStore: RoutineStore = RoutineStore(),
         personalizationStore: PersonalizationStore = InMemoryPersonalizationStore(),
         memoryStore: MemoryStore = InMemoryMemoryStore(),
@@ -116,7 +117,7 @@ public final class IvyAppEnvironment {
         // registry never declares them to a model; only the coordinator dispatches them.
         let registry = Self.toolRegistry(relay: proactiveRelay, memory: memoryRelay, workspace: workspaceScope, git: gitRunner,
                                          reminders: remindersExecutor, geometry: screenGeometry, presenter: annotationPresenter,
-                                         mailReader: provider)
+                                         mailReader: provider, desktopTasks: desktopTaskRelay)
             .registering(contentsOf: ComputerControlTools.all(session: desktopSession, driver: computerInputDriver,
                                                               observationProvider: observation, apps: runningApplications))
         let actionLog = ActionLog(directory: trust.directory)
@@ -161,6 +162,7 @@ public final class IvyAppEnvironment {
             store: taskStore,
             now: now)
         self.tasks = tasks
+        desktopTaskRelay.engine = tasks
         let computerControl = ComputerControlCoordinator(
             session: desktopSession,
             decisionProvider: GeminiComputerDecisionProvider(provider: provider),
@@ -319,7 +321,8 @@ public final class IvyAppEnvironment {
                              reminders: RemindersExecuting = SystemRemindersExecutor(),
                              geometry: ScreenGeometryRelay = ScreenGeometryRelay(),
                              presenter: AnnotationPresenting = NoAnnotationPresenter(),
-                             mailReader: (any ModelProvider)? = nil) -> ToolRegistry {
+                             mailReader: (any ModelProvider)? = nil,
+                             desktopTasks: DesktopTaskRelay? = nil) -> ToolRegistry {
         ToolRegistry.standardRegistry().registering(contentsOf: [
             RemindersTool(executor: reminders),
             PointAtTool(geometry: geometry, presenter: presenter),
@@ -333,7 +336,8 @@ public final class IvyAppEnvironment {
             ProjectRunTool(scope: workspace),
             LogAnalyzeTool(scope: workspace),
             GitHubTool(scope: workspace, runner: git),
-        ] + (mailReader.map { [MailInboxTool(reader: $0)] } ?? []))
+        ] + (mailReader.map { [MailInboxTool(reader: $0)] } ?? [])
+          + (desktopTasks.map { relay in [ControlAppTool(onStartTask: { goal, scope in await relay.start(goal: goal, scope: scope) })] } ?? []))
     }
 
     /// One-way cleanup of a removed feature's secret (the ElevenLabs key, UI v2): its Keychain copy is deleted at
@@ -366,6 +370,7 @@ public final class IvyAppEnvironment {
             return environment
         }
         let relay = ProactiveRelay()
+        let desktopTasks = DesktopTaskRelay()
         let memory = MemoryRelay()
         let workspaceScope = WorkspaceScope()
         let geometry = ScreenGeometryRelay()
@@ -379,6 +384,7 @@ public final class IvyAppEnvironment {
             proactiveDeliverer: deliverer,
             proactiveSignals: SystemProactiveSignals(),
             proactiveRelay: relay,
+            desktopTaskRelay: desktopTasks,
             routineStore: RoutineStore(directory: RoutineStore.defaultDirectory),
             personalizationStore: FilePersonalizationStore(),
             memoryStore: FileMemoryStore(),
@@ -402,7 +408,8 @@ public final class IvyAppEnvironment {
                 silenceDurationMs: VoicePatience.normal.silenceDurationMs,
                 toolRegistry: toolRegistry(relay: relay, memory: memory, byVoice: true, workspace: workspaceScope,
                                            geometry: geometry, presenter: annotations,
-                                           mailReader: GeminiModelProvider(client: URLSessionGeminiClient(), credentials: credentials))
+                                           mailReader: GeminiModelProvider(client: URLSessionGeminiClient(), credentials: credentials),
+                                           desktopTasks: desktopTasks)
             )
         }
         deliverer.onAction = { [weak environment] action, trigger, kind, body in

@@ -236,7 +236,8 @@ is left out of everything Ivy captures. It disappears when you pause, take over 
 With Reduce Motion on it stays still and jumps between targets.
 
 This is wired into the app and covered by offline tests only. It has not been accepted on real apps yet. The
-steps are in the [hardware checklist](verification/hardware-checklist.md). Voice can't start it.
+steps are in the [hardware checklist](verification/hardware-checklist.md). In chat or by voice you can also just ask
+("type Roblox into YouTube's search"): Ivy proposes the task with its cursor, and it waits on the same card.
 
 ## Routines, memory and email
 
