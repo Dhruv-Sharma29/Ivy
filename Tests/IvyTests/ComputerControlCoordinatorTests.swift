@@ -498,3 +498,104 @@ struct ComputerControlCoordinatorTests {
         #expect(plan.budget.maxSteps == 10)
     }
 }
+
+/// The scoped app isn't open when a desktop task starts (the live failure: "Target elements changed" on every Retry).
+private extension MockDesktopObservationProvider {
+    /// One failed look: the dispatched ui_observe tool and the loop's own observation each read once.
+    func fail(_ error: Error) {
+        enqueueFailure(error)
+        enqueueFailure(error)
+    }
+}
+
+@Suite("Computer control opens the scoped app, and names why it paused")
+@MainActor
+struct ComputerControlAppLaunchTests {
+    /// Runs only what the real gate classifies as safe, so anything that would ask is refused.
+    private final class SafeOnlyGate: SafetyGateProtocol, Sendable {
+        func evaluate(tool: any IvyTool, call: FunctionCall) async -> SafetyDecision {
+            tool.safetyClassification == .safe ? .approve : .reject(reason: "Would have asked.")
+        }
+    }
+
+    @MainActor
+    private struct Rig {
+        let session = ComputerControlSession()
+        let observations = MockDesktopObservationProvider()
+        let decisions = MockComputerDecisionProvider()
+        let feedback = MockComputerControlFeedbackManager()
+        let workspace = MockWorkspace()
+        let coordinator: ComputerControlCoordinator
+        let scope = ComputerControlScope(bundleIdentifier: "com.apple.calculator", processIdentifier: 1001, isAuthorized: true)
+        let calculator = URL(fileURLWithPath: "/System/Applications/Calculator.app")
+
+        init() {
+            workspace.knownApps["calculator.app"] = calculator
+            let tools: [any IvyTool] = ComputerControlTools.all(session: session, driver: MockComputerInputDriver(),
+                                                             observationProvider: observations, apps: MockRunningApplications())
+                + [OpenAppTool(workspace: workspace)]
+            let dispatcher = ToolDispatcher(registry: ToolRegistry(tools: tools), safetyGate: SafeOnlyGate(),
+                                            permissions: MockPermissionManager())
+            coordinator = ComputerControlCoordinator(session: session, decisionProvider: decisions, dispatcher: dispatcher,
+                                                     observationProvider: observations, feedbackController: feedback,
+                                                     apps: MockRunningApplications())
+            coordinator.appLaunchWait = 0.2
+            coordinator.appLaunchPoll = .milliseconds(5)
+            _ = session.start(goal: "Type 12+30=", scope: scope)
+        }
+
+        var pauseReason: ComputerControlPauseReason? {
+            if case .paused(_, _, let reason) = session.state { return reason }
+            return nil
+        }
+
+        func run(calls: inout Int) async -> ComputerControlRunResult {
+            var count = 0
+            let result = await coordinator.runLoop(runID: UUID(), goal: "Type 12+30=", scope: scope,
+                                                   budget: TaskBudget(maxSteps: 5, maxToolCalls: 200),
+                                                   onStepCreated: { _ in }, onStepUpdated: { _ in },
+                                                   onToolCallDispatched: { count += 1 }, isTaskCancelled: { false })
+            calls = count
+            return result
+        }
+    }
+
+    @Test("an app that isn't open is opened once, without asking, and the task carries on")
+    func opensTheApp() async {
+        let rig = Rig()
+        // Each look reads twice: the dispatched ui_observe tool, then the loop's own observation.
+        rig.observations.fail(DesktopObservationError.applicationNotRunning("Calculator"))
+        rig.observations.fail(DesktopObservationError.windowNotFound) // opened, no window yet
+        rig.decisions.enqueue(.finish(summary: "Done"))
+        var calls = 0
+        let result = await rig.run(calls: &calls)
+        #expect(result == .succeeded(summary: "Done"))
+        #expect(rig.workspace.openedURLs == [rig.calculator], "opened through open_app, which the gate runs without asking")
+        #expect(calls == 4) // ui_observe, open_app, ui_observe (no window yet), ui_observe
+    }
+
+    @Test("an app that never opens pauses as not open, after one attempt to open it")
+    func neverOpens() async {
+        let rig = Rig()
+        for _ in 0..<200 { rig.observations.enqueueFailure(DesktopObservationError.applicationNotRunning("Calculator")) }
+        var calls = 0
+        let result = await rig.run(calls: &calls)
+        guard case .paused(.stepFailed(_, let reason)) = result else { Issue.record("expected a pause, got \(result)"); return }
+        #expect(reason.contains("Calculator isn't open"))
+        #expect(rig.pauseReason == .appNotOpen)
+        #expect(rig.workspace.openedURLs.count == 1)
+    }
+
+    @Test("other observation failures say so instead of blaming a changed target", arguments: [
+        (DesktopObservationError.timeout, ComputerControlPauseReason.observationFailed),
+        (DesktopObservationError.accessibilityPermissionDenied, ComputerControlPauseReason.permissionRevoked),
+    ])
+    func namedReasons(error: DesktopObservationError, reason: ComputerControlPauseReason) async {
+        let rig = Rig()
+        rig.observations.fail(error)
+        var calls = 0
+        _ = await rig.run(calls: &calls)
+        #expect(rig.pauseReason == reason)
+        #expect(rig.workspace.openedURLs.isEmpty)
+    }
+}

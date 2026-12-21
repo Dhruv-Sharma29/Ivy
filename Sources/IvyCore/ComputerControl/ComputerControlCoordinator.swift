@@ -31,6 +31,9 @@ public final class ComputerControlCoordinator: ObservableObject {
     public let driver: (any ComputerInputDriving)?
     /// Pins proposed scopes to one bundle id before the user approves them.
     public let apps: any RunningApplicationsProviding
+    /// How long an app Ivy opened may take to show a window, and how often Ivy looks. Shortened in tests.
+    var appLaunchWait: TimeInterval = 5
+    var appLaunchPoll: Duration = .milliseconds(500)
 
     public private(set) var isCancelled: Bool = false
     public private(set) var history: [ComputerActionHistoryItem] = []
@@ -117,6 +120,14 @@ public final class ComputerControlCoordinator: ObservableObject {
 
     /// Denied or revoked Accessibility pauses visibly: nothing is observed or sent until the user turns it on
     /// and chooses Retry. The dispatcher has already asked macOS, which shows its own prompt the first time.
+    /// An app that was just opened may not be running or have a window yet.
+    static func isStillLaunching(_ error: Error) -> Bool {
+        switch error as? DesktopObservationError {
+        case .windowNotFound, .applicationNotRunning: true
+        default: false
+        }
+    }
+
     private func permissionDenied() -> ComputerControlRunResult {
         session.pause(reason: .permissionRevoked)
         feedbackController?.pause(reason: .permissionRevoked)
@@ -156,6 +167,8 @@ public final class ComputerControlCoordinator: ObservableObject {
         }
         var stepCount = existingStepCount
         var totalToolCalls = existingToolCalls
+        /// When Ivy opened the scoped app itself; it waits up to `appLaunchWait` for its window.
+        var openedAppAt: Date?
 
         // Available primitive tools for the model
         let availableTools = dispatcher.registry.allTools
@@ -219,9 +232,33 @@ public final class ComputerControlCoordinator: ObservableObject {
                 if isCancelled || isTaskCancelled() || !session.state.isActive {
                     return .cancelled
                 }
-                session.pause(reason: .staleTarget)
-                feedbackController?.pause(reason: .staleTarget)
-                return .paused(.stepFailed(stepID: "\(stepCount)", reason: "Observation failed: \(error.localizedDescription)"))
+                // The scoped app isn't open: open it once (open_app runs without asking, through the same dispatcher
+                // and budget), then give it a moment to show its window.
+                if case DesktopObservationError.applicationNotRunning(let name) = error, openedAppAt == nil {
+                    openedAppAt = Date()
+                    feedbackController?.updateStatus("Opening \(name)...")
+                    onToolCallDispatched()
+                    totalToolCalls += 1
+                    let opened = await dispatcher.dispatch(FunctionCall(
+                        name: "open_app", args: ["name": AnyCodable(name)], id: "open-\(runID.uuidString.prefix(6))"))
+                    if let interrupted = interruption(isTaskCancelled, stepID: "\(stepCount)") { return interrupted }
+                    if opened.isCancelled || opened.isSafetyRejection { return .cancelled }
+                    try? await Task.sleep(for: appLaunchPoll)
+                    continue
+                }
+                if let openedAppAt, Date().timeIntervalSince(openedAppAt) < appLaunchWait, Self.isStillLaunching(error) {
+                    try? await Task.sleep(for: appLaunchPoll)
+                    continue
+                }
+                let reason: ComputerControlPauseReason
+                switch error as? DesktopObservationError {
+                case .accessibilityPermissionDenied: return permissionDenied()
+                case .applicationNotRunning: reason = .appNotOpen
+                default: reason = .observationFailed
+                }
+                session.pause(reason: reason)
+                feedbackController?.pause(reason: reason)
+                return .paused(.stepFailed(stepID: "\(stepCount)", reason: error.localizedDescription))
             }
 
             // 2. Decide next action: one action per decision

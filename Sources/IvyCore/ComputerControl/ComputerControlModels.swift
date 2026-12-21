@@ -299,6 +299,8 @@ public enum ComputerControlPauseReason: String, Equatable, Sendable, Codable {
     case staleTarget = "Target elements changed or moved"
     case userRequested = "Session paused by user"
     case scopeReviewRequired = "Cross-application action requires scope review"
+    case appNotOpen = "The app isn't open"
+    case observationFailed = "Couldn't read the app's window"
 }
 
 /// Lifecycle states of a computer control session.
