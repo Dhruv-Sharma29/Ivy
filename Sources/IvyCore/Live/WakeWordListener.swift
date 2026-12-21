@@ -134,17 +134,9 @@ public final class SystemWakeWordListener: WakeWordListening, @unchecked Sendabl
         let capacity = AVAudioFrameCount(Double(buffer.frameLength) * 16000.0 / buffer.format.sampleRate)
         guard capacity > 0, let format = preRollFormat,
               let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else { return nil }
-        var consumed = false
         var error: NSError?
-        let status = converter.convert(to: out, error: &error) { _, outStatus in
-            if consumed {
-                outStatus.pointee = .noDataNow
-                return nil
-            }
-            consumed = true
-            outStatus.pointee = .haveData
-            return buffer
-        }
+        let input = OneShotConverterInput(buffer)
+        let status = converter.convert(to: out, error: &error) { _, outStatus in input.next(outStatus) }
         // A failed conversion only costs the pre-roll; wake detection itself uses the unconverted buffer.
         guard status != .error, let samples = out.int16ChannelData else { return nil }
         return Data(bytes: samples[0], count: Int(out.frameLength) * 2)

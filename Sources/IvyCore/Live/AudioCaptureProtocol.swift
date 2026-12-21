@@ -340,16 +340,8 @@ public final class SystemAudioCapture: AudioCaptureProtocol, @unchecked Sendable
             return Data()
         }
         var error: NSError? = nil
-        var inputConsumed = false
-        let status = converter.convert(to: convertedBuffer, error: &error) { _, outStatus in
-            if inputConsumed {
-                outStatus.pointee = .noDataNow
-                return nil
-            }
-            inputConsumed = true
-            outStatus.pointee = .haveData
-            return buffer
-        }
+        let input = OneShotConverterInput(buffer)
+        let status = converter.convert(to: convertedBuffer, error: &error) { _, outStatus in input.next(outStatus) }
         if status == .error { throw error ?? LiveError.audioEncodingFailed }
         guard let channelData = convertedBuffer.int16ChannelData else { return Data() }
         return Data(bytes: channelData[0], count: Int(convertedBuffer.frameLength) * 2) // 16-bit mono = 2 bytes per frame
