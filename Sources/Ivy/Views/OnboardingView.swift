@@ -112,7 +112,7 @@ struct OnboardingView: View {
             Text("All off unless you switch them on. Each says what it does and what it never does.")
                 .font(.system(size: 12)).foregroundStyle(.secondary)
             superpower("\u{201C}Hey Ivy\u{201D} wake word", detail: "Keeps the mic open with on-device recognition only; nothing leaves your Mac until you say \u{201C}Hey Ivy\u{201D}.",
-                       isOn: model.wakeWordEnabled, set: model.setWakeWord)
+                       isOn: Binding(get: { model.wakeWordEnabled }, set: { model.setWakeWord($0) }))
         case .done:
             Text("Find Ivy's mark in your menu bar. Open my window with \u{2318}O from there, or tap \(IvySettings.defaults.pushToTalkShortcut.label) to type a quick question. Risky actions always ask you first.")
                 .font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
@@ -162,8 +162,9 @@ struct OnboardingView: View {
         }
     }
 
-    private func superpower(_ title: String, detail: String, isOn: Bool, set: @escaping @MainActor (Bool) -> Void) -> some View {
-        Toggle(isOn: Binding(get: { isOn }, set: { @MainActor v in set(v) })) {
+    // A `@MainActor (Bool) -> Void` parameter wrapped in a Binding crashed the Swift 6.3.3 compiler (IRGen), so the caller builds the Binding.
+    private func superpower(_ title: String, detail: String, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: 13, weight: .medium))
                 Text(detail).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
