@@ -17,6 +17,11 @@ final class MainWindowController: ObservableObject {
     private let onBackground: () -> Void
     private let activationPolicy: WindowActivationPolicy?
     @Published private(set) var isWorkingInBackground = false
+    /// Set when the owner opens Activity (Review…, the approval row, the menu); a new voice approval clears it, so
+    /// that approval stays on the companion's card until they ask to see it here.
+    @Published private(set) var ownerOpenedActivity = false
+    /// Whether the companion is on screen to show approvals. Installed by `observeApprovals`.
+    var companionOn: @MainActor () -> Bool = { false }
     /// Speaks each new approval with VoiceOver, whichever surface shows it. Replaced in tests.
     var announce: @MainActor (String) -> Void = MainWindowController.postAnnouncement
     /// VoiceOver and Full Keyboard Access, read when an approval arrives. Replaced in tests.
@@ -83,7 +88,17 @@ final class MainWindowController: ObservableObject {
         activationPolicy?.opened(.activity)
     }
 
+    /// A voice approval the companion's card can answer in full is answered there. Activity shows it only when the
+    /// owner opened Activity since it arrived, when VoiceOver or Full Keyboard Access needs a window, when the
+    /// companion is off, or when the compact card can't show it in full.
+    func showsSheet(forLive request: ConfirmationRequest) -> Bool {
+        let assistive = assistiveTechnology()
+        return ownerOpenedActivity || !companionOn() || assistive.voiceOver || assistive.fullKeyboardAccess
+            || !ConfirmationCardView.canApprove(request, compact: true)
+    }
+
     func show() {
+        ownerOpenedActivity = true
         isWorkingInBackground = false
         activationPolicy?.opened(.activity)
         openWindow?()
@@ -106,12 +121,14 @@ final class MainWindowController: ObservableObject {
     nonisolated static func bringsForward(isLive: Bool, isWorkingInBackground: Bool, appIsActive: Bool,
                                           companionVisible: Bool, voiceOver: Bool = false,
                                           fullKeyboardAccess: Bool = false) -> Bool {
-        appIsActive || !companionVisible || voiceOver || fullKeyboardAccess || !(isLive || isWorkingInBackground)
+        // A voice approval goes to the companion's card even while Ivy is the active app.
+        (appIsActive && !isLive) || !companionVisible || voiceOver || fullKeyboardAccess || !(isLive || isWorkingInBackground)
     }
 
     /// Runs once per request or plan. The announcement goes first, so it is spoken even when focus stays put.
     func approvalArrived(isLive: Bool, appIsActive: Bool, companionVisible: Bool, reason: String = "") {
         announce(Self.announcement(reason))
+        if isLive { ownerOpenedActivity = false }
         let assistive = assistiveTechnology()
         guard Self.bringsForward(isLive: isLive, isWorkingInBackground: isWorkingInBackground,
                                  appIsActive: appIsActive, companionVisible: companionVisible,
@@ -143,6 +160,7 @@ final class MainWindowController: ObservableObject {
             .removeDuplicates { $0?.0 == $1?.0 }
             .compactMap { $0 }
             .map { (isLive: false, reason: ActivityModel.planReason($0.1)) }
+        companionOn = { [settings = environment.settings] in settings.settings.companionEnabled }
         approvalSubscription = requests.merge(with: plans)
             .receive(on: DispatchQueue.main)
             .sink { [weak self, settings = environment.settings] arrival in

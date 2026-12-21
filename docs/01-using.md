@@ -86,9 +86,11 @@ tool. Active requests, approvals, tasks and voice sessions block switching conve
 A risky tool call waits for an approval card. There are two places to answer it.
 
 The full card is a sheet on the Activity window. It stays up whatever the timeline selects, and Activity
-comes forward when it arrives, unless you are in another app and the request came from voice or the window
+comes forward when it arrives, unless the request came from voice, or you are in another app and the window
 is hidden: then the companion's card is the place to answer (with **Show Ivy on screen** off, or with VoiceOver
-or Full Keyboard Access on, Activity always comes forward). Every new approval is announced to VoiceOver ("Ivy
+or Full Keyboard Access on, Activity always comes forward). A voice approval the companion's card can show in
+full stays only on that card, even with Activity open, until you open Activity (Review…, the approval row or
+the menu); one too long for the card shows as the sheet. Every new approval is announced to VoiceOver ("Ivy
 needs your approval: …") wherever it appears. From the keyboard, **Review Approval…** in the menu bar (⌘⇧Return,
 also on Summon's approval line) opens Activity on the approval; it never answers it. A task plan waiting for your OK follows the same rule. The sheet shows the action, an explanation and the details in a scrollable area, such
 as a calendar event's title and time. Scripts, shell commands and deletes are shown whole. A file write shows

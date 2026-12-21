@@ -212,12 +212,13 @@ struct ActivityTests {
 
     // MARK: - Approvals
 
-    @Test("Activity comes forward for an approval unless voice or a hidden window meets another frontmost app and the companion is on screen")
+    @Test("Activity comes forward for an approval unless it is voice, or a hidden window meets another frontmost app, and the companion is on screen")
     func bringsForward() async throws {
         for isLive in [false, true] {
             for background in [false, true] {
+                // The owner chose (2026-12-21): a voice approval stays on the companion's card even while Ivy is active.
                 #expect(MainWindowController.bringsForward(isLive: isLive, isWorkingInBackground: background, appIsActive: true,
-                                                           companionVisible: true))
+                                                           companionVisible: true) == !isLive)
                 #expect(MainWindowController.bringsForward(isLive: isLive, isWorkingInBackground: background,
                                                            appIsActive: false, companionVisible: true) == (!isLive && !background))
                 // "Show Ivy on screen" off: no companion to carry the card, so Activity always comes forward.
@@ -238,6 +239,8 @@ struct ActivityTests {
         #expect(opens == 1 && !controller.isWorkingInBackground, "with the companion off, a voice request reaches Activity")
         controller.workInBackground()
         controller.approvalArrived(isLive: true, appIsActive: true, companionVisible: true)
+        #expect(opens == 1 && controller.isWorkingInBackground, "a voice request stays on the companion's card even while Ivy is active")
+        controller.show() // the owner opens Activity
         #expect(opens == 2 && !controller.isWorkingInBackground)
 
         // The real chat approval path: one window open per new request, none for the same request again.
@@ -261,6 +264,36 @@ struct ActivityTests {
         try await waitFor { opens == 4 }
         #expect(f.environment.tasks.run?.phase == .awaitingApproval && !controller.isWorkingInBackground)
         await f.tearDown()
+    }
+
+    @Test("a voice approval the companion can show stays off Activity's sheet until the owner opens Activity")
+    func voiceApprovalSheet() throws {
+        let f = try fixture()
+        let controller = MainWindowController(proactive: f.environment.proactive) {}
+        controller.openWindow = {}
+        controller.announce = { _ in }
+        controller.assistiveTechnology = { (false, false) }
+        let companionOn = ActiveFlag()
+        companionOn.value = true
+        controller.companionOn = { companionOn.value }
+        let short = ConfirmationRequest(toolName: "run_applescript", title: "AppleScript Execution", prompt: "Open YouTube",
+                                        detail: "tell application \"Safari\" to activate")
+        let long = ConfirmationRequest(toolName: "run_shell", title: "Run Shell Command", prompt: "Run",
+                                       detail: String(repeating: "echo fixture; ", count: 40))
+
+        controller.approvalArrived(isLive: true, appIsActive: true, companionVisible: true)
+        #expect(!controller.showsSheet(forLive: short), "on the companion's card only")
+        #expect(controller.showsSheet(forLive: long), "too long for the compact card: the full sheet shows it")
+        controller.show() // Review…, the approval row, or opening Activity
+        #expect(controller.showsSheet(forLive: short))
+        controller.approvalArrived(isLive: true, appIsActive: false, companionVisible: true)
+        #expect(!controller.showsSheet(forLive: short), "the next voice approval starts on the card again")
+        companionOn.value = false
+        #expect(controller.showsSheet(forLive: short), "no companion, so Activity shows it")
+        companionOn.value = true
+        controller.assistiveTechnology = { (false, true) }
+        #expect(controller.showsSheet(forLive: short), "keyboard navigation needs a window")
+        _ = f
     }
 
     @Test("a /desktop plan sent from Summon brings Activity forward by the same rule; it is never approved for the owner")

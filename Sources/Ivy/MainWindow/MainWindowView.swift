@@ -161,7 +161,11 @@ struct ChatPaneView: View {
 
     var presentedSheet: ChatSheet? {
         guard windowController?.isWorkingInBackground != true else { return nil }
-        if let request = liveVoiceCoordinator.pendingConfirmation { return .approval(request, live: true) }
+        if let request = liveVoiceCoordinator.pendingConfirmation {
+            // On the companion's card unless the owner asked to review it here (MainWindowController.showsSheet).
+            guard windowController?.showsSheet(forLive: request) ?? true else { return nil }
+            return .approval(request, live: true)
+        }
         if let request = brain.pendingConfirmation { return .approval(request, live: false) }
         return editingInstructions ? .instructions : nil
     }

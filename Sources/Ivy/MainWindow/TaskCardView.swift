@@ -25,7 +25,8 @@ struct TaskCardView: View {
                     }
                 }
 
-                if expanded {
+                // While planning, the card's own "Planning…" line says it; the diagram has nothing to add yet.
+                if expanded, !(run.phase == .planning && run.plan.steps.isEmpty) {
                     TaskFlowDiagram(steps: run.plan.steps, phase: run.phase, showsTitle: false)
                 } else {
                   ForEach(run.plan.steps) { step in
