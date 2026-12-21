@@ -321,6 +321,7 @@ The owner chose to be asked less: a desktop task's app is approved once, a plan 
 - **Focus checks are partial.** Apps that never report a focused control get only the window check for keystrokes.
 - **`scope.windowID` is not honoured.** The first window is traversed.
 - **There is no App Sandbox.** The model provider sees window contents.
+- **An imported skill is someone else's prompt.** Its instructions are sent as the owner's message whenever they type its name. Import reads only a file the owner picks, refuses secret-looking text, drops unknown and desktop tools, and shows everything before Add Skill (`SkillFile.swift`, `PersonalizationPanel.swift`). A tool list narrows the turn in code (`IvyBrain.swift`, `ToolRegistry.toolDeclarations(named:)`); a skill without one may use any tool, and risky tools still ask.
 - **Voice ID is not authentication.** It only stops "Hey Ivy" from other voices starting a session; push-to-talk and the keyboard are open to anyone at the Mac, a recording of the owner can pass, and every action still goes through the gate as before (`VoiceID.swift`, `WakeWordController.swift`).
 - **Smaller open items:** `SecretRedactor` patterns are narrow, and the Keychain item is `kSecAttrAccessibleWhenUnlocked`, not `ThisDeviceOnly`. `control_app` is unregistered, so voice cannot start control.
 

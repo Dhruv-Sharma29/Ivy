@@ -2,17 +2,22 @@ import SwiftUI
 import UniformTypeIdentifiers
 import IvyCore
 
-/// Settings › Ivy › More about you: emoji, region, about me, favourite apps, custom instructions and shortcuts.
+/// Settings › Ivy › More about you: emoji, region, about me, favourite apps, custom instructions and skills.
 /// Personality and answer length sit above it in the Ivy group (`personalityChoices`, `answerLengthChoices`).
 /// What Ivy remembers is in Trust (`MemorySection`). Nothing here can change what Ivy is allowed to do.
 struct PersonalizationPanel: View {
     @ObservedObject var model: PersonalizationModel
+    /// The tools this Ivy has, for checking an imported skill's tool list.
+    var knownTools: Set<String> = []
 
     @State private var instructions = ""
     @State private var about: [String: String] = [:]
     @State private var apps: [String: String] = [:]
     @State private var newTrigger = ""
     @State private var newPrompt = ""
+    @State private var newSummary = ""
+    /// An imported skill waiting for the owner to read it and choose Add Skill.
+    @State private var reviewing: SkillFile.Imported?
     @State private var errorText: String?
     @State private var savedText: String?
 
@@ -58,24 +63,43 @@ struct PersonalizationPanel: View {
                 }
             }
 
-            DisclosureGroup("Shortcuts") {
-                ForEach(model.profile.shortcuts) { shortcut in
+            DisclosureGroup("Skills") {
+                ForEach(model.profile.shortcuts) { skill in
                     HStack(alignment: .top) {
-                        Text(shortcut.trigger).font(.system(size: 11, design: .monospaced))
-                        Text(shortcut.prompt).font(IvyTheme.labelFont).foregroundStyle(.secondary).lineLimit(2)
+                        Text(skill.trigger).font(IvyTheme.codeFont)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(skill.summary ?? skill.prompt).font(IvyTheme.labelFont).foregroundStyle(.secondary).lineLimit(2)
+                            if let tools = skill.tools {
+                                Text("Only: " + tools.joined(separator: ", ")).font(IvyTheme.labelFont).foregroundStyle(.secondary)
+                            }
+                        }
                         Spacer()
-                        Button { model.removeShortcut(shortcut.id) } label: { Image(systemName: "xmark.circle") }
+                        Button("Export…") { exportSkill(skill) }.controlSize(.small)
+                        Button { model.removeShortcut(skill.id) } label: { Image(systemName: "xmark.circle") }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("Remove \(shortcut.trigger)")
+                            .accessibilityLabel("Remove \(skill.trigger)")
                     }
                 }
                 HStack {
                     TextField("/standup", text: $newTrigger).textFieldStyle(.roundedBorder).frame(width: 90)
                     TextField("What it asks Ivy", text: $newPrompt).textFieldStyle(.roundedBorder)
-                    Button("Add", action: addShortcut).controlSize(.small)
                 }
-                Text("Type the shortcut as a message to send its text. It never approves anything for you.")
-                    .font(IvyTheme.labelFont).foregroundStyle(.secondary)
+                HStack {
+                    TextField("Description (optional)", text: $newSummary).textFieldStyle(.roundedBorder)
+                    Button("Add", action: addShortcut).controlSize(.small)
+                    Button("Import Skill…", action: importSkill).controlSize(.small)
+                }
+                Text("Type a skill as a message, like /standup, to send its instructions. A skill with a tool list may use only those tools. It never approves anything for you: risky steps still ask.")
+                    .font(IvyTheme.labelFont).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .sheet(item: Binding(get: { reviewing.map(SkillReview.init) }, set: { if $0 == nil { reviewing = nil } })) { review in
+                SkillReviewSheet(imported: review.imported) {
+                    attempt("Skill added.") {
+                        try model.addShortcut(trigger: review.imported.skill.trigger, prompt: review.imported.skill.prompt,
+                                              summary: review.imported.skill.summary, tools: review.imported.skill.tools)
+                    }
+                    reviewing = nil
+                }
             }
 
             HStack {
@@ -163,11 +187,31 @@ struct PersonalizationPanel: View {
     }
 
     private func addShortcut() {
-        attempt("Shortcut added.") { try model.addShortcut(trigger: newTrigger, prompt: newPrompt) }
+        attempt("Skill added.") {
+            try model.addShortcut(trigger: newTrigger, prompt: newPrompt, summary: newSummary.isEmpty ? nil : newSummary)
+        }
         if errorText == nil {
             newTrigger = ""
             newPrompt = ""
+            newSummary = ""
         }
+    }
+
+    private func exportSkill(_ skill: UserShortcut) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = String(skill.trigger.dropFirst()) + "." + SkillFile.fileExtension
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        attempt("Exported \(skill.trigger).") { try SkillFile.export(skill).write(to: url, options: .atomic) }
+    }
+
+    /// Reads a file the owner picks and shows it for review; nothing is added until they choose Add Skill.
+    private func importSkill() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: SkillFile.fileExtension) ?? .json, .json]
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        attempt("") { reviewing = try SkillFile.read(Data(contentsOf: url), knownTools: knownTools) }
+        if errorText == nil { savedText = nil }
     }
 
     // MARK: - Import / export (user-chosen files only)
@@ -191,5 +235,46 @@ struct PersonalizationPanel: View {
             if !dropped.isEmpty { throw PersonalizationError.invalid("Imported, but some fields were dropped: " + dropped.joined(separator: " ")) }
         }
         loadDrafts()
+    }
+}
+
+/// Identity for the review sheet.
+struct SkillReview: Identifiable {
+    let imported: SkillFile.Imported
+    var id: String { imported.skill.trigger }
+}
+
+/// Everything an imported skill would do, shown in full before it is added. Someone else wrote it.
+struct SkillReviewSheet: View {
+    let imported: SkillFile.Imported
+    let add: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Add \(imported.skill.trigger)?").font(IvyTheme.titleFont)
+            if let summary = imported.skill.summary { Text(summary).foregroundStyle(.secondary) }
+            Text(imported.skill.tools.map { "May use only: " + $0.joined(separator: ", ") } ?? "May use any of Ivy's tools.")
+                .font(.callout)
+            Text("Instructions").font(IvyTheme.labelFont).foregroundStyle(.secondary)
+            ScrollView {
+                Text(imported.skill.prompt).font(IvyTheme.codeFont).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(minHeight: 120, maxHeight: 240)
+            ForEach(imported.notes, id: \.self) { note in
+                Label(note, systemImage: IvyTheme.attentionSymbol).foregroundStyle(IvyTheme.attention)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text("Someone else wrote this. Read it before adding: Ivy will send these instructions as your message whenever you type \(imported.skill.trigger). Risky steps still ask.")
+                .font(IvyTheme.labelFont).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button("Cancel") { dismiss() }
+                Spacer()
+                Button("Add Skill", action: add).keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 480)
     }
 }

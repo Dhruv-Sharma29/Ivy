@@ -60,6 +60,12 @@ public final class ToolRegistry: Sendable {
         return [ToolDeclarationWrapper(functionDeclarations: decls + [EnableToolsTool.declaration])]
     }
 
+    /// Declarations for exactly these tools (a skill's list): no `enable_tools`, never a desktop primitive.
+    public func toolDeclarations(named names: Set<String>) -> [ToolDeclarationWrapper] {
+        let decls = declarable.filter { names.contains($0.name) }.map(\.declaration).sorted { $0.name < $1.name }
+        return decls.isEmpty ? [] : [ToolDeclarationWrapper(functionDeclarations: decls)]
+    }
+
     /// Names of the tools in a group, for telling the model what `enable_tools` just unlocked.
     public func toolNames(in group: ToolGroup) -> [String] {
         declarable.filter { $0.group == group }.map(\.name).sorted()

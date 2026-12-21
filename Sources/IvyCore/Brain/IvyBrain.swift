@@ -131,7 +131,8 @@ public final class IvyBrain: ObservableObject {
 
     /// `attachments` (screenshots, images, PDFs) go with this message only; later turns see placeholders.
     public func send(_ text: String, attachments: [ImageAttachment] = []) async {
-        // A typed shortcut ("/standup") becomes its prompt; it is an ordinary message from here on.
+        // A typed skill ("/standup") becomes its instructions; with a tool list, this turn may use only those tools.
+        let skillTools = personalization.skill(for: text)?.tools.map(Set.init)
         let trimmed = personalization.expandShortcut(text).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty || !attachments.isEmpty else { return }
         guard !isThinking, pendingConfirmation == nil else { return }
@@ -182,7 +183,8 @@ public final class IvyBrain: ObservableObject {
                 let response = try await modelProvider.response(to: ModelRequest(
                     history: currentHistory, systemPrompt: requestContext(toolNotesThrough: notesBeforeTurn).systemPrompt,
                     tools: modelProvider.descriptor.supportsTools
-                        ? toolDispatcher.registry.toolDeclarations(for: enabledToolGroups) : nil
+                        ? skillTools.map { toolDispatcher.registry.toolDeclarations(named: $0) }
+                            ?? toolDispatcher.registry.toolDeclarations(for: enabledToolGroups) : nil
                 ))
                 guard conversationID == turnConversation else { return }
 
@@ -208,6 +210,12 @@ public final class IvyBrain: ObservableObject {
                             toolResponse = FunctionResponse(
                                 name: call.name,
                                 response: ["error": "No actions run after reading email in the same turn. Answer the owner in text; they can ask again.", "success": false],
+                                id: call.id)
+                        } else if let skillTools, !skillTools.contains(call.name) {
+                            toolResponse = FunctionResponse(
+                                name: call.name,
+                                response: ["error": AnyCodable("This skill may use only: \(skillTools.sorted().joined(separator: ", ")). Nothing was done."),
+                                           "success": AnyCodable(false)],
                                 id: call.id)
                         } else if call.name == EnableToolsTool.name, !toolDispatcher.registry.hasTool(named: call.name) {
                             // Not a real tool: it only widens what is declared on the next request.

@@ -127,7 +127,10 @@ struct IvySettingsView: View {
     var quietEnd: Binding<Int> { $settings.settings.quietEndMinutes }
     var openAtLogin: Binding<Bool> { $settings.settings.launchAtLogin }
     /// Personality and answer length, plus the "More about you" extras it renders.
-    var personalChoices: PersonalizationPanel { PersonalizationPanel(model: personalization) }
+    var personalChoices: PersonalizationPanel {
+        PersonalizationPanel(model: personalization,
+                             knownTools: Set(environment.brain.toolDispatcher.registry.allTools.map(\.name)))
+    }
 
     private func runRoutine(_ id: UUID) async {
         await environment.proactive.runRoutineNow(id)

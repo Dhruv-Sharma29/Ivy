@@ -143,7 +143,7 @@ public final class PersonalizationModel: ObservableObject {
         try commit(next)
     }
 
-    public func addShortcut(trigger: String, prompt: String) throws {
+    public func addShortcut(trigger: String, prompt: String, summary: String? = nil, tools: [String]? = nil) throws {
         let normalized = trigger.trimmingCharacters(in: .whitespaces).lowercased()
         let withSlash = normalized.hasPrefix("/") ? normalized : "/" + normalized
         guard UserShortcut.isValidTrigger(withSlash) else {
@@ -157,7 +157,7 @@ public final class PersonalizationModel: ObservableObject {
         guard !text.isEmpty, text.count <= PersonalizationProfile.maxShortcutPrompt else {
             throw PersonalizationError.invalid("The prompt must be 1–\(PersonalizationProfile.maxShortcutPrompt) characters.")
         }
-        try update { $0.shortcuts.append(UserShortcut(trigger: withSlash, prompt: text)) }
+        try update { $0.shortcuts.append(UserShortcut(trigger: withSlash, prompt: text, summary: summary, tools: tools)) }
     }
 
     public func removeShortcut(_ id: UUID) {

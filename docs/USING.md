@@ -72,7 +72,11 @@ The composer takes images and PDFs.
 - `/agent <goal>` plans a multi-step task (see Tasks below).
 - `/desktop [bundle id] <goal>` starts a computer-control task. Without a bundle ID it uses the frontmost
   other app, or Finder when there is none.
-- Typed `/` shortcuts you define in Settings › Ivy › More about you expand to their saved prompt.
+- Typed `/` skills you define in Settings › Ivy › More about you › Skills send their saved instructions. A skill
+  can have a description and a list of the only tools it may use; that turn declares only those tools and refuses
+  any other in code, and risky steps still ask. Export… writes a skill to a `.ivyskill` file. Import Skill… reads a
+  file you pick and shows its instructions, tools and anything dropped before you choose Add Skill: someone else
+  wrote it. Skills work in chat and Summon, not yet by voice.
 
 Links of the form `ivy://new` and `ivy://conversation/<UUID>` open that conversation in Activity. A link never sends a message or runs a
 tool. Active requests, approvals, tasks and voice sessions block switching conversations.
@@ -148,7 +152,7 @@ hands-free or "Hey Ivy" session, a tap opens Summon and leaves that session's tu
 Tap ⌃⌥Space, or choose **Summon** in the menu bar, to type to Ivy from any app. The panel floats in the upper third
 of the screen with the pointer and has one field (Return sends), **Attach screen** (⌘⇧S), a mic button that starts
 a voice session, and one line underneath with Ivy's latest reply. Click the reply to open that conversation in
-Activity. `/agent <goal>` plans a task and opens it in Activity; your `/` shortcuts expand as in the composer. Esc,
+Activity. `/agent <goal>` plans a task and opens it in Activity; your `/` skills expand as in the composer. Esc,
 clicking elsewhere or Ivy becoming inactive closes it, and your draft is kept for next time. Summon never shows an
 approval: while one waits, its line reads **Approval waiting in Ivy** and opens Activity.
 
@@ -267,7 +271,7 @@ How each of these resists prompt injection is in the [threat model](THREAT-MODEL
 - **Voice:** the voice shortcut (⌃⌥Space or ⌃⌥⌘Space: hold to talk, tap for Summon) and whether it registered,
   "Hey Ivy", and spoken answer length.
 - **Ivy:** personality, answer length, Show Ivy on screen, and **More about you** (emoji, region, about you,
-  favourite apps, custom instructions, `/` shortcuts, and export, import or reset).
+  favourite apps, custom instructions, `/` skills, and export, import or reset).
 - **Routines:** Morning briefing on or off and its time; under **Days, steps and review**, the days, steps,
   Run Now and what's waiting for your review; briefing calendars (these also drive the heads-up 10 minutes before each event; clear the field to stop
   heads-ups), and quiet hours.

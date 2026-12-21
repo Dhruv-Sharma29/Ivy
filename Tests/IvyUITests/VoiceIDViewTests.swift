@@ -62,3 +62,35 @@ struct VoiceIDViewTests {
         sheet.close()
     }
 }
+
+@Suite("Skills settings")
+@MainActor
+struct SkillsViewTests {
+    @Test("skills list their description and tool limit, and an import is shown in full before it's added")
+    func skillsAndReview() throws {
+        let model = PersonalizationModel(store: InMemoryPersonalizationStore())
+        try model.addShortcut(trigger: "/standup", prompt: "Summarise today.", summary: "Morning summary", tools: ["calendar_event"])
+        try model.addShortcut(trigger: "/plain", prompt: "Say hello.")
+        let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 900), styleMask: [.titled], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.contentView = NSHostingView(rootView: ScrollView {
+            DisclosureGroup("Skills", isExpanded: .constant(true)) { PersonalizationPanel(model: model, knownTools: ["calendar_event"]) }
+        })
+        panel.contentView?.layoutSubtreeIfNeeded()
+        panel.displayIfNeeded()
+        panel.close()
+
+        let imported = try SkillFile.read(Data(#"{"format":"ivy-skill","version":1,"trigger":"/focus","description":"Quiet hour","instructions":"Open my editor.","tools":["open_app","ui_click"]}"#.utf8),
+                                          knownTools: ["open_app"])
+        #expect(imported.notes.count == 1)
+        var added = 0
+        let sheet = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
+        sheet.isReleasedWhenClosed = false
+        sheet.contentView = NSHostingView(rootView: SkillReviewSheet(imported: imported) { added += 1 })
+        sheet.contentView?.layoutSubtreeIfNeeded()
+        sheet.displayIfNeeded()
+        #expect(sheet.contentView?.fittingSize.width ?? 0 >= 480)
+        #expect(SkillReview(imported: imported).id == "/focus")
+        sheet.close()
+    }
+}

@@ -14,7 +14,7 @@ public struct PersonalizationProfile: Codable, Equatable, Sendable {
     public static let maxPreferenceLength = 120
     public static let maxPreferences = 50
     public static let maxShortcuts = 30
-    public static let maxShortcutPrompt = 1_000
+    public static let maxShortcutPrompt = 4_000
 
     public enum ResponseLength: String, Codable, CaseIterable, Sendable {
         case brief, balanced, detailed
@@ -134,26 +134,45 @@ public struct PersonalizationProfile: Codable, Equatable, Sendable {
     /// A typed shortcut ("/standup", optionally followed by more text) becomes its prompt; anything else is
     /// returned unchanged. A shortcut only ever produces a message: it can't approve or skip anything.
     public func expandShortcut(_ message: String) -> String {
+        guard let shortcut = skill(for: message) else { return message }
         let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.hasPrefix("/") else { return message }
-        let trigger = trimmed.prefix { !$0.isWhitespace }.lowercased()
-        guard let shortcut = shortcuts.first(where: { $0.trigger == trigger }) else { return message }
-        let rest = trimmed.dropFirst(trigger.count).trimmingCharacters(in: .whitespacesAndNewlines)
+        let rest = trimmed.dropFirst(shortcut.trigger.count).trimmingCharacters(in: .whitespacesAndNewlines)
         return rest.isEmpty ? shortcut.prompt : shortcut.prompt + "\n\n" + rest
+    }
+
+    /// The skill a message starts with ("/standup …"), if any.
+    public func skill(for message: String) -> UserShortcut? {
+        let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.hasPrefix("/") else { return nil }
+        let trigger = trimmed.prefix { !$0.isWhitespace }.lowercased()
+        return shortcuts.first { $0.trigger == trigger }
     }
 }
 
 /// "/standup" → "Summarise today's calendar and reminders".
+/// A skill (formerly a shortcut): "/standup" sends its instructions as the message. It can carry a description
+/// and a tool list; with a list, that turn declares only those tools and refuses any other in code. Risky tools
+/// still ask. Skills can be exported and imported as `.ivyskill` files (`SkillFile`).
 public struct UserShortcut: Codable, Equatable, Identifiable, Sendable {
+    public static let maxSummary = 160
+    public static let maxTools = 40
+
     public var id: UUID
     /// Lowercase, starts with "/", letters/digits/hyphens, at most 31 characters.
     public var trigger: String
+    /// The instructions.
     public var prompt: String
+    /// One line for the list: what the skill does.
+    public var summary: String?
+    /// The only tools this skill may use; nil means any tool, as in an ordinary message.
+    public var tools: [String]?
 
-    public init(id: UUID = UUID(), trigger: String, prompt: String) {
+    public init(id: UUID = UUID(), trigger: String, prompt: String, summary: String? = nil, tools: [String]? = nil) {
         self.id = id
         self.trigger = trigger
         self.prompt = prompt
+        self.summary = summary
+        self.tools = tools
     }
 
     public static func isValidTrigger(_ trigger: String) -> Bool {
@@ -165,7 +184,18 @@ public struct UserShortcut: Codable, Equatable, Identifiable, Sendable {
         let prompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard Self.isValidTrigger(trigger), !prompt.isEmpty, prompt.count <= PersonalizationProfile.maxShortcutPrompt,
               SensitiveDataDetector.reason(prompt) == nil else { return nil }
-        return UserShortcut(id: id, trigger: trigger, prompt: prompt)
+        let summary = summary.map { PersonalizationProfile.singleLine($0, max: Self.maxSummary) }
+            .flatMap { $0.isEmpty || SensitiveDataDetector.reason($0) != nil ? nil : $0 }
+        return UserShortcut(id: id, trigger: trigger, prompt: prompt, summary: summary, tools: tools.map(Self.cleanTools))
+    }
+
+    /// Tool names only (snake_case), never desktop primitives, no repeats, at most `maxTools`.
+    static func cleanTools(_ names: [String]) -> [String] {
+        var seen = Set<String>()
+        return Array(names.map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { $0.range(of: #"^[a-z][a-z0-9_]{0,39}$"#, options: .regularExpression) != nil
+                && !ToolRegistry.desktopPrimitives.contains($0) && seen.insert($0).inserted }
+            .prefix(maxTools))
     }
 }
 
