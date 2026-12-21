@@ -178,8 +178,8 @@ public final class TaskEngine: ObservableObject {
                 run?.plan.steps = valid
                 run?.phase = .awaitingApproval
                 // The owner chose this: a plan whose every step is safe (opening apps, reading) needs no plan card.
-                if Self.isAllSafe(valid, registry: dispatcher.registry,
-                                  policy: (dispatcher.safetyGate as? InteractiveSafetyGate)?.policy ?? SafetyPolicy()) {
+                let gate = dispatcher.safetyGate as? InteractiveSafetyGate
+                if Self.isAllSafe(valid, registry: dispatcher.registry, policy: gate?.policy ?? SafetyPolicy(), trust: gate?.trust) {
                     approvePlan()
                 }
                 return .started(id)
@@ -198,10 +198,13 @@ public final class TaskEngine: ObservableObject {
     }
 
     /// True when every step's tool is registered and the gate would run that exact call without asking.
-    static func isAllSafe(_ steps: [TaskStep], registry: ToolRegistry, policy: SafetyPolicy) -> Bool {
+    /// Every step would run without a card: safe, or covered by a standing grant.
+    static func isAllSafe(_ steps: [TaskStep], registry: ToolRegistry, policy: SafetyPolicy, trust: TrustStore? = nil) -> Bool {
         !steps.isEmpty && steps.allSatisfy { step in
             guard let tool = registry.tool(named: step.tool) else { return false }
-            return policy.classification(for: tool, call: FunctionCall(name: step.tool, args: step.arguments)) == .safe
+            let call = FunctionCall(name: step.tool, args: step.arguments)
+            if policy.classification(for: tool, call: call) == .safe { return true }
+            return trust?.isGranted(TrustPolicy.categoryID(tool: step.tool, arguments: step.arguments)) == true
         }
     }
 

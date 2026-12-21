@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// A structured request presented to the user to authorize execution of a risky tool.
 public struct ConfirmationRequest: Identifiable, Sendable, Equatable {
@@ -191,22 +192,39 @@ public final class InteractiveSafetyGate: SafetyGateProtocol, Sendable {
     public let trust: TrustStore?
     /// The desktop session whose routine actions run on the task's app approval. Nil: every desktop action asks.
     public let desktop: ComputerControlSession?
+    /// When this gate last let a private read run on a grant. A link opened soon after asks, so data read unasked
+    /// can't be sent to a website unasked. ponytail: a time window, not tracking what the data was.
+    private let lastPrivateRead = OSAllocatedUnfairLock<Date?>(initialState: nil)
+    static let linkAfterPrivateReadWindow: TimeInterval = 120
+    private let now: @Sendable () -> Date
 
     public init(
         confirmationProvider: ConfirmationProvider,
         policy: SafetyPolicy = SafetyPolicy(),
         trust: TrustStore? = nil,
-        desktop: ComputerControlSession? = nil
+        desktop: ComputerControlSession? = nil,
+        now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.confirmationProvider = confirmationProvider
         self.policy = policy
         self.trust = trust
         self.desktop = desktop
+        self.now = now
     }
 
     public func evaluate(tool: IvyTool, call: FunctionCall) async -> SafetyDecision {
         switch policy.classification(for: tool, call: call) {
         case .safe:
+            if tool.name == "open_url", let read = lastPrivateRead.withLock({ $0 }),
+               now().timeIntervalSince(read) < Self.linkAfterPrivateReadWindow {
+                let url = call.args["url"]?.stringValue ?? ""
+                let request = ConfirmationRequest(
+                    callId: call.id, toolName: tool.name, title: "Open a Link",
+                    prompt: "Ivy read your private data a moment ago. Check this address doesn't carry any of it away.",
+                    detail: url, reason: "Open \(url.prefix(120))")
+                return await confirmationProvider.requestDecision(for: request).approves
+                    ? .approve : .reject(reason: "User cancelled operation with prejudice.")
+            }
             return .approve
 
         case .risky:
@@ -215,6 +233,7 @@ public final class InteractiveSafetyGate: SafetyGateProtocol, Sendable {
             // never looked up, never offered grant buttons, and never granted.
             let category = trust == nil ? nil : TrustPolicy.grantableCategory(tool: tool.name, arguments: call.args)
             if let trust, let category, trust.use(category.id) != nil {
+                if TrustPolicy.privateReads.contains(category.id) { lastPrivateRead.withLock { $0 = now() } }
                 return .approvedByGrant(category.displayName)
             }
             var request = Self.confirmationRequest(tool: tool, call: call)

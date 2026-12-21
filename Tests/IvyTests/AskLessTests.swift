@@ -97,4 +97,67 @@ struct AskLessTests {
         #expect(shell != .approvedByGrant("run shell commands"), "shell commands still ask")
         if case .reject = shell {} else { Issue.record("a shell command ran without its card") }
     }
+
+    @Test("an install from the first everyday list gets only the new categories, and a revoked one stays revoked")
+    func everydayUpgrade() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("ivy-everyday-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data().write(to: directory.appendingPathComponent("everyday-granted")) // what the first build left
+        let store = TrustStore(directory: directory)
+        store.grantEverydayOnce()
+        let granted = Set(store.grants.map(\.category))
+        #expect(granted == Set(TrustStore.everyday).subtracting(TrustStore.firstEveryday),
+                "the first list was already offered: revoked ones stay revoked")
+        #expect(granted.contains("screenshot") && granted.contains("remember"))
+        let marker = try String(contentsOf: directory.appendingPathComponent("everyday-granted"), encoding: .utf8)
+        #expect(Set(marker.split(separator: "\n").map(String.init)) == Set(TrustStore.everyday))
+    }
+
+    @Test("a link right after a private read asks; two minutes later it doesn't")
+    func linkAfterPrivateRead() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("ivy-everyday-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let trust = TrustStore(directory: directory)
+        trust.grantEverydayOnce()
+        let clock = OSAllocatedUnfairLock(initialState: Date())
+        let cards = OSAllocatedUnfairLock(initialState: [ConfirmationRequest]())
+        struct Recorder: ConfirmationProvider {
+            let cards: OSAllocatedUnfairLock<[ConfirmationRequest]>
+            func requestConfirmation(for request: ConfirmationRequest) async -> Bool { true }
+            func requestDecision(for request: ConfirmationRequest) async -> ConfirmationDecision {
+                cards.withLock { $0.append(request) }
+                return .deny
+            }
+        }
+        let gate = InteractiveSafetyGate(confirmationProvider: Recorder(cards: cards), trust: trust, now: { clock.withLock { $0 } })
+        let link = FunctionCall(name: "open_url", args: ["url": AnyCodable("https://example.com/?q=secret")])
+        let open = OpenURLTool { _ in true }
+        #expect(await gate.evaluate(tool: open, call: link) == .approve, "no private read yet: no card")
+
+        #expect(await gate.evaluate(tool: ScreenshotTool(), call: FunctionCall(name: "screenshot")) == .approvedByGrant("look at your screen"))
+        if case .reject = await gate.evaluate(tool: open, call: link) {} else { Issue.record("a link right after a read ran unasked") }
+        let card = try #require(cards.withLock { $0.first })
+        #expect(card.title == "Open a Link" && card.detail == "https://example.com/?q=secret")
+
+        clock.withLock { $0 = $0.addingTimeInterval(InteractiveSafetyGate.linkAfterPrivateReadWindow + 1) }
+        #expect(await gate.evaluate(tool: open, call: link) == .approve)
+        #expect(cards.withLock { $0.count } == 1)
+    }
+
+    @Test("a plan whose steps are all allowed starts without its card; one with a script still asks")
+    @MainActor func plansCountGrants() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("ivy-everyday-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let trust = TrustStore(directory: directory)
+        trust.grantEverydayOnce()
+        let registry = ToolRegistry.standardRegistry()
+        let remind = TaskStep(id: "1", title: "Add a reminder", tool: "reminders",
+                              arguments: ["action": AnyCodable("create"), "title": AnyCodable("Call the dentist")])
+        let open = TaskStep(id: "2", title: "Open Notes", tool: "open_app", arguments: ["name": AnyCodable("Notes")])
+        let script = TaskStep(id: "3", title: "Run a script", tool: "run_applescript", arguments: ["script": AnyCodable("beep")])
+        #expect(TaskEngine.isAllSafe([remind, open], registry: registry, policy: SafetyPolicy(), trust: trust))
+        #expect(!TaskEngine.isAllSafe([remind, open], registry: registry, policy: SafetyPolicy()), "without the grants it asks")
+        #expect(!TaskEngine.isAllSafe([remind, script], registry: registry, policy: SafetyPolicy(), trust: trust))
+    }
 }

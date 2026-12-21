@@ -117,13 +117,13 @@ struct TrustCategoryTests {
           arguments: [("run_shell", nil), ("run_shell", "read"), ("run_applescript", nil), ("project_run", nil),
                       ("file_op", "delete"), ("file_op", "write"), ("github", "comment"), ("github", "create_draft_pr"),
                       ("git_remote", "push"), ("mail", "send"), ("control_app", nil), ("ui_click", nil), ("ui_type", nil),
-                      ("remember", nil), ("network_bluetooth", "wifi_off"), ("brand_new_tool", nil),
+                      ("network_bluetooth", "wifi_off"), ("brand_new_tool", nil),
                       ("reminders", "delete"), ("notes", "delete"),
-                      // Hook-running git, private reads, quiet tampering (owner decisions, review round 1).
+                      // Hook-running git and quiet tampering (owner decisions, review round 1). Private reads, memory
+                      // and follow-ups became grantable on 2026-12-21 ("ask only before harmful things").
                       ("git_write", "commit"), ("git_write", "create_branch"), ("git_write", "switch_branch"),
                       ("git_write", "stash"), ("git_write", "stash_pop"), ("git_remote", "fetch"), ("git_remote", "pull"),
-                      ("notes", "read"), ("contacts", nil), ("mail", "search"), ("clipboard", "read"), ("clipboard", "write"),
-                      ("screenshot", nil), ("schedule_followup", nil)] as [(String, String?)])
+                      ("mail", "search"), ("clipboard", "write")] as [(String, String?)])
     func locked(tool: String, action: String?) {
         let args = action.map { ["action": AnyCodable($0)] } ?? [:]
         #expect(TrustPolicy.grantableCategory(tool: tool, arguments: args) == nil)
@@ -133,13 +133,15 @@ struct TrustCategoryTests {
     func grantableSet() {
         #expect(Set(TrustPolicy.grantable.keys) == ["calendar_event", "reminders:create", "reminders:complete", "notes:create",
                                                      "mail:draft", "window:move", "window:tile", "network_bluetooth:wifi_on",
-                                                     "git_write:stage", "git_write:unstage"])
+                                                     "git_write:stage", "git_write:unstage",
+                                                     "notes:read", "contacts", "clipboard:read", "screenshot", "mail_inbox",
+                                                     "remember", "schedule_followup"])
     }
 
     @Test("every desktop-control tool is locked, and every grantable category names a real production tool")
     @MainActor
     func productionRegistry() {
-        let registry = IvyAppEnvironment.toolRegistry(relay: ProactiveRelay())
+        let registry = IvyAppEnvironment.toolRegistry(relay: ProactiveRelay(), mailReader: Phase21Provider([]))
             .registering(contentsOf: ComputerControlTools.all(session: ComputerControlSession(), driver: SystemComputerInputDriver(),
                                                               observationProvider: DesktopObservationProvider(traverser: SystemAccessibilityTreeTraverser(),
                                                                                                               apps: SystemRunningApplications()),
@@ -206,7 +208,7 @@ struct TrustGateTests {
         let rig = Rig(decisions: DecisionScript(then: .allowAlways))
         let locked: [(String, String?)] = [("run_shell", nil), ("run_applescript", nil), ("project_run", nil), ("control_app", nil),
                                            ("ui_click", nil), ("file_op", "delete"), ("file_op", "write"), ("github", "comment"),
-                                           ("git_remote", "push"), ("remember", nil), ("network_bluetooth", "wifi_off"),
+                                           ("git_remote", "push"), ("mail", "send"), ("network_bluetooth", "wifi_off"),
                                            ("brand_new_tool", nil)]
         for (tool, action) in locked {
             #expect(await rig.call(tool, action), "allowAlways still counts as allow once")

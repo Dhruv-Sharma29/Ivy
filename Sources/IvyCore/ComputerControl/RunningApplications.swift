@@ -23,11 +23,23 @@ public struct ScreenWindow: Equatable, Sendable {
     public let number: Int
     public let ownerPID: Int32
     public let bounds: CGRect
+    /// The window server layer: 0 for ordinary app windows. System overlays sit above (the Dock's transparent
+    /// full-screen window is at 20).
+    public let layer: Int
 
-    public init(number: Int, ownerPID: Int32, bounds: CGRect) {
+    public init(number: Int, ownerPID: Int32, bounds: CGRect, layer: Int = 0) {
         self.number = number
         self.ownerPID = ownerPID
         self.bounds = bounds
+        self.layer = layer
+    }
+
+    /// The fallback when macOS's own hit test can't answer or names Ivy: app windows on the normal layer, plus all of
+    /// Ivy's own windows except the click-through ones. System overlays above the normal layer are left out: the Dock
+    /// keeps a transparent full-screen window there, which made every point look covered.
+    public static func owner(at point: CGPoint, in frontToBack: [ScreenWindow], ignoring clickThrough: Set<Int>,
+                             ownPID: Int32) -> Int32? {
+        owner(at: point, in: frontToBack.filter { $0.layer == 0 || $0.ownerPID == ownPID }, ignoring: clickThrough)
     }
 
     /// The owner of the frontmost window (list order is front to back) containing `point`. Only the listed
@@ -140,15 +152,23 @@ public struct SystemRunningApplications: RunningApplicationsProviding {
     /// Window z-order, not Accessibility: AX attributes content drawn by another process (an Open/Save panel's
     /// service, WebKit) to that process, while the window server routes the click by window.
     public func processIdentifier(at point: CGPoint, ignoringWindows: Set<Int>) async -> Int32? {
+        // macOS's own answer to "which app gets a click here" (Accessibility, already granted for control). It looks
+        // past windows that ignore the mouse, Ivy's cursor and highlight included.
+        var element: AXUIElement?
+        if AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &element) == .success,
+           let element {
+            var pid: pid_t = 0
+            if AXUIElementGetPid(element, &pid) == .success, pid != getpid() { return pid }
+        }
         guard let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else { return nil }
         let windows = info.compactMap { window -> ScreenWindow? in
             guard let number = window[kCGWindowNumber as String] as? Int,
                   let pid = window[kCGWindowOwnerPID as String] as? pid_t,
                   let bounds = window[kCGWindowBounds as String] as? NSDictionary,
                   let frame = CGRect(dictionaryRepresentation: bounds) else { return nil }
-            return ScreenWindow(number: number, ownerPID: pid, bounds: frame)
+            return ScreenWindow(number: number, ownerPID: pid, bounds: frame, layer: window[kCGWindowLayer as String] as? Int ?? 0)
         }
-        return ScreenWindow.owner(at: point, in: windows, ignoring: ignoringWindows)
+        return ScreenWindow.owner(at: point, in: windows, ignoring: ignoringWindows, ownPID: getpid())
     }
 
     /// macOS 14 activation is cooperative: Ivy (frontmost after the approval click) yields to the app, which then

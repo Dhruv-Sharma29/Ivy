@@ -179,17 +179,17 @@ Each category of action has one of three levels: always ask, allowed for this se
 8 hours), or always allowed. Only a short allowlist can be raised: adding calendar events, creating or
 completing reminders, creating notes, opening email drafts, moving and tiling windows, turning Wi-Fi on, and
 staging or unstaging files in git. A grant is created only when you click its button on a card, with one
-exception: the everyday actions in that list (all but git) start as always allowed, and Trust lists them with
-Revoke. Opening a web page never asks, like opening an app. The model can't create a grant, and Settings can only
+exception: everything on that list starts as always allowed, and Trust lists each with Revoke. Opening a web page never asks, like opening an app. The model can't create a grant, and Settings can only
 list and revoke them. Voice uses the same grants as chat.
 
 ### Locked to always ask
 
 Everything not on that allowlist, including tools added later. That covers every delete and file write;
 anything that sends or publishes in your name (`git push`, GitHub posts; email is only ever drafted); every
-shell command, AppleScript and project command; git actions that can run repository hooks; all desktop
-control; private reads that go to the model (notes, contacts, clipboard, screenshots, email; file reads are
-the exception and run without a card); memory writes; and scheduled follow-ups. Ivy has no payment tool.
+shell command, AppleScript and project command; git actions that can run repository hooks; writing the
+clipboard; turning Wi-Fi off; and control of a new app. Since 2026-12-21 private reads (screen, clipboard,
+notes, contacts, the Mail inbox), memory and follow-ups are allowed by default too, and a link opened within two
+minutes of a private read asks first. Ivy has no payment tool.
 Paying for something could only happen through a tool that always asks: desktop control, the shell or
 AppleScript.
 

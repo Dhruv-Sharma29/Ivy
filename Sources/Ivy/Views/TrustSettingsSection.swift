@@ -81,10 +81,8 @@ struct AlwaysAsk: Identifiable {
         AlwaysAsk(title: "Risky steps in apps Ivy controls",
                   reason: "You approve the app once per task. Dragging, shortcuts, Return or Delete, text with a line break, and buttons like Delete, Send or Pay still ask every time.",
                   examples: ["ui_drag", "ui_key"]),
-        AlwaysAsk(title: "Share private data with Gemini", reason: "Notes, contacts, mail, the clipboard and screenshots leave your Mac.",
-                  examples: ["notes:read", "contacts", "mail_inbox", "clipboard:read", "screenshot"]),
-        AlwaysAsk(title: "Leave something lasting", reason: "Clipboard changes, follow-ups and memories outlast the request.",
-                  examples: ["clipboard:write", "schedule_followup", "remember"]),
+        AlwaysAsk(title: "Change the clipboard", reason: "A planted command could run when you paste it into a terminal.",
+                  examples: ["clipboard:write"]),
         AlwaysAsk(title: "Turn Wi-Fi off", reason: "It cuts Ivy off, so Ivy couldn't turn it back on.",
                   examples: ["network_bluetooth:wifi_off"]),
     ]

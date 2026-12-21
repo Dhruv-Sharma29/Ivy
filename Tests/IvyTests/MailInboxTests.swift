@@ -508,9 +508,11 @@ struct MailInboxApprovalTests {
         #expect(request.requiresFullReview && request.detail == today.detail)
     }
 
-    @Test("always asks and can never be granted, even when the owner answers 'Always allow'")
-    @MainActor func neverGrantable() async {
-        #expect(TrustPolicy.grantableCategory(tool: "mail_inbox", arguments: question) == nil)
+    // Grantable since 2026-12-21 (the owner: "ask only before harmful things"): after "Always allow" reads run
+    // unasked, and a link opened right after one still asks (AskLessTests).
+    @Test("the first read asks with a grant offer; after Always allow, later reads run without a card")
+    @MainActor func grantable() async {
+        #expect(TrustPolicy.grantableCategory(tool: "mail_inbox", arguments: question)?.id == "mail_inbox")
         #expect(tool().classification(for: question) == .risky)
         let trust = TrustStore()
         let cards = OSAllocatedUnfairLock(initialState: [ConfirmationRequest]())
@@ -527,9 +529,9 @@ struct MailInboxApprovalTests {
                                         safetyGate: InteractiveSafetyGate(confirmationProvider: AlwaysAllow(cards: cards), trust: trust),
                                         permissions: MockPermissionManager())
         for _ in 0..<2 { _ = await dispatcher.dispatch(FunctionCall(name: "mail_inbox", args: question)) }
-        #expect(cards.withLock { $0.count } == 2, "every read shows a card")
-        #expect(cards.withLock { $0.allSatisfy { $0.trustCategory == nil } }, "no grant buttons")
-        #expect(trust.grants.isEmpty)
+        #expect(cards.withLock { $0.count } == 1, "only the first read shows a card")
+        #expect(cards.withLock { $0.first?.trustCategory?.id } == "mail_inbox", "it offers the grant")
+        #expect(trust.grants.map(\.category) == ["mail_inbox"])
     }
 
     @Test("tasks may not plan it and routines can't review it; the app catalogue carries it when there is a reader")

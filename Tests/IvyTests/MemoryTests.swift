@@ -276,7 +276,7 @@ struct MemoryCaptureTests {
         #expect(env.memory.facts.isEmpty, "nothing is stored before the owner answers")
         let card = try #require(env.brain.pendingConfirmation)
         #expect(card.detail.contains("Fact: Ivy is written in Swift") && card.detail.contains("Settings › Personalization › Memory"))
-        #expect(card.trustCategory == nil, "the card never offers a grant")
+        #expect(card.trustCategory?.id == "remember", "the card offers Always allow")
         env.brain.respondToPendingConfirmation(approved: true)
         await send.value
 
@@ -722,10 +722,11 @@ struct MemoryStorageTests {
         #expect(store.load().contents.migratedPreferenceIDs == [id])
     }
 
-    @Test("remember is never grantable, is forbidden in task plans, and is never offered as reviewable")
+    // Grantable since 2026-12-21 (the owner: "ask only before harmful things"); plans and routines still can't use it.
+    @Test("remember can be granted, but is forbidden in task plans and never offered as reviewable")
     func locked() {
-        for arguments: [String: AnyCodable] in [[:], ["kind": "goal", "fact": "x"], ["action": "create"]] {
-            #expect(TrustPolicy.grantableCategory(tool: "remember", arguments: arguments) == nil)
+        for arguments: [String: AnyCodable] in [[:], ["kind": "goal", "fact": "x"]] {
+            #expect(TrustPolicy.grantableCategory(tool: "remember", arguments: arguments)?.id == "remember")
         }
         #expect(PlanValidator.forbiddenTools.contains("remember"))
         #expect(!RoutineStore.isReviewable("remember"))

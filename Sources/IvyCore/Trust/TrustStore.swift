@@ -105,26 +105,39 @@ public final class TrustStore: Sendable {
         announce()
     }
 
-    /// Everyday actions that run without a card from the start (the owner's choice, 2026-12-21): each creates or
-    /// arranges something visible and undoable, and runs no code. Granted once as "always", exactly as if the owner had
-    /// clicked Always allow on each card, so Trust lists them with Revoke and a revoked one stays revoked.
+    /// What runs without a card from the start (the owner's choice, 2026-12-21: "ask only before harmful things"):
+    /// everything that reads, or creates or arranges something the owner can see and undo, and runs no code. Granted
+    /// once as "always", exactly as if the owner had clicked Always allow on each card, so Trust lists them with Revoke
+    /// and a revoked one stays revoked.
     public static let everyday: [String] = [
+        "calendar_event", "reminders:create", "reminders:complete", "notes:create", "mail:draft",
+        "window:move", "window:tile", "network_bluetooth:wifi_on",
+        "notes:read", "contacts", "clipboard:read", "screenshot", "mail_inbox", "remember", "schedule_followup",
+        "git_write:stage", "git_write:unstage",
+    ]
+    /// The first list, granted by builds that wrote an empty marker.
+    static let firstEveryday: Set<String> = [
         "calendar_event", "reminders:create", "reminders:complete", "notes:create", "mail:draft",
         "window:move", "window:tile", "network_bluetooth:wifi_on",
     ]
 
-    /// Grants `everyday` the first time a saved store runs. A memory-only store (tests, temporary sessions) gets none.
+    /// Grants each `everyday` category the first time a saved store sees it; the marker file lists the ones already
+    /// granted, so later additions arrive once and a revoked one never returns. A memory-only store gets none.
     public func grantEverydayOnce() {
         guard let directory else { return }
         let marker = directory.appendingPathComponent("everyday-granted")
-        guard !FileManager.default.fileExists(atPath: marker.path) else { return }
+        let previous: Set<String> = (try? String(contentsOf: marker, encoding: .utf8)).map { text in
+            text.isEmpty ? Self.firstEveryday : Set(text.split(separator: "\n").map(String.init))
+        } ?? []
+        let new = Self.everyday.filter { !previous.contains($0) }
+        guard !new.isEmpty else { return }
         let source = UUID()
-        for id in Self.everyday where !grants.contains(where: { $0.category == id && $0.level == .always }) {
+        for id in new where !grants.contains(where: { $0.category == id && $0.level == .always }) {
             grant(TrustCategory(id: id, displayName: TrustPolicy.displayName(for: id)), level: .always, source: source)
         }
         do {
             try ensureDirectory()
-            try Data().write(to: marker, options: .atomic)
+            try previous.union(new).sorted().joined(separator: "\n").write(to: marker, atomically: true, encoding: .utf8)
         } catch {
             print("[TRUST] couldn't record the everyday grants: \(error.localizedDescription)")
         }
@@ -148,6 +161,11 @@ public final class TrustStore: Sendable {
         }
         announce()
         return grant
+    }
+
+    /// Whether an active grant covers this category, without recording a use (a plan deciding whether to ask first).
+    public func isGranted(_ categoryID: String) -> Bool {
+        TrustPolicy.isGrantable(categoryID) && grants.contains { $0.category == categoryID }
     }
 
     /// The active grant for this category with the use recorded, or nil: ask the owner. Fails closed when the use

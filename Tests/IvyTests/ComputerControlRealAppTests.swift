@@ -709,6 +709,20 @@ struct ComputerControlRealAppTests {
         #expect(ScreenWindow.owner(at: CGPoint(x: 900, y: 900), in: [app], ignoring: []) == nil)
     }
 
+    @Test("The Dock's transparent full-screen overlay doesn't cover apps; Ivy's own panel above them still does")
+    func systemOverlaysDontCover() {
+        let target: Int32 = 42, ivy: Int32 = 1, dock: Int32 = 1251
+        let overlay = ScreenWindow(number: 5, ownerPID: dock, bounds: CGRect(x: 0, y: 0, width: 1470, height: 956), layer: 20)
+        let app = ScreenWindow(number: 10, ownerPID: target, bounds: CGRect(x: 0, y: 0, width: 400, height: 600))
+        let panel = ScreenWindow(number: 98, ownerPID: ivy, bounds: CGRect(x: 0, y: 0, width: 360, height: 60), layer: 3)
+        let cursor = ScreenWindow(number: 99, ownerPID: ivy, bounds: CGRect(x: 0, y: 0, width: 2_000, height: 2_000), layer: 25)
+        let point = CGPoint(x: 150, y: 150)
+        #expect(ScreenWindow.owner(at: point, in: [overlay, app], ignoring: []) == dock, "geometry alone: the bug")
+        #expect(ScreenWindow.owner(at: point, in: [overlay, app], ignoring: [], ownPID: ivy) == target)
+        #expect(ScreenWindow.owner(at: CGPoint(x: 20, y: 20), in: [overlay, panel, app], ignoring: [], ownPID: ivy) == ivy)
+        #expect(ScreenWindow.owner(at: point, in: [cursor, overlay, app], ignoring: [99], ownPID: ivy) == target)
+    }
+
     @Test("Before pointer input the app hides its highlight and the hit-test looks past exactly its windows")
     func highlightHiddenBeforePointerInput() async throws {
         let rig = Rig()

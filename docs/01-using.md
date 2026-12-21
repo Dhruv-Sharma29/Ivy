@@ -84,10 +84,13 @@ tool. Active requests, approvals, tasks and voice sessions block switching conve
 
 ## Approval cards
 
-A risky tool call waits for an approval card. Opening an app or a web page never asks, and the everyday actions
-(calendar events, reminders, notes, mail drafts, moving windows, Wi-Fi on) start as always allowed: each is listed
-in Trust › Done, and you can revoke any of them in Trust › Allowed without asking. Scripts, shell commands,
-deletes, sending and git commits always ask. There are two places to answer a card.
+Ivy asks only before actions that could do harm. Opening an app or a web page never asks, and everything that
+reads or adds something you can see and undo starts as always allowed: calendar events, reminders, notes, mail
+drafts, moving windows, Wi-Fi on, looking at your screen, reading the clipboard, notes, contacts or your Mail
+inbox, remembering facts, follow-ups, and git stage/unstage. Each is listed in Trust › Done, and you can revoke any
+of them in Trust › Allowed without asking. Scripts, shell commands, deletes, file writes, sending, git commits and
+pushes, writing the clipboard, Wi-Fi off and controlling a new app always ask, and so does a link opened within two
+minutes of a private read. There are two places to answer a card.
 
 The full card is a sheet on the Activity window. It stays up whatever the timeline selects, and Activity
 comes forward when it arrives, unless the request came from voice, or you are in another app and the window
