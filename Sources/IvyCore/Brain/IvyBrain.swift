@@ -67,7 +67,9 @@ public final class IvyBrain: ObservableObject {
         contextBudget: ContextBudget = ContextBudget(),
         systemPrompt: String = IvyPersona.systemPrompt,
         initialMessages: [ChatMessage] = [],
-        trust: TrustStore? = nil
+        trust: TrustStore? = nil,
+        desktop: ComputerControlSession? = nil,
+        actionLog: ActionLog? = nil
     ) {
         self.systemPrompt = systemPrompt
         self.messages = initialMessages
@@ -84,8 +86,9 @@ public final class IvyBrain: ObservableObject {
             self.confirmationBridge = nil
         } else {
             let bridge = ConfirmationBridge()
-            let safetyGate = InteractiveSafetyGate(confirmationProvider: bridge, trust: trust)
-            self.toolDispatcher = ToolDispatcher(registry: toolRegistry ?? .defaultRegistry(), safetyGate: safetyGate)
+            let safetyGate = InteractiveSafetyGate(confirmationProvider: bridge, trust: trust, desktop: desktop)
+            self.toolDispatcher = ToolDispatcher(registry: toolRegistry ?? .defaultRegistry(), safetyGate: safetyGate,
+                                                 actionLog: actionLog)
             self.confirmationBridge = bridge
             bridge.handler = self
         }

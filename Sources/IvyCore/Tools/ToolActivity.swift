@@ -14,6 +14,8 @@ public struct ToolExecution: Identifiable, Equatable, Sendable {
     public var requestMessageID: UUID? = nil
     /// Set when this call ran with no card under the owner's standing grant: the category's display name.
     public var allowedByGrant: String? = nil
+    /// Set when this was a routine desktop action that ran on the task's app approval: the app's name.
+    public var allowedForTask: String? = nil
 
     public static func displayJSON(_ values: [String: AnyCodable], toolName: String? = nil) -> String {
         func maskKeyAndValue(key: String, value: AnyCodable) -> AnyCodable {
@@ -102,6 +104,12 @@ public final class ToolActivity: ObservableObject {
         if let destination { destination.markAllowedByGrant(id, category: category); return }
         guard let index = records.firstIndex(where: { $0.id == id }) else { return }
         records[index].allowedByGrant = category
+    }
+
+    public func markAllowedForTask(_ id: UUID, app: String) {
+        if let destination { destination.markAllowedForTask(id, app: app); return }
+        guard let index = records.firstIndex(where: { $0.id == id }) else { return }
+        records[index].allowedForTask = app
     }
 
     public func reset() {

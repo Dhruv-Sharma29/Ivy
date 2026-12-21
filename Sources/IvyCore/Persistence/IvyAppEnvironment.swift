@@ -20,6 +20,8 @@ public final class IvyAppEnvironment {
     public let brain: IvyBrain
     /// Graduated trust (D1): the owner's standing answers to chat approval cards. Settings lists and revokes them.
     public let trust: TrustStore
+    /// What Ivy did without a card (Trust › Done without asking).
+    public let actionLog: ActionLog
     public let library: ConversationLibrary
     /// Main-window state and the Dock decision (Phase 17a).
     public let router: AppRouter
@@ -114,9 +116,12 @@ public final class IvyAppEnvironment {
                                          mailReader: provider)
             .registering(contentsOf: ComputerControlTools.all(session: desktopSession, driver: computerInputDriver,
                                                               observationProvider: observation, apps: runningApplications))
+        let actionLog = ActionLog(directory: trust.directory)
         let brain = IvyBrain(client: geminiClient, modelProvider: provider, toolRegistry: registry,
-                             credentials: credentials, conversationStore: conversationStore, trust: trust)
+                             credentials: credentials, conversationStore: conversationStore, trust: trust,
+                             desktop: desktopSession, actionLog: actionLog)
         self.trust = trust
+        self.actionLog = actionLog
         let personalization = PersonalizationModel(store: personalizationStore)
         self.personalization = personalization
         brain.personalization = personalization.profile

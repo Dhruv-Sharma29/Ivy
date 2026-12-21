@@ -47,6 +47,7 @@ public final class ComputerControlSession: @unchecked Sendable {
         var actionCount: Int = 0
         let maxActions: Int = 40
         var approvalBasis: (callID: String, observation: DesktopObservation)? = nil
+        var routine: (callID: String, app: String)? = nil
         var syntheticInputHandler: (@Sendable () -> Void)? = nil
         var beforePointerInput: (@Sendable () async -> Void)? = nil
         var clickThroughWindowNumbers: Set<Int> = []
@@ -90,6 +91,22 @@ public final class ComputerControlSession: @unchecked Sendable {
         lock.withLock { s in
             defer { s.approvalBasis = nil }
             return s.approvalBasis.flatMap { $0.callID == callID ? $0.observation : nil }
+        }
+    }
+
+    /// The coordinator marks one call as routine in the task's approved app (`DesktopTaskAllowance`).
+    public func markRoutine(_ callID: String, app: String) {
+        lock.withLock { $0.routine = (callID, app) }
+    }
+
+    /// The app's name when `call` is the call marked routine and the session is active; the mark is used up either
+    /// way, so it can't cover a second call. The gate asks this before showing a desktop card.
+    public func takeRoutineApproval(for call: FunctionCall) -> String? {
+        lock.withLock { s in
+            defer { s.routine = nil }
+            guard case .active = s.state, let mark = s.routine, mark.callID == call.id,
+                  mark.callID == call.args[InputPreflight.approvalIDKey]?.stringValue else { return nil }
+            return mark.app
         }
     }
 

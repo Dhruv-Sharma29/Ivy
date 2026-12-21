@@ -177,6 +177,11 @@ public final class TaskEngine: ObservableObject {
                 let valid = try PlanValidator.validate(steps, registry: dispatcher.registry, budget: budget)
                 run?.plan.steps = valid
                 run?.phase = .awaitingApproval
+                // The owner chose this: a plan whose every step is safe (opening apps, reading) needs no plan card.
+                if Self.isAllSafe(valid, registry: dispatcher.registry,
+                                  policy: (dispatcher.safetyGate as? InteractiveSafetyGate)?.policy ?? SafetyPolicy()) {
+                    approvePlan()
+                }
                 return .started(id)
             } catch PlanValidationError.empty {
                 finish(.failed, report: "I can't do that with the tools I have. Try asking in chat instead.")
@@ -190,6 +195,14 @@ public final class TaskEngine: ObservableObject {
             }
         }
         return .rejected(reason: "Task planning failed after retry.")
+    }
+
+    /// True when every step's tool is registered and the gate would run that exact call without asking.
+    static func isAllSafe(_ steps: [TaskStep], registry: ToolRegistry, policy: SafetyPolicy) -> Bool {
+        !steps.isEmpty && steps.allSatisfy { step in
+            guard let tool = registry.tool(named: step.tool) else { return false }
+            return policy.classification(for: tool, call: FunctionCall(name: step.tool, args: step.arguments)) == .safe
+        }
     }
 
     /// The desktop plan's opening review step. Actions are numbered from "1" by the coordinator, so this id

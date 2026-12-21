@@ -17,6 +17,7 @@ enum TrustWindow {
 /// The Trust window's sidebar. The last one shown is restored the next time the window opens.
 enum TrustSection: String, CaseIterable, Identifiable {
     case allowed = "Allowed without asking"
+    case log = "Done without asking"
     case memory = "What Ivy remembers"
     case permissions = "Mac permissions"
     case data = "Your data"
@@ -27,6 +28,7 @@ enum TrustSection: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .allowed: "checkmark.shield"
+        case .log: "list.bullet.clipboard"
         case .memory: "brain"
         case .permissions: "lock.shield"
         case .data: "externaldrive"
@@ -77,6 +79,8 @@ struct TrustWindowView: View {
         case .allowed:
             TrustSettingsSection(trust: environment.trust)
             AlwaysAsksSection()
+        case .log:
+            ActionLogSection(log: environment.actionLog)
         case .memory:
             MemorySection(memory: environment.memory, personalization: environment.personalization) {
                 MemorySection.titles(environment.conversationStore.list())

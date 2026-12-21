@@ -6,26 +6,36 @@ public final class ToolDispatcher: Sendable {
     public let safetyGate: SafetyGateProtocol
     public let permissions: PermissionManaging
     public let activity = ToolActivity()
+    /// Where calls that ran without a card are written down. Nil: not logged.
+    public let actionLog: ActionLog?
 
     public init(
         registry: ToolRegistry,
         safetyGate: SafetyGateProtocol = PassThroughSafetyGate(),
-        permissions: PermissionManaging = SystemPermissionManager()
+        permissions: PermissionManaging = SystemPermissionManager(),
+        actionLog: ActionLog? = nil
     ) {
         self.registry = registry
         self.safetyGate = safetyGate
         self.permissions = permissions
+        self.actionLog = actionLog
     }
 
     /// Dispatches a single FunctionCall and produces a FunctionResponse.
     public func dispatch(_ call: FunctionCall, requestMessageID: UUID? = nil) async -> FunctionResponse {
         let id = await activity.begin(call, requestMessageID: requestMessageID)
-        let response = await execute(call, activityID: id)
+        var unasked: (action: String, why: String)?
+        let response = await execute(call, activityID: id) { unasked = $0 }
         await activity.complete(id, response: response)
+        if let unasked, response.response["success"]?.boolValue == true {
+            actionLog?.append(action: unasked.action, why: unasked.why)
+        }
         return response
     }
 
-    private func execute(_ call: FunctionCall, activityID: UUID) async -> FunctionResponse {
+    /// `ranUnasked` hears what a call that passes the gate without a card would do, and why it didn't ask.
+    private func execute(_ call: FunctionCall, activityID: UUID,
+                         ranUnasked: ((action: String, why: String)) -> Void) async -> FunctionResponse {
         guard let tool = registry.tool(named: call.name) else {
             return FunctionResponse(
                 name: call.name,
@@ -72,9 +82,15 @@ public final class ToolDispatcher: Sendable {
                 id: call.id
             )
         case .approve:
-            break
+            if ActionLog.loggedSafeTools.contains(tool.name) {
+                ranUnasked((ActionLog.describe(tool: tool, call: call), "Opening an app never asks"))
+            }
         case .approvedByGrant(let category):
             await activity.markAllowedByGrant(activityID, category: category)
+            ranUnasked((ActionLog.describe(tool: tool, call: call), "Your standing grant: \(category)"))
+        case .approvedForTask(let app):
+            await activity.markAllowedForTask(activityID, app: app)
+            ranUnasked((ActionLog.describe(tool: tool, call: call), "A routine action in \(app), which you approved for this task"))
         }
 
         // 3. macOS permissions: only now, so the user is never prompted for access to something they

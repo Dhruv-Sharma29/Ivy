@@ -50,8 +50,10 @@ AppleScript.
 
 Ivy treats text from web pages, the screen and email as untrusted data.
 
-- In computer control, screen text goes to the model as data. Every action is still pinned to the one app you
-  approved and needs its own card.
+- In computer control, screen text goes to the model as data. Every action is pinned to the one app you
+  approved. Routine clicks, scrolling and one-line typing there run without a card; dragging, shortcuts,
+  Return or Delete, multi-line text and buttons like Delete, Send or Pay still ask. Trust › Done without
+  asking lists everything that ran without a card. See T16 in the [threat model](docs/THREAT-MODEL.md).
 - In chat, email is read by a separate model request that has no tools. Chat receives only that reader's
   cleaned answer, and any tool call in the rest of that turn is refused. Voice can read email too; afterwards
   every risky voice action still asks.

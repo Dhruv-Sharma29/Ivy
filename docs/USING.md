@@ -202,16 +202,19 @@ If screen capture is denied, the error offers **Open Settings** (Screen & System
 
 Choose **File › New Task**, or type `/agent <goal>` in chat. Ivy proposes numbered steps with live statuses
 and expandable, redacted tool details. Review the plan and choose **Run this plan**. Approving the plan
-approves the order only: each risky step still shows its own card. Stop (⌘.) ends a running task. After a task
+approves the order only: each risky step still shows its own card. A plan whose every step is safe (opening
+apps, reading) starts at once, without the plan card. Stop (⌘.) ends a running task. After a task
 finishes you can type a follow-up to plan the next one from its result. Recent tasks keep their threads.
 
 ## Computer control
 
 `/desktop [bundle id] <goal>` in chat or Summon plans a desktop task for one app. The plan card's
-**Allow control of <app>** button authorizes that app only, and every click, keystroke or scroll still has
-its own card. macOS asks for Accessibility the first time. Stop with the floating panel's Stop button,
-Escape pressed twice, or ⌃⌥⌘. (Control-Option-Command-Period). A physical click or key press while Ivy is
-sending input pauses the task.
+**Allow control of <app>** button authorizes that app only. Routine input there then runs without a card:
+clicks on ordinary controls, scrolling and one line of typing. Dragging, shortcuts with ⌘, ⌃ or ⌥, Return,
+Delete, Escape, text with a line break, and buttons labelled like Delete, Send or Pay still ask every time.
+Trust › Done without asking lists what ran without a card. macOS asks for Accessibility the first time.
+Stop with the floating panel's Stop button, Escape pressed twice, or ⌃⌥⌘. (Control-Option-Command-Period).
+A physical click or key press while Ivy is sending input pauses the task.
 
 While a session runs, a small Ivy leaf shows where Ivy is about to act. It moves to each target before the
 card appears, pulses on a click and settles while typing. It is separate from your pointer, ignores clicks, and

@@ -189,15 +189,19 @@ public final class InteractiveSafetyGate: SafetyGateProtocol, Sendable {
     public let confirmationProvider: ConfirmationProvider
     /// Standing answers the owner gave on earlier cards. Nil (voice, tests) means every risky call asks.
     public let trust: TrustStore?
+    /// The desktop session whose routine actions run on the task's app approval. Nil: every desktop action asks.
+    public let desktop: ComputerControlSession?
 
     public init(
         confirmationProvider: ConfirmationProvider,
         policy: SafetyPolicy = SafetyPolicy(),
-        trust: TrustStore? = nil
+        trust: TrustStore? = nil,
+        desktop: ComputerControlSession? = nil
     ) {
         self.confirmationProvider = confirmationProvider
         self.policy = policy
         self.trust = trust
+        self.desktop = desktop
     }
 
     public func evaluate(tool: IvyTool, call: FunctionCall) async -> SafetyDecision {
@@ -206,6 +210,7 @@ public final class InteractiveSafetyGate: SafetyGateProtocol, Sendable {
             return .approve
 
         case .risky:
+            if let app = desktop?.takeRoutineApproval(for: call) { return .approvedForTask(app) }
             // Locked categories (and every call when there is no store) have no category here, so they are
             // never looked up, never offered grant buttons, and never granted.
             let category = trust == nil ? nil : TrustPolicy.grantableCategory(tool: tool.name, arguments: call.args)

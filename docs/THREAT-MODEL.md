@@ -39,7 +39,7 @@ Desktop sessions add five more checks:
 
 - **Pinned scope.** A proposed app name or bundle ID is resolved to exactly one bundle ID before the card is shown. Unknown, ambiguous and background apps are refused (`ComputerControlCoordinator.swift:59-79`, `RunningApplications.swift:62-77`). The blocklist runs on the resolved ID. It is a list of known bundle IDs: credential and settings surfaces; Terminal and common third-party terminals; Script Editor, Shortcuts and Automator; common password managers; other agent apps that run code; and Ivy itself (`ComputerControlModels.swift:50-71`). The card shows the bundle ID (`ComputerControlModels.swift:16`).
 - **Single authorization point.** The scope starts unapproved (`TaskEngine.swift:241`). It is authorized only in `approvePlan`, and only for a run that was pinned (`TaskEngine.swift:264-294`). The only caller is the plan card's button (`TaskCardView.swift:84`).
-- **A card for each action**, through chat's SafetyGate (`ComputerControlCoordinator.swift:389-390`, `IvyAppEnvironment.swift:110-118`, `:156-163`).
+- **A card for each action that isn't routine**, through chat's SafetyGate (`ComputerControlCoordinator.swift:389-390`, `IvyAppEnvironment.swift:110-118`, `:156-163`). Routine input in the approved app runs on the scope approval instead (T16).
 - **One validated action per decision** (`ComputerDecisionProvider.swift:80-191`, `:327`).
 - **Preflight after approval** (`ComputerControlTools.swift:40-170`). Each card is keyed to a one-time approval ID that Ivy generates, never the model (`ComputerControlCoordinator.swift:380-391`, `ComputerControlSession.swift:79-94`). After approval, the tool does the following before any input:
   1. Takes that approval's observation.
@@ -259,6 +259,21 @@ UI v2 moved typing to Summon and the Activity composer, put approvals in Activit
   - With the companion on and Activity hidden, a voice or background approval is shown only by the amber companion card and Summon's line. Ivy doesn't take focus from the app in front, so the owner has to look.
   - These rules are tested on the controllers and models; real focus changes between apps are not (see the hardware checklist).
 
+### T16. Asking only before dangerous actions (owner's choice, UI v2)
+
+The owner chose to be asked less: a desktop task's app is approved once, a plan whose every step is safe starts by itself, and everything that ran without a card is listed.
+
+- **What changed.**
+  - Routine input in the task's app runs on the scope card's approval, with no per-action card: a click on a control whose label isn't destructive, a scroll, a pointer move, text without a line break, and a key without ⌘, ⌃ or ⌥ that isn't Return, Enter, Delete or Escape (`DesktopTaskAllowance.swift:21-46`). The coordinator marks such a call, keyed to Ivy's own one-time call ID and approval ID (`ComputerControlCoordinator.swift:422-426`); the gate takes the mark once, only while the session is active, and returns `.approvedForTask` (`ComputerControlSession.swift:98-112`, `SafetyGate.swift:213`). The voice gate has no session, so nothing changes there.
+  - A static plan whose every step the gate would run without asking (opening apps, reading) starts without the plan card (`TaskEngine.swift:181-184`, `:201-206`). Desktop plans are never in this set: their scope card is the app approval.
+  - Every call that ran without a card and succeeded is appended to `Trust/actions.json` (0600, newest 200) and shown in Trust › Done without asking: grant uses, routine desktop actions, and opened apps (`ToolDispatcher.swift:25-34`, `:84-94`, `ActionLog.swift:85-97`). Entries are the card's words, secret-redacted, one line of at most 160 characters; a typing entry gives the length, not the text.
+- **Still asks.** Dragging, clicks at a bare point (screenshot mode), every ⌘/⌃/⌥ shortcut, Return, Enter, Delete and Escape, text with a line break, and clicks on controls labelled with words such as Delete, Send, Pay, Buy, Confirm, Quit, Sign or Move. All of T4's and T5's checks (pinned scope, blocklist, fresh observation, unchanged target, app in front, no password field) still run on every action.
+- **Residual.**
+  - **Injection inside the approved app now acts without a card.** Text in that app's window can steer the model to click its controls or type into it. The label list is a keyword heuristic in English: a destructive control with an unhelpful label ("OK", an icon with no title) runs unasked. The action budget and Stop (T6) remain.
+  - A typed single line can still do harm where an app acts on typing alone (a search-as-you-type field, a terminal-like app; terminals are blocked as scopes by T4).
+  - The log records after the fact; it prevents nothing.
+- **Tests.** "routine: plain clicks, scrolling, moves, one-line text and plain keys; everything else asks"; "a control's label decides: Send, Pay, Sign out and Clear All ask; 7 and Equals don't"; "the routine mark covers one call, by its own id, while the session is active"; "the gate skips the card only for the marked call; with no session every desktop action asks"; "in a desktop task, pressing 7 runs without a card and is logged; Delete still asks"; "the dispatcher logs an opened app and a grant's use, never a failed call or a carded one"; "a plan of only safe steps starts at once; a plan with a risky step waits for its card".
+
 ## Status of the 17 findings from the first pass
 
 | # | Finding | Status |
@@ -301,7 +316,7 @@ UI v2 moved typing to Summon and the Activity composer, put approvals in Activit
 ## Known limits
 
 - **Prompt injection is unsolved in general.** `UntrustedPageSecurity` is a keyword heuristic over 14 English phrases (`ScreenshotCoordinateTransform.swift:150-165`). It labels text; it does not stop a model from obeying it.
-- **Protection rests on three things:** the pinned scope, the SafetyGate with its preflight, and a human approving each action. The gate is only as good as the user's reading of each card.
+- **Protection rests on three things:** the pinned scope, the SafetyGate with its preflight, and a human approving each non-routine action. Routine input in the approved app runs on the scope approval (T16), so the owner's reading of the scope card matters most.
 - **The checks have false refusals.** Root-title comparison may refuse valid actions in browsers. An invisible overlay from another app makes clicks refuse.
 - **Focus checks are partial.** Apps that never report a focused control get only the window check for keystrokes.
 - **`scope.windowID` is not honoured.** The first window is traversed.

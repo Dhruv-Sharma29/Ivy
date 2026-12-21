@@ -16,6 +16,10 @@ struct ToolCardView: View {
                 if let category = execution.allowedByGrant {
                     Label("Allowed by your standing grant (\(category)). Revoke it in Trust › Allowed without asking.", systemImage: "checkmark.shield")
                         .font(IvyTheme.labelFont).foregroundStyle(.secondary)
+                } else if let app = execution.allowedForTask {
+                    Label("A routine action in \(app), which you approved for this task. Listed in Trust › Done without asking.",
+                          systemImage: "checkmark.shield")
+                        .font(IvyTheme.labelFont).foregroundStyle(.secondary)
                 }
                 Text("Arguments").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                 Text(execution.arguments).font(IvyTheme.codeFont).textSelection(.enabled)

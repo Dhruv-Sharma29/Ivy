@@ -14,7 +14,8 @@ struct TrustSettingsSection: View {
                 Text(notice).foregroundStyle(.secondary)
             }
             if grants.isEmpty {
-                Text("Ivy asks before every risky action.").foregroundStyle(.secondary)
+                Text("Ivy asks before every risky action, except routine steps in an app you approved for a desktop task.")
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             ForEach(grants) { grant in
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -77,8 +78,9 @@ struct AlwaysAsk: Identifiable {
                   examples: ["file_op:delete", "file_op:write"]),
         AlwaysAsk(title: "Send or publish as you", reason: "Other people see it in your name, and it can't be unsent.",
                   examples: ["github:comment", "github:create_draft_pr", "git_remote:push"]),
-        AlwaysAsk(title: "Control apps on your Mac", reason: "Clicks and typing can change anything on screen.",
-                  examples: ["ui_click", "ui_type", "ui_key", "ui_drag"]),
+        AlwaysAsk(title: "Risky steps in apps Ivy controls",
+                  reason: "You approve the app once per task. Dragging, shortcuts, Return or Delete, text with a line break, and buttons like Delete, Send or Pay still ask every time.",
+                  examples: ["ui_drag", "ui_key"]),
         AlwaysAsk(title: "Share private data with Gemini", reason: "Notes, contacts, mail, the clipboard and screenshots leave your Mac.",
                   examples: ["notes:read", "contacts", "mail_inbox", "clipboard:read", "screenshot"]),
         AlwaysAsk(title: "Leave something lasting", reason: "Clipboard changes, follow-ups and memories outlast the request.",

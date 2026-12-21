@@ -419,6 +419,11 @@ public final class ComputerControlCoordinator: ObservableObject {
                 let callID = "act-\(runID.uuidString.prefix(6))-\(stepID)"
                 finalArgs[InputPreflight.approvalIDKey] = AnyCodable(callID)
                 session.setApprovalBasis(approvalBasis, for: callID)
+                // Routine input in the app approved for this task runs without a card; everything else asks.
+                let target = call.args["element_id"]?.stringValue.flatMap { id in approvalBasis.elements.first { $0.id == id } }
+                if DesktopTaskAllowance.isRoutine(tool: call.name, arguments: finalArgs, target: target) {
+                    session.markRoutine(callID, app: await apps.displayName(scope.bundleIdentifier))
+                }
                 let actionCall = FunctionCall(name: call.name, args: finalArgs, id: callID)
 
                 onToolCallDispatched()

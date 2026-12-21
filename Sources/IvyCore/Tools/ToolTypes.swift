@@ -55,6 +55,9 @@ public enum SafetyDecision: Sendable, Equatable {
     case approve
     /// Approved with no card because the owner granted this category (D1). The value is the category's display name.
     case approvedByGrant(String)
+    /// Approved with no card: a routine action (`DesktopTaskAllowance`) in the app the owner approved for this desktop
+    /// task. The value is the app's name.
+    case approvedForTask(String)
     case reject(reason: String)
 }
 
