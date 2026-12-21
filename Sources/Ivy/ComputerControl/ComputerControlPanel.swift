@@ -81,6 +81,23 @@ public struct TargetHighlightView: View {
     }
 }
 
+/// Which display a global target (top-left of the primary display, y down) is on, and that display's top-left in the
+/// same coordinates, to subtract before drawing. AppKit screen frames are bottom-left based; the first is the primary.
+struct HighlightPlacement: Equatable {
+    let screenIndex: Int
+    let origin: CGPoint
+
+    init?(target: CGPoint, screenFrames: [CGRect]) {
+        guard let primary = screenFrames.first else { return nil }
+        let topLeft = screenFrames.map { CGPoint(x: $0.minX, y: primary.maxY - $0.maxY) }
+        let index = screenFrames.indices.first { i in
+            CGRect(origin: topLeft[i], size: screenFrames[i].size).contains(target)
+        } ?? 0
+        screenIndex = index
+        origin = topLeft[index]
+    }
+}
+
 /// Compact non-activating control bar displaying current action, target app, step count, and Stop/Pause controls.
 public struct ComputerControlPanelView: View {
     public let statusText: String
@@ -413,16 +430,20 @@ public final class ComputerControlPanelController: ObservableObject {
     }
 
     private func updateHighlightOverlay() {
-        guard feedbackState.targetFrame != nil || feedbackState.targetPoint != nil else {
+        guard let target = feedbackState.targetFrame.map({ CGPoint(x: $0.midX, y: $0.midY) }) ?? feedbackState.targetPoint else {
             hideHighlight()
             return
         }
-        guard let screen = NSScreen.main else { return }
-        let window = highlightWindow ?? TargetHighlightOverlayPanel(contentRect: screen.frame)
+        // The target is in global coordinates (top-left of the primary display, y down); cover the display it's on.
+        let frames = NSScreen.screens.map(\.frame)
+        guard let placement = HighlightPlacement(target: target, screenFrames: frames) else { return }
+        let screenFrame = frames[placement.screenIndex]
+        let window = highlightWindow ?? TargetHighlightOverlayPanel(contentRect: screenFrame)
         highlightWindow = window
-        window.setFrame(screen.frame, display: false)
+        window.setFrame(screenFrame, display: false)
         window.contentView = NSHostingView(
-            rootView: TargetHighlightView(frameRect: feedbackState.targetFrame, point: feedbackState.targetPoint)
+            rootView: TargetHighlightView(frameRect: feedbackState.targetFrame.map { $0.offsetBy(dx: -placement.origin.x, dy: -placement.origin.y) },
+                                          point: feedbackState.targetPoint.map { CGPoint(x: $0.x - placement.origin.x, y: $0.y - placement.origin.y) })
         )
         if !window.isVisible {
             window.orderFrontRegardless()
