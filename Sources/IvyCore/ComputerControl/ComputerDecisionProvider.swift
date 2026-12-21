@@ -207,6 +207,15 @@ public protocol ComputerDecisionProviding: Sendable {
 public final class GeminiComputerDecisionProvider: ComputerDecisionProviding, Sendable {
     private let provider: any ModelProvider
     public static let maxDecisions = 20
+    /// What one step may send about the screen and the steps before it: element lines up to this many characters
+    /// in total, the most recent history items, each history field shortened, and at most this many ids per kind
+    /// of change.
+    static let elementTextBudget = 6_000
+    static let historyItems = 10
+    static let historyFieldLength = 200
+    static let changeIDs = 20
+    /// The previous step's observation, for "changes since the last step". Same session only.
+    private let previous = OSAllocatedUnfairLock<DesktopObservation?>(initialState: nil)
 
     public init(provider: any ModelProvider) {
         self.provider = provider
@@ -223,12 +232,17 @@ public final class GeminiComputerDecisionProvider: ComputerDecisionProviding, Se
             throw ComputerDecisionError.decisionLimitExceeded(max: Self.maxDecisions)
         }
         let systemPrompt = Self.systemPrompt
+        let before = previous.withLock { last -> DesktopObservation? in
+            defer { last = observation }
+            return last?.sessionID == observation.sessionID ? last : nil
+        }
         let userPrompt = Self.buildPrompt(
             goal: goal,
             scope: scope,
             observation: observation,
             history: history,
-            tools: availableTools
+            tools: availableTools,
+            previous: before
         )
 
         let toolWrappers = availableTools.isEmpty ? nil : [ToolDeclarationWrapper(functionDeclarations: availableTools)]
@@ -269,7 +283,8 @@ public final class GeminiComputerDecisionProvider: ComputerDecisionProviding, Se
         scope: ComputerControlScope,
         observation: DesktopObservation,
         history: [ComputerActionHistoryItem],
-        tools: [FunctionDeclaration]
+        tools: [FunctionDeclaration],
+        previous: DesktopObservation? = nil
     ) -> String {
         var lines: [String] = []
         lines.append("Goal: \(SecretRedactor.redact(goal))")
@@ -291,21 +306,62 @@ public final class GeminiComputerDecisionProvider: ComputerDecisionProviding, Se
         if observation.elements.isEmpty {
             lines.append("(No accessible elements discovered in current window)")
         } else {
+            var used = 0
+            var shown = 0
             for el in observation.elements.prefix(80) {
-                lines.append(UntrustedPageSecurity.formatElementForPrompt(el))
+                let line = UntrustedPageSecurity.formatElementForPrompt(el)
+                guard used + line.count <= elementTextBudget else { break }
+                lines.append(line)
+                used += line.count
+                shown += 1
             }
+            if shown < observation.elements.count {
+                lines.append("(\(observation.elements.count - shown) more elements not shown)")
+            }
+        }
+
+        if let previous {
+            lines.append("\n" + changes(from: previous, to: observation))
         }
 
         if !history.isEmpty {
             lines.append("\nAction History:")
-            for item in history {
+            if history.count > historyItems {
+                lines.append("(\(history.count - historyItems) earlier steps not shown)")
+            }
+            for item in history.suffix(historyItems) {
                 let status = item.succeeded ? "SUCCESS" : "FAILED"
-                lines.append("Step \(item.stepNumber): [\(item.toolName)] \(item.summary) -> \(status): \(SecretRedactor.redact(item.result))")
+                lines.append("Step \(item.stepNumber): [\(item.toolName)] \(clip(item.summary)) -> \(status): \(clip(SecretRedactor.redact(item.result)))")
             }
         }
 
         lines.append("\nChoose exactly ONE next action.")
         return lines.joined(separator: "\n")
+    }
+
+    static func clip(_ text: String) -> String {
+        let line = UntrustedPageSecurity.singleLine(text)
+        return line.count > historyFieldLength ? String(line.prefix(historyFieldLength - 1)) + "…" : line
+    }
+
+    /// "Changes since the last step: added [...], removed [...], changed [...]" by element id, or "none".
+    static func changes(from old: DesktopObservation, to new: DesktopObservation) -> String {
+        let before = Dictionary(old.elements.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let after = Dictionary(new.elements.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let added = new.elements.map(\.id).filter { before[$0] == nil }
+        let removed = old.elements.map(\.id).filter { after[$0] == nil }
+        let changed = new.elements.filter { element in
+            guard let was = before[element.id] else { return false }
+            return was.title != element.title || was.value != element.value
+                || was.isFocused != element.isFocused || was.isEnabled != element.isEnabled
+        }.map(\.id)
+        func list(_ name: String, _ ids: [String]) -> String? {
+            guard !ids.isEmpty else { return nil }
+            let shown = ids.prefix(changeIDs).joined(separator: ", ")
+            return "\(name) [\(shown)\(ids.count > changeIDs ? ", +\(ids.count - changeIDs) more" : "")]"
+        }
+        let parts = [list("added", added), list("removed", removed), list("changed", changed)].compactMap { $0 }
+        return "Changes since the last step: " + (parts.isEmpty ? "none" : parts.joined(separator: ", "))
     }
 
     private struct DecisionPayload: Decodable {

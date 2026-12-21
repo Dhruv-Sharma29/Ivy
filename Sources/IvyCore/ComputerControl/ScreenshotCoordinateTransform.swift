@@ -205,9 +205,9 @@ public enum UntrustedPageSecurity {
     public static func formatElementForPrompt(_ element: UIElementSnapshot) -> String {
         var desc = "- [\(element.id)] \(singleLine(element.role))"
         if let t = element.title.map(singleLine), !t.isEmpty {
-            let assessment = analyzeText(t)
-            let safeTitle = assessment.containsSuspiciousContent ? untrusted(t) : t
-            desc += " title=\"\(safeTitle)\""
+            // Like the value: shortened before wrapping, assessed whole.
+            let shown = t.count > 80 ? String(t.prefix(79)) + "…" : t
+            desc += " title=\"\(analyzeText(t).containsSuspiciousContent ? untrusted(shown) : shown)\""
         }
         if let v = element.value.map(singleLine), !v.isEmpty {
             // Shortened before wrapping, so a long value keeps its closing tag; assessed whole, so text past the cut still counts.
