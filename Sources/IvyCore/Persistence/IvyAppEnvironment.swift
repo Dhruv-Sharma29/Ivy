@@ -110,7 +110,11 @@ public final class IvyAppEnvironment {
         let workspaces = WorkspaceModel(store: workspaceStore, scope: workspaceScope, git: gitRunner)
         self.workspaces = workspaces
         self.screenGeometry = screenGeometry
-        let provider = modelProvider ?? GeminiModelProvider(client: geminiClient, credentials: credentials)
+        let selectable = modelProvider == nil
+            ? SelectableModelProvider(gemini: GeminiModelProvider(client: geminiClient, credentials: credentials),
+                                      onDevice: OnDeviceModelProvider(), choice: settings.settings.modelChoice)
+            : nil
+        let provider: any ModelProvider = modelProvider ?? selectable!
         let desktopSession = ComputerControlSession()
         let observation = desktopObservation ?? DesktopObservationProvider(traverser: SystemAccessibilityTreeTraverser(),
                                                                            apps: runningApplications)
@@ -290,6 +294,7 @@ public final class IvyAppEnvironment {
                     print("[LOGIN] couldn't change the login item: \(error.localizedDescription)")
                 }
             }
+            selectable?.choice = new.modelChoice
             brain?.persistsHistory = new.persistConversationHistory
             brain?.savesVoiceTranscripts = new.persistConversationHistory
             wakeWord?.setEnabled(new.wakeWordEnabled)

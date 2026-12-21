@@ -19,6 +19,8 @@ public struct IvySettings: Codable, Equatable, Sendable {
     public var wakeWordEnabled: Bool
     /// Spoken-style hint for Live (the voice itself is always Tavi). Applies at launch.
     public var voiceResponseLength: VoiceResponseLength
+    /// The model for text: chat, plans, titles, summaries, briefings and desktop steps. Voice stays on Gemini Live.
+    public var modelChoice: ModelChoice
     /// The v1.1 daily briefing. Read once, to seed the Morning briefing routine when there is no routine file yet;
     /// the routine's own on/off, time and steps decide after that. The old "Proactive Ivy" master switch and calendar
     /// heads-up fold into it: a briefing that was on behind a master switch that was off seeds switched off.
@@ -67,6 +69,7 @@ public struct IvySettings: Codable, Equatable, Sendable {
         pushToTalkShortcut: PushToTalkShortcut = .controlOptionSpace,
         wakeWordEnabled: Bool = false,
         voiceResponseLength: VoiceResponseLength = .normal,
+        modelChoice: ModelChoice = .gemini,
         proactiveBriefing: Bool = false,
         briefingMinutes: Int = 8 * 60 + 30,
         briefingIncludesCalendar: Bool = false,
@@ -84,6 +87,7 @@ public struct IvySettings: Codable, Equatable, Sendable {
         self.pushToTalkShortcut = pushToTalkShortcut
         self.wakeWordEnabled = wakeWordEnabled
         self.voiceResponseLength = voiceResponseLength
+        self.modelChoice = modelChoice
         self.proactiveBriefing = proactiveBriefing
         self.briefingMinutes = briefingMinutes
         self.briefingIncludesCalendar = briefingIncludesCalendar
@@ -100,7 +104,7 @@ public struct IvySettings: Codable, Equatable, Sendable {
 
     /// Everything that is saved. `legacyProactive` never is.
     private enum CodingKeys: String, CodingKey {
-        case persistConversationHistory, pushToTalkShortcut, wakeWordEnabled, voiceResponseLength, proactiveBriefing,
+        case persistConversationHistory, pushToTalkShortcut, wakeWordEnabled, voiceResponseLength, modelChoice, proactiveBriefing,
              briefingMinutes, briefingIncludesCalendar, headsUpCalendars, quietHoursEnabled, quietStartMinutes,
              quietEndMinutes, launchAtLogin, visionExcludedApps, companionEnabled, companionPlacement, onboardingCompleted
     }
@@ -128,6 +132,7 @@ public struct IvySettings: Codable, Equatable, Sendable {
         pushToTalkShortcut = other(.pushToTalkShortcut, d.pushToTalkShortcut)
         wakeWordEnabled = other(.wakeWordEnabled, d.wakeWordEnabled)
         voiceResponseLength = other(.voiceResponseLength, d.voiceResponseLength)
+        modelChoice = other(.modelChoice, d.modelChoice)
         // Files written since UI v2 have no master switch: only a v1.1 "off" folds the briefing off.
         let proactiveWasOn = (try? legacy.decodeIfPresent(Bool.self, forKey: .proactiveEnabled)) ?? true
         let remindersWereOn = (try? legacy.decodeIfPresent(Bool.self, forKey: .proactiveReminders)) ?? true

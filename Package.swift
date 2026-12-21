@@ -39,7 +39,9 @@ let package = Package(
                     "-Xlinker", "-sectcreate",
                     "-Xlinker", "__TEXT",
                     "-Xlinker", "__info_plist",
-                    "-Xlinker", "Sources/Ivy/Resources/Info.plist"
+                    "-Xlinker", "Sources/Ivy/Resources/Info.plist",
+                    // Apple's on-device model exists from macOS 26; Ivy still launches on 14 and 15 without it.
+                    "-Xlinker", "-weak_framework", "-Xlinker", "FoundationModels"
                 ])
             ]
         ),

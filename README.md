@@ -31,7 +31,7 @@ release is v1.0.0. Tests: 1,518 core and 149 UI tests passed on 2026-12-21
 - **What it does:** one shortcut, ⌃⌥Space, does both: hold it to talk (push-to-talk), or tap it to open Summon
   and type. You can show it your screen, and let it use Mac tools such as Calendar, Reminders, Notes, Finder,
   Mail drafts, git and the shell.
-- **Scope:** macOS 14 or later (the v1.0.0 release needs Apple silicon), running on Google's Gemini models. Most features exist only in
+- **Scope:** macOS 14 or later (the v1.0.0 release needs Apple silicon), running on Google's Gemini models, or for text, Apple's on-device model (macOS 26 or later). Most features exist only in
   source; the published v1.0.0 has voice, push-to-talk and approval cards.
 - **Proof:** offline tests with fakes for the network, microphone, Keychain and other apps; a
   [threat model](docs/06-threat-model.md) where every claim cites code or a test; a
@@ -89,6 +89,7 @@ apps. None of it has been through the hardware checklist yet. Per-feature detail
 | Memory of approved facts | Built | Offline and render tests |
 | Read-only email from Apple Mail | Built | Offline with synthetic mail. Not run against a real inbox |
 | On-screen companion with compact approvals | Built | Offline and render tests. Real dragging not checked |
+| Model choice: Gemini, or Apple's on-device model for text | Built | Offline, plus one live run of the on-device model on one M4 Mac (a reply and a proposed tool call). Quality not compared with Gemini |
 | Floating task panel, generated-file gallery, usage dashboard, own-model adapter | Not built | n/a |
 
 ## Screenshots
@@ -234,6 +235,7 @@ from Ivy's own approval card: granting Calendar access does not approve any cale
 | Accessibility | Moving windows, computer control |
 | Notifications | Reminders, follow-ups and the Morning briefing |
 
+With **On this Mac** chosen in Settings, text requests stay on the Mac; voice still goes to Gemini Live.
 Keys live in the Keychain. Saved history keeps text and short redacted tool notes, never images, audio or raw
 tool output. See [permissions and entitlements](docs/07-permissions-and-sandbox.md) and
 [persistence and security](docs/08-persistence-and-security.md).

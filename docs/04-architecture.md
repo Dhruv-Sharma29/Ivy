@@ -243,8 +243,13 @@ public struct GeminiAPIError: Codable, Sendable {
   `ModelRequest` carries history, prompt, optional tool declarations and purpose; credentials
   remain inside the adapter. `ModelTurnResponse` preserves tool parts and opaque signatures.
 - The Gemini adapter retains the existing REST transport, credential lookup and quota errors.
-  Voice recognition and playback remain independent. No runtime provider switch or history
-  transfer is introduced; an own-model HTTP adapter requires its actual API contract.
+  Voice recognition and playback remain independent. An own-model HTTP adapter requires its actual API contract.
+- Settings › Model picks Gemini or Apple's on-device model (`OnDeviceModelProvider`, macOS 26 or later; the
+  framework is weak-linked so macOS 14 and 15 still launch). `SelectableModelProvider` reads the choice per request,
+  so a switch applies to the next request. The on-device adapter starts a fresh session per request with earlier
+  turns as plain text, and declares Ivy's tools with schemas converted from theirs; a tool the model calls throws
+  instead of running, so the call returns as a proposal and goes through the dispatcher and SafetyGate like
+  Gemini's. When the conversation exceeds the model's context, it drops the older half and retries.
 - Capabilities are explicit. Text-only chat omits tools; unsupported image inputs and unexpected
   tool outputs fail visibly. Cancellation is checked before and after generation and before
   dispatch. Every tool still passes the existing dispatcher and SafetyGate.

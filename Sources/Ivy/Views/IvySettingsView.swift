@@ -85,6 +85,21 @@ struct IvySettingsView: View {
             }
 
             Section {
+                Picker("Model", selection: modelChoice) {
+                    Text("Gemini").tag(ModelChoice.gemini)
+                    Text("On this Mac").tag(ModelChoice.onDevice)
+                }
+                if settings.settings.modelChoice == .onDevice, let reason = OnDeviceModelProvider.unavailableReason {
+                    Label(reason, systemImage: "exclamationmark.triangle").foregroundStyle(IvyTheme.danger)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } header: {
+                Text("Model")
+            } footer: {
+                Text("Gemini reads images and handles longer tasks; it needs your key and sends requests to Google. On this Mac uses Apple's on-device model: no key, no daily limit and nothing leaves your Mac, but it is smaller and can't read images. Voice always uses Gemini.")
+            }
+
+            Section {
                 Toggle("Open Ivy at login", isOn: openAtLogin)
                 CredentialRow(key: .geminiAPIKey, credentials: environment.credentials) { environment.brain.refreshCredentialStatus() }
                 Button("Show Introduction") {
@@ -121,6 +136,7 @@ struct IvySettingsView: View {
     var voiceShortcut: Binding<PushToTalkShortcut> { $settings.settings.pushToTalkShortcut }
     var heyIvy: Binding<Bool> { $settings.settings.wakeWordEnabled }
     var spokenAnswerLength: Binding<VoiceResponseLength> { $settings.settings.voiceResponseLength }
+    var modelChoice: Binding<ModelChoice> { $settings.settings.modelChoice }
     var showOnScreen: Binding<Bool> { $settings.settings.companionEnabled }
     var quietHours: Binding<Bool> { $settings.settings.quietHoursEnabled }
     var quietStart: Binding<Int> { $settings.settings.quietStartMinutes }
