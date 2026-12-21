@@ -1,14 +1,6 @@
 import Foundation
 import Combine
 
-/// Whether Ivy shows in the Dock and ⌘-Tab. Mirrors `NSApplication.ActivationPolicy` without importing AppKit.
-public enum AppPresence: Equatable, Sendable {
-    /// Reserved for accessory panels; Ivy itself is a regular desktop app.
-    case accessory
-    /// A normal app: Dock icon, ⌘-Tab, menu bar.
-    case regular
-}
-
 /// Where the user is in the app: which conversation the main window shows, and whether that window is open.
 /// Closing a window keeps Ivy in the Dock, so it can be reopened like any other Mac app.
 @MainActor
@@ -18,7 +10,6 @@ public final class AppRouter: ObservableObject {
     /// A fresh identity also reveals Chat when the requested conversation is already selected.
     @Published public private(set) var chatNavigationID: UUID?
     @Published public private(set) var navigationError: String?
-    public let presence: AppPresence = .regular
 
     private var openMainWindows = 0
     public init() {}

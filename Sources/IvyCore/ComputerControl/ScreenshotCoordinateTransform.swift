@@ -6,8 +6,6 @@ public enum ScreenshotTransformError: Error, LocalizedError, Equatable, Sendable
     case coordinatesOutOfBounds(x: Double, y: Double)
     case nonFiniteCoordinates
     case pointOutsideWindow(x: Double, y: Double, windowFrame: CGRect)
-    case targetDisplaced(displacement: Double)
-    case invalidDisplayBounds
     case crossDisplayTargetingProhibited(point: CGPoint, displayBounds: CGRect)
 
     public var errorDescription: String? {
@@ -18,10 +16,6 @@ public enum ScreenshotTransformError: Error, LocalizedError, Equatable, Sendable
             return "Screenshot coordinates must be finite, valid numbers."
         case .pointOutsideWindow(let x, let y, let frame):
             return "Resolved screen point (\(Int(x)), \(Int(y))) falls outside target window bounds (\(Int(frame.origin.x)), \(Int(frame.origin.y)), \(Int(frame.width))x\(Int(frame.height)))."
-        case .targetDisplaced(let d):
-            return "Target window moved by \(Int(d))pt since capture; screenshot coordinates invalidated."
-        case .invalidDisplayBounds:
-            return "Specified display bounds are invalid or empty."
         case .crossDisplayTargetingProhibited(let pt, let bounds):
             return "Target point (\(Int(pt.x)), \(Int(pt.y))) falls outside authorized display bounds (\(Int(bounds.origin.x)), \(Int(bounds.origin.y)), \(Int(bounds.width))x\(Int(bounds.height)))."
         }
@@ -94,54 +88,6 @@ public struct ScreenshotCoordinateTransform: Equatable, Sendable, Codable {
         return globalPt
     }
 
-    /// Converts normalized [0.0...1.0] screenshot coordinates to global display points.
-    public func normalizedToGlobalPoint(normalizedPoint: CGPoint) throws -> CGPoint {
-        guard normalizedPoint.x.isFinite && normalizedPoint.y.isFinite else {
-            throw ScreenshotTransformError.nonFiniteCoordinates
-        }
-        guard normalizedPoint.x >= 0.0 && normalizedPoint.x <= 1.0 &&
-              normalizedPoint.y >= 0.0 && normalizedPoint.y <= 1.0 else {
-            throw ScreenshotTransformError.coordinatesOutOfBounds(x: normalizedPoint.x, y: normalizedPoint.y)
-        }
-
-        let pixelX = normalizedPoint.x * imageSize.width
-        let pixelY = normalizedPoint.y * imageSize.height
-        return try pixelToGlobalPoint(pixelPoint: CGPoint(x: pixelX, y: pixelY))
-    }
-
-    /// Converts global display points back to physical screenshot pixel coordinates (inverse transform).
-    public func globalToPixelPoint(globalPoint: CGPoint) throws -> CGPoint {
-        guard globalPoint.x.isFinite && globalPoint.y.isFinite else {
-            throw ScreenshotTransformError.nonFiniteCoordinates
-        }
-        let expandedWindow = windowFrame.insetBy(dx: -1.0, dy: -1.0)
-        guard expandedWindow.contains(globalPoint) else {
-            throw ScreenshotTransformError.pointOutsideWindow(x: globalPoint.x, y: globalPoint.y, windowFrame: windowFrame)
-        }
-
-        let winRelX = globalPoint.x - windowFrame.minX
-        let winRelY = globalPoint.y - windowFrame.minY
-        let pixelX = winRelX * scaleFactor
-        let pixelY = winRelY * scaleFactor
-
-        return CGPoint(x: pixelX, y: pixelY)
-    }
-
-    /// Verifies that the target window has not moved or resized materially since capture.
-    public func verifyWindowStability(currentWindowFrame: CGRect, maxDisplacement: Double = 10.0) throws {
-        let dx = currentWindowFrame.origin.x - windowFrame.origin.x
-        let dy = currentWindowFrame.origin.y - windowFrame.origin.y
-        let dw = currentWindowFrame.size.width - windowFrame.size.width
-        let dh = currentWindowFrame.size.height - windowFrame.size.height
-
-        let displacement = hypot(dx, dy)
-        let sizeChange = hypot(dw, dh)
-        let totalDelta = max(displacement, sizeChange)
-
-        guard totalDelta <= maxDisplacement else {
-            throw ScreenshotTransformError.targetDisplaced(displacement: totalDelta)
-        }
-    }
 }
 
 /// Security utility detecting adversarial webpage prompt injection and preserving goal isolation.

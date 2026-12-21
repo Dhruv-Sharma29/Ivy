@@ -103,18 +103,6 @@ struct IvyBrainTests {
         #expect(brain.errorMessage == nil)
     }
 
-    @Test("Status icon updates based on state")
-    @MainActor
-    func testStatusIconTransitions() async {
-        let mock = MockGeminiClient()
-        let brain = IvyBrain(client: mock, apiKey: "valid_key")
-        #expect(brain.statusIcon == "sparkle")
-
-        mock.errorToThrow = URLError(.timedOut)
-        await brain.send("Will fail")
-        #expect(brain.statusIcon == "exclamationmark.bubble")
-    }
-
     // MARK: - Phase 2A Function Calling & Tool Integration Tests
 
     @Test("IvyBrain executes functionCall, submits functionResponse, and delivers final model reply")
@@ -467,7 +455,6 @@ struct IvyBrainTests {
         #expect(brain.pendingConfirmation != nil)
         #expect(brain.pendingConfirmation?.toolName == "run_applescript")
         #expect(brain.pendingConfirmation?.detail == "beep 1")
-        #expect(brain.statusIcon == "exclamationmark.shield")
 
         brain.respondToPendingConfirmation(approved: true)
 

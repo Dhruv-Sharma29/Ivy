@@ -158,12 +158,4 @@ public final class ToolDispatcher: Sendable {
         }
     }
 
-    /// Dispatches multiple FunctionCalls sequentially and collects their FunctionResponses.
-    public func dispatchAll(_ calls: [FunctionCall]) async -> [FunctionResponse] {
-        var responses: [FunctionResponse] = []
-        for call in calls {
-            responses.append(await dispatch(call))
-        }
-        return responses
-    }
 }

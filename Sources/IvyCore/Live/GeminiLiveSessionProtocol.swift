@@ -196,10 +196,6 @@ public final class MockGeminiLiveSession: GeminiLiveSession, @unchecked Sendable
         continuation?.finish(throwing: error)
     }
 
-    public func setSendToolResponsesError(_ error: Error?) {
-        state.withLock { $0.sendToolResponsesError = error }
-    }
-
     public func sendToolResponses(_ responses: [FunctionResponse]) async throws {
         let errorToThrow = state.withLock { s -> Error? in
             guard s.isConnected else {

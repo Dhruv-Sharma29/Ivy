@@ -14,38 +14,6 @@ struct PositiveLabel: View {
     }
 }
 
-/// One consistent surface and spacing rhythm for every Settings pane.
-struct SettingsCard<Content: View>: View {
-    let title: String
-    let symbol: String
-    var subtitle: String = ""
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: symbol)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(IvyTheme.sectionAccent)
-                    .frame(width: 32, height: 32)
-                    .background(IvyTheme.sectionAccent.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.headline)
-                    if !subtitle.isEmpty {
-                        Text(subtitle).font(.callout).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-            content
-        }
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .ivyGlass(cornerRadius: IvyTheme.cardRadius)
-    }
-}
-
 /// A native disclosure whose entire label row is a keyboard-accessible button.
 struct SettingsDisclosureStyle: DisclosureGroupStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -239,28 +207,6 @@ private struct SettingsChoiceButtonLabel: View {
             }
             .opacity(!isEnabled ? 0.5 : configuration.isPressed ? 0.7 : 1)
             .onHover { hovering = $0 }
-    }
-}
-
-/// Pickers and sliders share a label column; narrow containers reflow to stacked controls.
-struct SettingsControlRow<Content: View>: View {
-    let title: String
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 16) {
-                Text(title).frame(width: 140, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-                content.frame(minWidth: 220, maxWidth: .infinity, alignment: .leading)
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                Text(title)
-                content
-            }
-        }
-        .font(.body)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 3)
     }
 }
 

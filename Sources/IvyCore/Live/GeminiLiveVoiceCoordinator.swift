@@ -30,10 +30,6 @@ public enum VoiceSessionState: Equatable, Sendable {
         self == .toolConfirmation
     }
 
-    public var isToolExecution: Bool {
-        self == .toolExecution
-    }
-
     /// Content-free name for debug logs (error messages are omitted).
     var debugName: String {
         switch self {
@@ -1561,19 +1557,6 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
         guard let duration else { return "n/a" }
         let (seconds, attoseconds) = duration.components
         return "\(seconds * 1000 + attoseconds / 1_000_000_000_000_000)ms"
-    }
-
-    /// ponytail: peak-amplitude gate, not real VAD. It only timestamps end-of-speech for latency metrics,
-    /// so background noise skews numbers rather than behavior; swap for server input transcription if precision matters.
-    static func containsVoice(_ pcm: Data, threshold: Int16 = 1000) -> Bool {
-        let bytes = [UInt8](pcm)
-        var i = 0
-        while i + 1 < bytes.count {
-            let sample = Int16(bitPattern: UInt16(bytes[i]) | UInt16(bytes[i + 1]) << 8)
-            if sample > threshold || sample < -threshold { return true }
-            i += 2
-        }
-        return false
     }
 }
 

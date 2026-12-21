@@ -1023,23 +1023,6 @@ struct Phase3GeminiProtocolInvariantsTests {
         #expect(resp.resultMessage == "Opened Safari")
     }
 
-    @Test("62. Multiple tool calls preserve order")
-    func test62_multipleToolCallsPreserveOrder() async {
-        let mockWS = MockWorkspace()
-        mockWS.knownApps["safari.app"] = URL(fileURLWithPath: "/Applications/Safari.app")
-        mockWS.knownApps["notes.app"] = URL(fileURLWithPath: "/Applications/Notes.app")
-        let tool = OpenAppTool(workspace: mockWS)
-        let dispatcher = ToolDispatcher(registry: ToolRegistry(tools: [tool]))
-
-        let call1 = FunctionCall(name: "open_app", args: ["name": AnyCodable("Safari")], id: "c62-1")
-        let call2 = FunctionCall(name: "open_app", args: ["name": AnyCodable("Notes")], id: "c62-2")
-
-        let responses = await dispatcher.dispatchAll([call1, call2])
-        #expect(responses.count == 2)
-        #expect(responses[0].id == "c62-1")
-        #expect(responses[1].id == "c62-2")
-    }
-
     @Test("63. Tool-call retries do not duplicate functionResponse")
     @MainActor
     func test63_toolCallRetriesDoNotDuplicateFunctionResponse() async {

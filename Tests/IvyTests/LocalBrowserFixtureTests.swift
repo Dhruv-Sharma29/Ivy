@@ -202,26 +202,6 @@ struct LocalBrowserFixtureTests {
         #expect(resolved.y == 300)
     }
 
-    @Test("Window displacement invalidates visual target before click")
-    func windowDisplacementInvalidatesVisualTarget() async throws {
-        let session = ComputerControlSession()
-        let scope = ComputerControlScope(bundleIdentifier: "com.apple.Safari", isAuthorized: true)
-        guard case .success(let token) = session.start(goal: "Click canvas", scope: scope) else {
-            Issue.record("Failed to start session")
-            return
-        }
-
-        let initialFrame = CGRect(x: 100, y: 100, width: 1000, height: 800)
-        let originalObs = createBrowserObservation(sessionID: session.id, token: token, windowFrame: initialFrame)
-
-        // Window moves by 60pt (from 100, 100 to 160, 100)
-        let movedFrame = CGRect(x: 160, y: 100, width: 1000, height: 800)
-
-        #expect(throws: ScreenshotTransformError.self) {
-            try originalObs.visualMetadata!.transform.verifyWindowStability(currentWindowFrame: movedFrame)
-        }
-    }
-
     @Test("Browser scroll action validates within bounds and executes")
     func browserScrollExecution() async throws {
         let session = ComputerControlSession()

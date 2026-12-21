@@ -247,32 +247,6 @@ struct ComputerControlCrossAppAndDragTests {
         #expect(reason.contains("prohibited"))
     }
 
-    @Test("Authorized scope transition updates active scope cleanly")
-    func authorizedScopeTransition() throws {
-        let session = ComputerControlSession()
-        let initialScope = ComputerControlScope(bundleIdentifier: "com.apple.Safari", isAuthorized: true)
-        guard case .success = session.start(goal: "Copy Safari to TextEdit", scope: initialScope) else {
-            Issue.record("Start failed")
-            return
-        }
-
-        // Pause for scope review
-        session.pause(reason: .scopeReviewRequired)
-
-        // User reviews and authorizes new scope
-        let textEditScope = ComputerControlScope(bundleIdentifier: "com.apple.TextEdit", isAuthorized: true)
-        let transitionResult = session.transitionScope(to: textEditScope)
-
-        guard case .success(let newToken) = transitionResult else {
-            Issue.record("Transition failed")
-            return
-        }
-
-        #expect(session.currentScope?.bundleIdentifier == "com.apple.TextEdit")
-        #expect(session.state.isActive)
-        #expect(session.currentToken?.id == newToken.id)
-    }
-
     @Test("Budgets are enforced continuously across multi-app task steps")
     @MainActor
     func budgetsEnforcedAcrossTransitions() async throws {

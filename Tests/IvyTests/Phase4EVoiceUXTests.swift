@@ -600,13 +600,8 @@ struct Phase4EVoiceUXTests {
         await h.coordinator.stopSession()
     }
 
-    @Test("Voice gate and ms formatting helpers")
+    @Test("ms formatting and timeout message helpers")
     func metricHelpers() {
-        #expect(!GeminiLiveVoiceCoordinator.containsVoice(Data(repeating: 0, count: 64)))
-        #expect(!GeminiLiveVoiceCoordinator.containsVoice(Data([0x10, 0x00, 0xF0, 0xFF]))) // +16, -16
-        #expect(GeminiLiveVoiceCoordinator.containsVoice(Data([0x00, 0x40])))
-        #expect(GeminiLiveVoiceCoordinator.containsVoice(Data([0x00, 0xC0])))              // -16384
-        #expect(!GeminiLiveVoiceCoordinator.containsVoice(Data([0xFF])))                   // malformed odd byte
         #expect(GeminiLiveVoiceCoordinator.ms(.milliseconds(412)) == "412ms")
         #expect(GeminiLiveVoiceCoordinator.ms(nil) == "n/a")
         #expect(LiveError.timeout("x").localizedDescription.contains("timed out"))

@@ -533,10 +533,6 @@ public final class MockComputerInputDriver: ComputerInputDriving, @unchecked Sen
         state.withLock { $0.keyboardTargets }
     }
 
-    public func setFailure(_ error: ComputerInputError?) {
-        state.withLock { $0.shouldFailNext = error }
-    }
-
     public func clearEvents() {
         state.withLock { $0.recordedEvents.removeAll() }
     }

@@ -99,18 +99,6 @@ public final class IvyBrain: ObservableObject {
         geminiCredentialSource = credentials.source(for: .geminiAPIKey)
     }
 
-    public var statusIcon: String {
-        if pendingConfirmation != nil {
-            return "exclamationmark.shield"
-        } else if isThinking {
-            return "sparkle.magnifyingglass"
-        } else if errorMessage != nil {
-            return "exclamationmark.bubble"
-        } else {
-            return "sparkle"
-        }
-    }
-
     /// Responds to the currently pending confirmation request with the user's decision.
     /// If an optional request `id` is specified, it guarantees that only the matching pending confirmation is answered.
     public func respondToPendingConfirmation(id: UUID? = nil, approved: Bool) {

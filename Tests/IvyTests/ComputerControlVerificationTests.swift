@@ -152,24 +152,6 @@ struct ComputerControlVerificationTests {
 
     // MARK: - 3. Irreversible Action Classification Tests
 
-    @Test("Submit buttons and key chords identified as irreversible")
-    func irreversibleActionIdentification() {
-        let submitBtn = UIElementSnapshot(id: "submit_btn", role: "AXButton", title: "Submit Order", frame: CGRect(x: 10, y: 10, width: 80, height: 30))
-        let ordinaryBtn = UIElementSnapshot(id: "view_mode", role: "AXButton", title: "View Mode", frame: CGRect(x: 10, y: 10, width: 80, height: 30))
-
-        let clickSubmit = ComputerControlAction(kind: .click, target: .elementID("submit_btn"))
-        let clickOrdinary = ComputerControlAction(kind: .click, target: .elementID("view_mode"))
-        let keyReturn = ComputerControlAction(kind: .key, text: "Return")
-        let keyChar = ComputerControlAction(kind: .key, text: "A")
-        let scroll = ComputerControlAction(kind: .scroll, deltaX: 0, deltaY: 100)
-
-        #expect(IrreversibleActionClassifier.isIrreversible(action: clickSubmit, targetElement: submitBtn) == true)
-        #expect(IrreversibleActionClassifier.isIrreversible(action: clickOrdinary, targetElement: ordinaryBtn) == false)
-        #expect(IrreversibleActionClassifier.isIrreversible(action: keyReturn, targetElement: nil) == true)
-        #expect(IrreversibleActionClassifier.isIrreversible(action: keyChar, targetElement: nil) == false)
-        #expect(IrreversibleActionClassifier.isIrreversible(action: scroll, targetElement: nil) == false)
-    }
-
     // MARK: - 4. Stop Works While Model or Observation Waits Tests
 
     private final class DelayingDecisionProvider: ComputerDecisionProviding, Sendable {

@@ -123,23 +123,6 @@ struct ToolDispatcherTests {
         #expect(response.response["error"]?.stringValue?.contains("Missing required argument") == true)
     }
 
-    @Test("ToolDispatcher dispatches multiple calls sequentially")
-    func testDispatchAll() async {
-        let echo = MockEchoTool()
-        let registry = ToolRegistry(tools: [echo])
-        let dispatcher = ToolDispatcher(registry: registry)
-
-        let calls = [
-            FunctionCall(name: "echo_test", args: ["msg": "First"], id: "1"),
-            FunctionCall(name: "echo_test", args: ["msg": "Second"], id: "2")
-        ]
-
-        let responses = await dispatcher.dispatchAll(calls)
-        #expect(responses.count == 2)
-        #expect(responses[0].response["result"]?.stringValue == "Echo: First")
-        #expect(responses[1].response["result"]?.stringValue == "Echo: Second")
-    }
-
     @Test("ToolRegistry handles duplicate tool registration by overwriting with latest tool")
     func testDuplicateRegistration() {
         struct MockToolA: IvyTool, Sendable {

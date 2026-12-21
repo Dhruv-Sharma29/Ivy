@@ -59,7 +59,7 @@ struct ThemeTokenTests {
         }
     }
 
-    @Test("tokens resolve to the spec's values and risk keeps its old name")
+    @Test("tokens resolve to the spec's values")
     func tokenValues() throws {
         let light = try #require(NSAppearance(named: .aqua))
         let dark = try #require(NSAppearance(named: .darkAqua))
@@ -69,9 +69,6 @@ struct ThemeTokenTests {
         #expect(Self.close(Self.rgb(IvyTheme.sprout, dark), (0.16, 0.25, 0.19)))
         #expect(Self.close(Self.rgb(IvyTheme.indigo, light), (0.22, 0.33, 0.66)))
         #expect(Self.close(Self.rgb(IvyTheme.indigo, dark), (0.55, 0.67, 0.96)))
-        for appearance in [light, dark] {
-            #expect(Self.close(Self.rgb(IvyTheme.riskAmber, appearance), Self.rgb(IvyTheme.attention, appearance)))
-        }
         #expect(IvyTheme.cardRadius == 12)
         #expect(IvyTheme.bubbleRadius == 16)
     }
@@ -90,7 +87,7 @@ struct ThemeTokenTests {
                     .ivyGlass(cornerRadius: IvyTheme.cardRadius)
                     .overlay { RoundedRectangle(cornerRadius: IvyTheme.cardRadius).strokeBorder(IvyTheme.attention) }
                 Text("Settings row").font(IvyTheme.labelFont).foregroundStyle(.secondary)
-                SettingsCard(title: "Voice", symbol: "mic") {
+                VStack(alignment: .leading, spacing: 12) {
                     SettingsToggle(title: "\u{201C}Hey Ivy\u{201D}", detail: "Listen on-device for the wake word.",
                                    isOn: .constant(true))
                     SettingsChoiceCards(title: "Answer length", detail: "How much Ivy says.", selection: .constant(1),

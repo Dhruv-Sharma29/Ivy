@@ -44,12 +44,6 @@ public struct HotkeyShortcut: Sendable, Equatable, Hashable {
         keyCode: 47, // kVK_ANSI_Period
         modifiers: [.control, .option, .command]
     )
-
-    /// Modifier-only Push-to-Talk chord: Option + Control (requires Accessibility permission)
-    public static let optionControlChord = HotkeyShortcut(
-        keyCode: nil,
-        modifiers: [.option, .control]
-    )
 }
 
 /// Errors related to global hotkey registration and lifecycle.

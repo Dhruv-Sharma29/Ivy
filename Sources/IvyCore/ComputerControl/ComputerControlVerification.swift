@@ -27,41 +27,6 @@ public enum ActionVerificationResult: Error, LocalizedError, Equatable, Sendable
     }
 }
 
-/// Helper classifying whether an action is irreversible or state-altering, prohibiting blind automatic retries.
-public enum IrreversibleActionClassifier {
-    private static let sensitiveKeyCodes: Set<String> = [
-        "return", "enter", "space", "delete", "backspace", "escape"
-    ]
-
-    private static let sensitiveKeywords: Set<String> = [
-        "submit", "send", "buy", "pay", "purchase", "delete", "remove",
-        "confirm", "apply", "save", "order", "install", "publish", "post"
-    ]
-
-    /// Determines if an action carries irreversible side-effects that must never be auto-retried after uncertain timeouts.
-    public static func isIrreversible(action: ComputerControlAction, targetElement: UIElementSnapshot?) -> Bool {
-        switch action.kind {
-        case .key:
-            if let key = action.text?.lowercased(), sensitiveKeyCodes.contains(key) {
-                return true
-            }
-            return false
-        case .type:
-            // Typing into a field alters document/field state
-            return true
-        case .click:
-            if let title = targetElement?.title?.lowercased() {
-                for kw in sensitiveKeywords {
-                    if title.contains(kw) { return true }
-                }
-            }
-            return false
-        case .drag, .scroll, .move, .observe:
-            return false
-        }
-    }
-}
-
 /// Verifies whether executed computer control actions produced their intended effects by comparing pre- and post-observations.
 public enum ComputerActionVerifier {
     /// Maximum allowed displacement in points before a target is considered to have moved materially.

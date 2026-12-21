@@ -112,8 +112,6 @@ struct IvySettingsView: View {
         .frame(minWidth: 560, idealWidth: 620, minHeight: 480, idealHeight: 720)
         .tint(IvyTheme.ivy)
         .navigationTitle("Ivy Settings")
-        // Set on the window itself too: bridging the navigation title can lag under load, leaving "Untitled".
-        .background(WorkspaceWindowReader { $0.title = "Ivy Settings" })
         .onAppear { calendarsText = settings.settings.headsUpCalendars.joined(separator: ", ") }
         .accessibilityIdentifier("ivy.settings")
     }

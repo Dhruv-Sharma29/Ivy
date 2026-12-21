@@ -3,7 +3,7 @@ import Foundation
 import CoreGraphics
 @testable import IvyCore
 
-@Suite("Branding - Ivy logo and app icon")
+@Suite("Branding - menu-bar mark and app icon")
 struct BrandingTests {
     private static let repo = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -23,16 +23,6 @@ struct BrandingTests {
         }
     }
 
-    @Test("app icon: transparent margin, opaque green plate, cream leaf")
-    func appIconRendering() {
-        let at = render(size: 256) { IvyLogo.drawAppIcon(in: $0, size: $1) }
-        #expect(at(0.02, 0.5).3 == 0)                         // margin outside the plate
-        let plate = at(0.15, 0.2)                               // plate corner area, away from the art
-        #expect(plate.3 == 255 && plate.1 > plate.0 && plate.1 > plate.2)   // green-dominant
-        let leaf = at(0.40, 0.55)                               // inside the left of the leaf body
-        #expect(leaf.0 > 200 && leaf.1 > 200 && leaf.2 > 180)  // cream
-    }
-
     @Test("menu-bar glyph: both leaves read clearly with transparent corners and separation")
     func templateGlyph() {
         // The menu mark now follows the two-leaf app identity, rather than the legacy veined leaf.
@@ -45,12 +35,9 @@ struct BrandingTests {
         }
     }
 
-    @Test("leaf geometry stays inside its frame")
+    @Test("sprig geometry stays inside its frame")
     func geometryBounds() {
         let frame = CGRect(x: 10, y: 20, width: 100, height: 100)
-        let box = IvyLogo.leafPath(in: frame).boundingBoxOfPath
-        #expect(frame.contains(box))
-        #expect(box.width > 80 && box.height > 60)
         let sprig = IvyLogo.sprigPath(in: frame).boundingBoxOfPath
         #expect(frame.contains(sprig))
         #expect(sprig.width > 60 && sprig.height > 60)

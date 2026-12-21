@@ -48,11 +48,6 @@ struct ScreenshotCoordinateTransformTests {
         let globalCenter = try transform.pixelToGlobalPoint(pixelPoint: CGPoint(x: 1000, y: 800))
         #expect(globalCenter.x == 550)
         #expect(globalCenter.y == 500)
-
-        // Inverse mapping
-        let inversePixel = try transform.globalToPixelPoint(globalPoint: globalCenter)
-        #expect(inversePixel.x == 1000)
-        #expect(inversePixel.y == 800)
     }
 
     @Test("Secondary display with negative origin coordinate conversion")
@@ -73,32 +68,6 @@ struct ScreenshotCoordinateTransformTests {
         let globalPt = try transform.pixelToGlobalPoint(pixelPoint: CGPoint(x: 600, y: 400))
         #expect(globalPt.x == -1200)
         #expect(globalPt.y == 350)
-
-        // Inverse mapping
-        let inverse = try transform.globalToPixelPoint(globalPoint: globalPt)
-        #expect(inverse.x == 600)
-        #expect(inverse.y == 400)
-    }
-
-    @Test("Normalized coordinate conversion [0.0...1.0]")
-    func normalizedCoordinateConversion() throws {
-        let windowFrame = CGRect(x: 200, y: 300, width: 800, height: 600)
-        let imageSize = CGSize(width: 1600, height: 1200)
-        let transform = ScreenshotCoordinateTransform(
-            windowFrame: windowFrame,
-            imageSize: imageSize,
-            scaleFactor: 2.0
-        )
-
-        // Normalized (0.5, 0.5) -> Global center (600, 600)
-        let center = try transform.normalizedToGlobalPoint(normalizedPoint: CGPoint(x: 0.5, y: 0.5))
-        #expect(center.x == 600)
-        #expect(center.y == 600)
-
-        // Normalized (0.0, 0.0) -> Top-left (200, 300)
-        let topLeft = try transform.normalizedToGlobalPoint(normalizedPoint: CGPoint(x: 0.0, y: 0.0))
-        #expect(topLeft.x == 200)
-        #expect(topLeft.y == 300)
     }
 
     @Test("Out of bounds and non-finite pixel coordinates are rejected")
@@ -129,36 +98,6 @@ struct ScreenshotCoordinateTransformTests {
         // Infinite coordinates
         #expect(throws: ScreenshotTransformError.self) {
             try transform.pixelToGlobalPoint(pixelPoint: CGPoint(x: Double.infinity, y: 200))
-        }
-    }
-
-    @Test("Window displacement exceeding threshold invalidates screenshot coordinates")
-    func windowDisplacementDetection() throws {
-        let windowFrame = CGRect(x: 100, y: 100, width: 800, height: 600)
-        let imageSize = CGSize(width: 1600, height: 1200)
-        let transform = ScreenshotCoordinateTransform(
-            windowFrame: windowFrame,
-            imageSize: imageSize,
-            scaleFactor: 2.0
-        )
-
-        // Stable window: displacement 0 -> passes
-        try transform.verifyWindowStability(currentWindowFrame: windowFrame)
-
-        // Minor jitter <= 10pt (e.g. 5pt move) -> passes
-        let jitterFrame = CGRect(x: 103, y: 104, width: 800, height: 600)
-        try transform.verifyWindowStability(currentWindowFrame: jitterFrame, maxDisplacement: 10.0)
-
-        // Material move: 50pt displacement -> throws targetDisplaced
-        let movedFrame = CGRect(x: 150, y: 100, width: 800, height: 600)
-        #expect(throws: ScreenshotTransformError.self) {
-            try transform.verifyWindowStability(currentWindowFrame: movedFrame, maxDisplacement: 10.0)
-        }
-
-        // Material resize: 100pt resize -> throws targetDisplaced
-        let resizedFrame = CGRect(x: 100, y: 100, width: 900, height: 600)
-        #expect(throws: ScreenshotTransformError.self) {
-            try transform.verifyWindowStability(currentWindowFrame: resizedFrame, maxDisplacement: 10.0)
         }
     }
 

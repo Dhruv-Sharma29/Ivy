@@ -48,10 +48,6 @@ public final class MockLiveAudioPlayer: LiveAudioPlayerProtocol, @unchecked Send
         state.withLock { $0.playError = error }
     }
 
-    public func setAutoDrain(_ autoDrain: Bool) {
-        state.withLock { $0.autoDrain = autoDrain }
-    }
-
     public func playChunk(_ data: Data) async throws {
         let errorToThrow = state.withLock { s -> Error? in
             if let error = s.playError {

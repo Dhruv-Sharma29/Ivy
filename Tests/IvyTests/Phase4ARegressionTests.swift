@@ -120,7 +120,6 @@ struct Phase4ARegressionTests {
 
         #expect(brain.pendingConfirmation != nil)
         #expect(brain.pendingConfirmation?.toolName == "run_shell")
-        #expect(brain.statusIcon == "exclamationmark.shield")
 
         if let pending = brain.pendingConfirmation {
             brain.respondToPendingConfirmation(id: pending.id, approved: true)

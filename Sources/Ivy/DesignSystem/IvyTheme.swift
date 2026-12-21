@@ -20,7 +20,6 @@ enum IvyTheme {
     static let surface = adaptive(light: (1.0, 1.0, 1.0), dark: (0.15, 0.16, 0.18))
     static let sidebar = adaptive(light: (0.94, 0.95, 0.96), dark: (0.13, 0.14, 0.16))
     static let sectionAccent = moss
-    static let riskAmber = attention
     /// Error text and symbols: 4.5:1 or more on canvas and surface, where system red is 3.57:1 on white.
     static let danger = adaptive(light: (0.72, 0.11, 0.11), dark: (1.0, 0.50, 0.47))
     /// Destructive buttons only; text and status use `danger`.

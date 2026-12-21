@@ -452,7 +452,7 @@ struct LayoutTests {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let fixture = VStack(alignment: .leading, spacing: 20) {
             Text("Ivy").font(.largeTitle.weight(.semibold))
-            SettingsCard(title: "Everyday assistance", symbol: "sparkles", subtitle: "Clear text on a native glass surface.") {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Button("Research") {}.ivyGlassButtonStyle()
                     Button("Send") {}.ivyGlassButtonStyle(prominent: true)
@@ -483,44 +483,6 @@ struct LayoutTests {
         }
     }
 
-    @Test("settings controls keep one aligned column and reflow at narrow widths")
-    func controlAlignment() async throws {
-        let directory = URL(fileURLWithPath: "/private/tmp/ivy-ui-review")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        for width in [CGFloat(300), 560] {
-            let frames = OSAllocatedUnfairLock(initialState: [String: CGRect]())
-            let rows = VStack(spacing: 20) {
-                ForEach(["Pause tolerance", "Answer length", "Speed"], id: \.self) { title in
-                    SettingsControlRow(title: title) {
-                        SettingsSegmentedPicker(title: title, selection: .constant(1),
-                            options: title == "Answer length" ? [(0, "Brief"), (1, "Balanced"), (2, "Detailed")] : [(0, "Short"), (1, "Normal"), (2, "Long")])
-                        .background {
-                            GeometryReader { geometry in
-                                Color.clear.preference(key: ControlFrames.self,
-                                                       value: [title: geometry.frame(in: .named("controls"))])
-                            }
-                        }
-                    }
-                }
-            }
-            .coordinateSpace(name: "controls")
-            .onPreferenceChange(ControlFrames.self) { value in frames.withLock { $0 = value } }
-            try await snapshot(rows, scheme: .light, size: NSSize(width: width, height: 260),
-                               url: directory.appendingPathComponent("alignment-\(Int(width)).png"))
-            let measured = frames.withLock { $0 }
-            #expect(measured.count == 3)
-            let first = try #require(measured["Pause tolerance"])
-            for frame in measured.values {
-                #expect(abs(frame.minX - first.minX) < 1, "all controls must start at the same column")
-                #expect(abs(frame.width - first.width) < 1, "different labels must not change picker width")
-                #expect(abs(frame.height - first.height) < 1, "all pickers must have the same height")
-                #expect(frame.minX >= 0 && frame.maxX <= width + 1, "controls must stay inside the window")
-                #expect(frame.width >= 200 && frame.height >= 18)
-            }
-            #expect(width == 300 ? first.minX < 1 : first.minX >= 140, "narrow rows must stack their label above the control")
-        }
-    }
-
     @Test("Voice preference cards save selections, support bounded arrow navigation and reflow")
     func voiceChoiceCards() async throws {
         let store = LayoutSettingsStore()
@@ -545,8 +507,7 @@ struct LayoutTests {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         for scheme in [ColorScheme.light, .dark] {
             for width in [CGFloat(300), 600] {
-                try await snapshot(SettingsCard(title: "Live conversation", symbol: "waveform",
-                    subtitle: "Choose how Ivy speaks during a voice session.") {
+                try await snapshot(VStack(alignment: .leading, spacing: 12) {
                         SettingsChoiceCards(title: "Pause tolerance", detail: "How long Ivy waits when you pause.",
                             selection: .constant(VoicePatience.normal),
                             options: [(.short, "Short", "Quick turns"), (.normal, "Normal", "Natural pauses"), (.long, "Long", "More time to think")])

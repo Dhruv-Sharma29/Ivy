@@ -1377,15 +1377,16 @@ struct PushToTalkReleaseRecoveryTests {
     @Test("Shortcut inspection detects key-first and modifier-first release without extra permission")
     func physicalChordState() {
         let ptt = HotkeyShortcut.defaultPushToTalk
+        let modifierOnly = HotkeyShortcut(keyCode: nil, modifiers: [.option, .control])
         // The default is ⌃⌥Space (macOS 27 gives ⌘⇧Space to Apple Intelligence).
         #expect(SystemGlobalHotkeyManager.shortcutHeld(ptt, keyIsDown: true, flags: [.maskControl, .maskAlternate]))
         #expect(!SystemGlobalHotkeyManager.shortcutHeld(ptt, keyIsDown: false, flags: [.maskControl, .maskAlternate]))
         #expect(!SystemGlobalHotkeyManager.shortcutHeld(ptt, keyIsDown: true, flags: [.maskAlternate]))
         #expect(!SystemGlobalHotkeyManager.shortcutHeld(ptt, keyIsDown: true, flags: [.maskControl]))
         #expect(SystemGlobalHotkeyManager.shortcutHeld(ptt, keyIsDown: true, flags: [.maskControl, .maskAlternate, .maskAlphaShift]))
-        #expect(SystemGlobalHotkeyManager.shortcutHeld(.optionControlChord, keyIsDown: false, flags: [.maskAlternate, .maskControl]))
-        #expect(!SystemGlobalHotkeyManager.shortcutHeld(.optionControlChord, keyIsDown: true, flags: [.maskAlternate]))
-        #expect(!SystemGlobalHotkeyManager.shortcutHeld(.optionControlChord, keyIsDown: true, flags: [.maskAlternate, .maskControl, .maskShift]))
+        #expect(SystemGlobalHotkeyManager.shortcutHeld(modifierOnly, keyIsDown: false, flags: [.maskAlternate, .maskControl]))
+        #expect(!SystemGlobalHotkeyManager.shortcutHeld(modifierOnly, keyIsDown: true, flags: [.maskAlternate]))
+        #expect(!SystemGlobalHotkeyManager.shortcutHeld(modifierOnly, keyIsDown: true, flags: [.maskAlternate, .maskControl, .maskShift]))
     }
     #endif
 }

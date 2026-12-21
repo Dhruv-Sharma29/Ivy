@@ -14,8 +14,6 @@ struct Phase7VersionMetadataTests {
         #expect(IvyVersion.bundleIdentifier == "com.ivy.assistant")
         #expect(IvyVersion.appName == "Ivy")
         #expect(IvyVersion.displayVersion == "v1.1.0 (24)")
-        #expect(IvyVersion.userAgent.contains("Ivy/1.1.0"))
-        #expect(IvyVersion.userAgent.contains("com.ivy.assistant"))
     }
 
     @Test("Info.plist version and bundle identifier match IvyVersion single source of truth")

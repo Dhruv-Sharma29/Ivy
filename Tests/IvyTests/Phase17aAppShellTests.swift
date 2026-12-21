@@ -5,28 +5,24 @@ import Foundation
 @MainActor
 @Suite("Phase 17a - App router and Dock presence")
 struct Phase17aRouterTests {
-    @Test("Ivy stays in the Dock before launch, while open, and after the last window closes")
-    func presence() {
+    @Test("the main-window count tracks opens and closes, and a stray close never goes negative")
+    func windowCount() {
         let router = AppRouter()
-        #expect(router.presence == .regular)
         #expect(!router.isMainWindowOpen)
         router.mainWindowDidOpen()
         router.mainWindowDidOpen()
         router.mainWindowDidClose()
         #expect(router.isMainWindowOpen)
-        #expect(router.presence == .regular)
         router.mainWindowDidClose()
         #expect(!router.isMainWindowOpen)
-        #expect(router.presence == .regular)
         router.mainWindowDidClose()
         router.mainWindowDidOpen()
         #expect(router.isMainWindowOpen)
         router.mainWindowDidClose()
         #expect(!router.isMainWindowOpen, "a stray close cannot leave the window count negative")
-        #expect(router.presence == .regular)
     }
 
-    @Test("reopening a closed window never switches Ivy into accessory mode")
+    @Test("reopening a closed window keeps the open count right")
     func reopen() {
         let router = AppRouter()
         for _ in 0..<3 {
@@ -34,7 +30,6 @@ struct Phase17aRouterTests {
             #expect(router.isMainWindowOpen)
             router.mainWindowDidClose()
             #expect(!router.isMainWindowOpen)
-            #expect(router.presence == .regular)
         }
     }
 
@@ -88,12 +83,11 @@ struct Phase17aRouterTests {
         #expect(store.load(saved.id)?.messages.count == 1)
     }
 
-    @Test("the removed Dock preference still decodes, is dropped, and never changes desktop app presence")
+    @Test("the removed Dock preference still decodes and is dropped")
     func setting() throws {
         let old = try JSONDecoder().decode(IvySettings.self, from: Data(#"{"alwaysShowInDock": true, "wakeWordEnabled": true}"#.utf8))
         #expect(old.wakeWordEnabled)
         #expect(!String(decoding: try JSONEncoder().encode(old), as: UTF8.self).contains("alwaysShowInDock"))
-        #expect(AppRouter().presence == .regular)
     }
 }
 
