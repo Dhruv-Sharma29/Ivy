@@ -124,7 +124,7 @@ struct CommandBarSessionTests {
         let jpeg = try ImageProcessing.jpeg(image)
         let capturer = BarCapture(image: jpeg)
         let client = MockGeminiClient()
-        let environment = IvyAppEnvironment(settingsStore: UserDefaultsSettingsStore(defaults: try #require(UserDefaults(suiteName: UUID().uuidString))),
+        let environment = IvyAppEnvironment(settingsStore: UserDefaultsSettingsStore(defaults: try #require(scratchDefaults(suiteName: UUID().uuidString))),
             credentials: FixedCredentialProvider([.geminiAPIKey: "fixture"]), conversationStore: InMemoryConversationStore(),
             geminiClient: client, screenCapturer: capturer, visionPipeline: VisionPipeline(recognizer: BarRecognizer())) { _, _ in
             GeminiLiveVoiceCoordinator(session: MockGeminiLiveSession(), audioCapture: MockAudioCapture(), audioPlayer: MockLiveAudioPlayer())

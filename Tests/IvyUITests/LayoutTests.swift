@@ -909,7 +909,7 @@ struct LayoutTests {
             geminiClient: LayoutOfflineClient(), visionPipeline: VisionPipeline(recognizer: LayoutCropRecognizer())) { _, _ in
             GeminiLiveVoiceCoordinator(session: MockGeminiLiveSession(), audioCapture: MockAudioCapture(), audioPlayer: MockLiveAudioPlayer())
         }
-        let defaults = try #require(UserDefaults(suiteName: "ivy-layout-summon-" + UUID().uuidString))
+        let defaults = try #require(scratchDefaults(suiteName: "ivy-layout-summon-" + UUID().uuidString))
         let summon = SummonController(environment: environment, activity: ActivityModel(environment: environment, defaults: defaults),
                                       screenFrame: { nil })
         let session = summon.session

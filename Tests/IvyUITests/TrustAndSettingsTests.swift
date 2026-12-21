@@ -18,7 +18,7 @@ struct TrustAndSettingsTests {
     func snapshots() async throws {
         try FileManager.default.createDirectory(at: Self.review, withIntermediateDirectories: true)
         let fixture = try Fixture()
-        let defaults = try #require(UserDefaults(suiteName: "ivy-trust-ui-" + UUID().uuidString))
+        let defaults = try #require(scratchDefaults(suiteName: "ivy-trust-ui-" + UUID().uuidString))
         fixture.environment.proactive.routines.setEnabled(Routine.morningBriefingID, true)
         for scheme in [ColorScheme.light, .dark] {
             for section in TrustSection.allCases {
@@ -42,7 +42,7 @@ struct TrustAndSettingsTests {
     @Test("the last Trust section is restored the next time the window opens")
     func restoresSection() async throws {
         let fixture = try Fixture()
-        let defaults = try #require(UserDefaults(suiteName: "ivy-trust-ui-" + UUID().uuidString))
+        let defaults = try #require(scratchDefaults(suiteName: "ivy-trust-ui-" + UUID().uuidString))
         #expect(TrustWindowView(environment: fixture.environment, defaults: defaults).selection == .allowed)
         TrustWindowView(environment: fixture.environment, defaults: defaults).selection = .permissions
         #expect(defaults.string(forKey: TrustSection.storageKey) == TrustSection.permissions.rawValue)
@@ -88,7 +88,7 @@ struct TrustAndSettingsTests {
     @Test("Revoke in the Trust window still revokes, and the open list hears about it")
     func revoke() async throws {
         let fixture = try Fixture()
-        let defaults = try #require(UserDefaults(suiteName: "ivy-trust-ui-" + UUID().uuidString))
+        let defaults = try #require(scratchDefaults(suiteName: "ivy-trust-ui-" + UUID().uuidString))
         let trust = fixture.environment.trust
         let other = try #require(TrustPolicy.grantableCategory(tool: "calendar_event", arguments: [:]))
         trust.grant(other, level: .session, source: UUID())

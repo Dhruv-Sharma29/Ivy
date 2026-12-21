@@ -777,7 +777,7 @@ struct MemoryStorageTests {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("facts".utf8).write(to: url)
         let suite = "ivy.backup.memory." + UUID().uuidString
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(scratchDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let destination = try #require(try ReleaseDataBackup(directory: directory, defaults: defaults).prepare())
         #expect(try String(contentsOf: destination.appendingPathComponent("Memory/memory.json"), encoding: .utf8) == "facts")

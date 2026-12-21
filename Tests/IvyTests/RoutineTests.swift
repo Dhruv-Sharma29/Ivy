@@ -818,7 +818,7 @@ struct RoutineStoreTests {
             try Data(name.utf8).write(to: url)
         }
         let suite = "ivy.backup.routines." + UUID().uuidString
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(scratchDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let destination = try #require(try ReleaseDataBackup(directory: directory, defaults: defaults).prepare())
         #expect(try String(contentsOf: destination.appendingPathComponent("Trust/grants.json"), encoding: .utf8) == "Trust/grants.json")

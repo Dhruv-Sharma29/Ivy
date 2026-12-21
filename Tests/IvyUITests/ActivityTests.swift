@@ -65,7 +65,7 @@ struct ActivityTests {
             try taskStore.save(report)
         }
         let suite = "ivy-activity-" + UUID().uuidString
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(scratchDefaults(suiteName: suite))
         let environment = IvyAppEnvironment(
             settingsStore: ActivitySettingsStore(), credentials: FixedCredentialProvider([.geminiAPIKey: "fixture-not-a-real-key"]),
             conversationStore: store, geminiClient: ActivityApprovalClient(), taskPlanner: ActivityPlanner(), taskStore: taskStore,

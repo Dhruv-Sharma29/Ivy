@@ -9,7 +9,7 @@ private struct BackupFixture {
     init() throws {
         directory = URL(fileURLWithPath: "/private/tmp/ivy-backup-" + UUID().uuidString)
         suite = "ivy.backup.tests." + UUID().uuidString
-        defaults = try #require(UserDefaults(suiteName: suite))
+        defaults = try #require(scratchDefaults(suiteName: suite))
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
     }
     func write(_ text: String, _ name: String) throws {

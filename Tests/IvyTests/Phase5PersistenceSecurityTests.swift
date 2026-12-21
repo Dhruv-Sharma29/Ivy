@@ -161,7 +161,7 @@ struct Phase5CredentialTests {
 struct Phase5SettingsTests {
     private func freshDefaults() -> (UserDefaults, String) {
         let name = "ivy.tests.\(UUID().uuidString)"
-        return (UserDefaults(suiteName: name)!, name)
+        return (scratchDefaults(suiteName: name)!, name)
     }
 
     @Test("defaults when nothing is stored")
@@ -493,7 +493,7 @@ struct Phase5StartupTests {
         let dir = makeTemporaryDirectory()
         try Data("garbage".utf8).write(to: dir.appendingPathComponent("\(UUID().uuidString).json"))
         let name = "ivy.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name)!
+        let defaults = scratchDefaults(suiteName: name)!
         defer { defaults.removePersistentDomain(forName: name) }
         defaults.set(Data([0x00, 0x01]), forKey: UserDefaultsSettingsStore.storageKey)
 

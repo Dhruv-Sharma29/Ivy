@@ -281,7 +281,7 @@ private struct PresenceFixture {
 
     init() throws {
         _ = NSApplication.shared
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(scratchDefaults(suiteName: suite))
         environment = IvyAppEnvironment(settingsStore: PresenceSettingsStore(), credentials: FixedCredentialProvider([:]),
                                         conversationStore: FileConversationStore(directory: directory),
                                         geminiClient: PresenceOfflineClient()) { _, _ in

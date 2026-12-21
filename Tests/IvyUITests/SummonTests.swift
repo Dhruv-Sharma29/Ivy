@@ -321,7 +321,7 @@ private struct Fixture {
 
     init() throws {
         _ = NSApplication.shared
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(scratchDefaults(suiteName: suite))
         let (live, clock) = (self.live, self.clock)
         environment = IvyAppEnvironment(settingsStore: SummonSettingsStore(), credentials: FixedCredentialProvider([.geminiAPIKey: "fixture"]),
                                         conversationStore: TemporaryConversationStore(), geminiClient: client,

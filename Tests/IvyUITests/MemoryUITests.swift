@@ -117,7 +117,7 @@ struct MemoryUITests {
                                        audioPlayer: MockLiveAudioPlayer(), wakeWordDetector: MockWakeWordDetector())
         }
         try environment.memory.add(.goal, "ship D3", origin: .settings)
-        let defaults = try #require(UserDefaults(suiteName: "ivy-memory-ui-" + UUID().uuidString))
+        let defaults = try #require(scratchDefaults(suiteName: "ivy-memory-ui-" + UUID().uuidString))
         let trust = TrustWindowView(environment: environment, defaults: defaults)
         trust.selection = .memory
         let window = try await host(trust, size: NSSize(width: 900, height: 700))

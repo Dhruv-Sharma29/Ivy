@@ -461,7 +461,7 @@ struct Phase10VoiceSettingsTests {
         var s = IvySettings.defaults
         s.voiceResponseLength = .brief
         let suite = "ivy-tests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(scratchDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         try UserDefaultsSettingsStore(defaults: defaults).save(s)
         #expect(UserDefaultsSettingsStore(defaults: defaults).load() == s)

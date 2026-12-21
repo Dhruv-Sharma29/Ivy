@@ -133,7 +133,7 @@ struct AccessibilityPassTests {
     @Test("Review Approval… (⌘⇧Return) opens Activity on the approval and never answers it; it is off with nothing waiting")
     func reviewApprovalNeverApproves() async throws {
         let e = environment()
-        let defaults = try #require(UserDefaults(suiteName: "ivy-review-" + UUID().uuidString))
+        let defaults = try #require(scratchDefaults(suiteName: "ivy-review-" + UUID().uuidString))
         var shows = 0
         let model = ActivityModel(environment: e, defaults: defaults, onShow: { shows += 1 })
         let window = host(ActivityCommandButtons(.review, model: model, openActivity: {}))
@@ -167,7 +167,7 @@ struct AccessibilityPassTests {
     @Test("Summon's approval line takes ⌘⇧Return: it opens Activity and never approves")
     func summonApprovalShortcut() async throws {
         let e = environment()
-        let defaults = try #require(UserDefaults(suiteName: "ivy-summon-review-" + UUID().uuidString))
+        let defaults = try #require(scratchDefaults(suiteName: "ivy-summon-review-" + UUID().uuidString))
         var shows = 0
         let activity = ActivityModel(environment: e, defaults: defaults, onShow: { shows += 1 })
         let summon = SummonController(environment: e, activity: activity, screenFrame: { CGRect(x: -10_000, y: 0, width: 1_440, height: 900) })
@@ -189,7 +189,7 @@ struct AccessibilityPassTests {
     @Test("the Summon panel is titled for VoiceOver and stays borderless")
     func summonPanelTitle() async throws {
         let e = environment()
-        let defaults = try #require(UserDefaults(suiteName: "ivy-summon-title-" + UUID().uuidString))
+        let defaults = try #require(scratchDefaults(suiteName: "ivy-summon-title-" + UUID().uuidString))
         let summon = SummonController(environment: e, activity: ActivityModel(environment: e, defaults: defaults),
                                       screenFrame: { CGRect(x: -10_000, y: 0, width: 1_440, height: 900) })
         summon.show()
@@ -253,7 +253,7 @@ struct AccessibilityPassTests {
         #expect(applied.last == .accessory)
 
         // Trust: the window's appearance and closing.
-        let defaults = try #require(UserDefaults(suiteName: "ivy-trust-policy-" + UUID().uuidString))
+        let defaults = try #require(scratchDefaults(suiteName: "ivy-trust-policy-" + UUID().uuidString))
         let trust = host(TrustWindowView(environment: e, defaults: defaults, activationPolicy: policy), size: NSSize(width: 820, height: 600))
         try await waitFor { policy.openWindows == [.trust] }
         #expect(applied.last == .regular)
@@ -320,7 +320,7 @@ struct AccessibilityPassTests {
     func menuCommands() async throws {
         let workspaces = InMemoryWorkspaceStore()
         let e = environment(workspaces: workspaces)
-        let defaults = try #require(UserDefaults(suiteName: "ivy-menus-" + UUID().uuidString))
+        let defaults = try #require(scratchDefaults(suiteName: "ivy-menus-" + UUID().uuidString))
         let model = ActivityModel(environment: e, defaults: defaults)
         let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Caches/ivy-menu-workspace-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -364,7 +364,7 @@ struct AccessibilityPassTests {
     func findFocusesSearch() async throws {
         let e = environment()
         for headerField in [true, false] {
-            let defaults = try #require(UserDefaults(suiteName: "ivy-find-" + UUID().uuidString))
+            let defaults = try #require(scratchDefaults(suiteName: "ivy-find-" + UUID().uuidString))
             let model = ActivityModel(environment: e, defaults: defaults)
             let controller = NSHostingController(rootView: NavigationSplitView {
                 SidebarView(model: model, usesHeaderSearchField: headerField)
