@@ -1,13 +1,27 @@
-# Ivy
+<p align="center">
+  <img src="docs/assets/icon.png" width="128" height="128" alt="Ivy app icon: a pixel mascot face">
+</p>
 
-![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
-![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white)
-![SwiftUI](https://img.shields.io/badge/UI-SwiftUI-0A84FF)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![CI](https://github.com/Dhruv-Sharma29/Ivy/actions/workflows/ci.yml/badge.svg)](https://github.com/Dhruv-Sharma29/Ivy/actions/workflows/ci.yml)
+<h1 align="center">Ivy</h1>
 
-**Ivy is a native macOS assistant written in Swift 6 and SwiftUI that talks, sees your screen and uses Mac
-tools, and runs a risky action only after you click to approve it.**
+<p align="center">
+  A native macOS assistant written in Swift 6 and SwiftUI that talks, sees your screen and uses Mac tools,<br>
+  and runs a risky action only after you click to approve it.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white" alt="Swift 6">
+  <img src="https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white" alt="macOS 14+">
+  <img src="https://img.shields.io/badge/UI-SwiftUI-0A84FF" alt="SwiftUI">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT"></a>
+  <a href="https://github.com/Dhruv-Sharma29/Ivy/actions/workflows/ci.yml"><img src="https://github.com/Dhruv-Sharma29/Ivy/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/activity.png" width="100%" alt="Ivy's Activity window: a sidebar of conversations and tasks, and a conversation where Ivy confirms a focus hour on the calendar">
+</p>
+<p align="center"><sub>Activity, captured from the app in demo mode: invented conversations and a finished task, no
+personal data (<code>scripts/run-ivy-demo.sh</code>). What each part does: <a href="docs/01-using.md#the-activity-window">Using Ivy</a>.</sub></p>
 
 Status (2026-12-21): built and covered by offline tests; hardware acceptance has not started; the only published
 release is v1.0.0. Tests: 1,512 core and 149 UI tests passed on 2026-12-21
@@ -25,12 +39,6 @@ release is v1.0.0. Tests: 1,512 core and 149 UI tests passed on 2026-12-21
 
 **Built with:** Swift 6 (strict concurrency), SwiftUI and AppKit, Core ML, the Gemini REST and Live APIs. No
 third-party Swift packages.
-
-<p align="center">
-  <img src="docs/assets/screenshots/activity.png" width="720" alt="Ivy's Activity window: a sidebar of conversations and tasks, and a conversation where Ivy confirms a focus hour on the calendar">
-</p>
-<p align="center"><sub>Activity, captured from the app in demo mode: invented conversations and a finished task, no
-personal data (<code>scripts/run-ivy-demo.sh</code>). What each part does: <a href="docs/01-using.md#the-activity-window">Using Ivy</a>.</sub></p>
 
 ## How it works
 
@@ -52,12 +60,6 @@ it. The full path, with code citations, is in the
 [threat model's enforcement path](docs/06-threat-model.md#enforcement-path); the build spec is the
 [architecture doc](docs/04-architecture.md).
 
-<p align="center">
-  <img src="docs/assets/screenshots/companion-approval.png" width="280" alt="Ivy's pixel companion with an approval card for an AppleScript that opens YouTube in Safari, with Cancel and Do it buttons">
-</p>
-<p align="center"><sub>The companion asking before it runs a script. Rendered offline by the UI tests from fixture
-data. How cards work: <a href="docs/01-using.md#approval-cards">Using Ivy</a>.</sub></p>
-
 ## Results
 
 | What | Number | Source |
@@ -67,19 +69,6 @@ data. How cards work: <a href="docs/01-using.md#approval-cards">Using Ivy</a>.</
 | Launch to first frame | Median 272 ms over 6 runs, release build, one M4 Mac | [Performance audit](docs/verification/performance-audit.md) |
 | Idle CPU after the redraw fix | 0.25–0.33% in two short clean windows (target 0.5%; ≈3.5% before) | [Performance audit](docs/verification/performance-audit.md) |
 | Hardware checks run | 0 of 13 | [Hardware checklist](docs/verification/hardware-checklist.md) |
-
-<p align="center">
-  <img src="docs/assets/screenshots/task.png" width="720" alt="A finished task in Activity: the result, then a timeline of three completed steps">
-</p>
-<p align="center"><sub>A finished task: the result first, then each step. Demo mode, invented data. See
-<a href="docs/01-using.md#tasks">Tasks</a>.</sub></p>
-
-<p align="center">
-  <img src="docs/assets/screenshots/trust-memory.png" width="420" alt="Trust window, What Ivy remembers: three facts grouped as a project, a goal and a preference, each with Edit and Delete">
-  <img src="docs/assets/screenshots/settings.png" width="420" alt="Ivy Settings: five personality cards including Concierge, answer length, and Show Ivy on screen">
-</p>
-<p align="center"><sub>Trust › What Ivy remembers, and Settings with the five tones. Demo mode, invented data. See
-<a href="docs/01-using.md#settings-and-trust">Settings and Trust</a>.</sub></p>
 
 ## What it can do
 
@@ -101,6 +90,22 @@ apps. None of it has been through the hardware checklist yet. Per-feature detail
 | Read-only email from Apple Mail | Built | Offline with synthetic mail. Not run against a real inbox |
 | On-screen companion with compact approvals | Built | Offline and render tests. Real dragging not checked |
 | Floating task panel, generated-file gallery, usage dashboard, own-model adapter | Not built | n/a |
+
+## Screenshots
+
+All captured from the app in demo mode with invented data, except the approval card, which the UI tests render
+offline from fixture data. What each screen does: [Using Ivy](docs/01-using.md).
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/assets/screenshots/task.png" alt="A finished task in Activity: the result, then a timeline of three completed steps"><br><sub><a href="docs/01-using.md#tasks">A finished task: the result, then each step</a></sub></td>
+    <td align="center" width="50%"><img src="docs/assets/screenshots/companion-approval.png" width="240" alt="Ivy's pixel companion with an approval card for an AppleScript that opens YouTube in Safari, with Cancel and Do it buttons"><br><sub><a href="docs/01-using.md#approval-cards">The companion asking before it runs a script</a></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/assets/screenshots/trust-memory.png" alt="Trust window, What Ivy remembers: three facts grouped as a project, a goal and a preference, each with Edit and Delete"><br><sub><a href="docs/01-using.md#settings-and-trust">Trust › What Ivy remembers</a></sub></td>
+    <td align="center" width="50%"><img src="docs/assets/screenshots/settings.png" alt="Ivy Settings: five personality cards including Concierge, answer length, and Show Ivy on screen"><br><sub><a href="docs/01-using.md#settings-and-trust">Settings with the five tones</a></sub></td>
+  </tr>
+</table>
 
 ## Quick start
 
