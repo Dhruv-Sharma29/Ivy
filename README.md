@@ -27,10 +27,10 @@ release is v1.0.0. Tests: 1,512 core and 149 UI tests passed on 2026-12-21
 third-party Swift packages.
 
 <p align="center">
-  <img src="docs/assets/screenshots/companion-approval.png" width="280" alt="Ivy's pixel companion with an approval card for an AppleScript that opens YouTube in Safari, with Cancel and Do it buttons">
+  <img src="docs/assets/screenshots/activity.png" width="720" alt="Ivy's Activity window: a sidebar of conversations and tasks, and a conversation where Ivy confirms a focus hour on the calendar">
 </p>
-<p align="center"><sub>The companion asking before it runs a script. Rendered offline by the UI tests from fixture
-data, not captured from a live session. How cards work: <a href="docs/01-using.md#approval-cards">Using Ivy</a>.</sub></p>
+<p align="center"><sub>Activity, captured from the app in demo mode: invented conversations and a finished task, no
+personal data (<code>scripts/run-ivy-demo.sh</code>). What each part does: <a href="docs/01-using.md#the-activity-window">Using Ivy</a>.</sub></p>
 
 ## How it works
 
@@ -52,6 +52,12 @@ it. The full path, with code citations, is in the
 [threat model's enforcement path](docs/06-threat-model.md#enforcement-path); the build spec is the
 [architecture doc](docs/04-architecture.md).
 
+<p align="center">
+  <img src="docs/assets/screenshots/companion-approval.png" width="280" alt="Ivy's pixel companion with an approval card for an AppleScript that opens YouTube in Safari, with Cancel and Do it buttons">
+</p>
+<p align="center"><sub>The companion asking before it runs a script. Rendered offline by the UI tests from fixture
+data. How cards work: <a href="docs/01-using.md#approval-cards">Using Ivy</a>.</sub></p>
+
 ## Results
 
 | What | Number | Source |
@@ -63,11 +69,17 @@ it. The full path, with code citations, is in the
 | Hardware checks run | 0 of 13 | [Hardware checklist](docs/verification/hardware-checklist.md) |
 
 <p align="center">
-  <img src="docs/assets/screenshots/task-report.png" width="320" alt="A finished task in Activity: the result, then a timeline of six steps showing done, failed, skipped, stopped, waiting and running">
+  <img src="docs/assets/screenshots/task.png" width="720" alt="A finished task in Activity: the result, then a timeline of three completed steps">
 </p>
-<p align="center"><sub>A task's result and its step timeline. Rendered offline by the UI tests from fixture data.
-See <a href="docs/01-using.md#tasks">Tasks</a>.</sub></p>
-<!-- TODO: add captures from the running app once a demo profile with no personal data exists. -->
+<p align="center"><sub>A finished task: the result first, then each step. Demo mode, invented data. See
+<a href="docs/01-using.md#tasks">Tasks</a>.</sub></p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/trust-memory.png" width="420" alt="Trust window, What Ivy remembers: three facts grouped as a project, a goal and a preference, each with Edit and Delete">
+  <img src="docs/assets/screenshots/settings.png" width="420" alt="Ivy Settings: five personality cards including Concierge, answer length, and Show Ivy on screen">
+</p>
+<p align="center"><sub>Trust › What Ivy remembers, and Settings with the five tones. Demo mode, invented data. See
+<a href="docs/01-using.md#settings-and-trust">Settings and Trust</a>.</sub></p>
 
 ## What it can do
 
