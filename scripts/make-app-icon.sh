@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Packages the professional PNG used by the app into every macOS icon size.
+# Packages IvyAppIcon.png (drawn by make-app-icon-source.py) into every macOS icon size.
 # Re-run after updating IvyAppIcon.png; ordinary builds use the committed .icns.
 set -euo pipefail
 cd "$(dirname "$0")/.."
