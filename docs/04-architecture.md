@@ -250,6 +250,13 @@ public struct GeminiAPIError: Codable, Sendable {
   turns as plain text, and declares Ivy's tools with schemas converted from theirs; a tool the model calls throws
   instead of running, so the call returns as a proposal and goes through the dispatcher and SafetyGate like
   Gemini's. When the conversation exceeds the model's context, it drops the older half and retries.
+- For the on-device model, chat sends a compact persona (`IvyPersona.compactSystemPrompt`) with the owner's settings,
+  first-sentence tool descriptions, and the current time in the request rather than the system prompt. The system
+  prompt then stays the same between requests, so the adapter keeps a session preloaded for the next one (at launch,
+  on switching, and after each answer). On one M4 Mac this took a reply from 3–6 s to about 0.5–1 s when the tools
+  in play are unchanged; the first request with a new tool group still takes 2–5 s.
+- Dates: tools read the owner's own words when they name a clock time ("tomorrow at 10"), resolved on the Mac in its
+  time zone, and refuse a date more than 20 years away (`ToolValidation.parseCalendarDate`).
 - Capabilities are explicit. Text-only chat omits tools; unsupported image inputs and unexpected
   tool outputs fail visibly. Cancellation is checked before and after generation and before
   dispatch. Every tool still passes the existing dispatcher and SafetyGate.

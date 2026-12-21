@@ -281,6 +281,8 @@ public final class IvyAppEnvironment {
             Task { @MainActor [weak workspaces] in await workspaces?.refreshContext() }
         }
 
+        // On this Mac, the first message would otherwise wait while the model loads.
+        brain.prepareModel()
         var previous = settings.settings
         settingsSubscription = settings.$settings.sink { [weak self, weak brain, weak wakeWord] new in
             defer { previous = new }
@@ -294,7 +296,10 @@ public final class IvyAppEnvironment {
                     print("[LOGIN] couldn't change the login item: \(error.localizedDescription)")
                 }
             }
-            selectable?.choice = new.modelChoice
+            if selectable?.choice != new.modelChoice {
+                selectable?.choice = new.modelChoice
+                brain?.prepareModel()
+            }
             brain?.persistsHistory = new.persistConversationHistory
             brain?.savesVoiceTranscripts = new.persistConversationHistory
             wakeWord?.setEnabled(new.wakeWordEnabled)

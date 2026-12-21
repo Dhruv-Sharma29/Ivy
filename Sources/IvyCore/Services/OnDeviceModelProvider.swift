@@ -38,6 +38,8 @@ public final class SelectableModelProvider: ModelProvider {
     public func generate(_ request: ModelRequest) async throws -> ModelTurnResponse {
         try await current.generate(request)
     }
+
+    public func prepare(for request: ModelRequest) { current.prepare(for: request) }
 }
 
 public enum OnDeviceModelError: Error, LocalizedError, Sendable, Equatable {
@@ -56,7 +58,7 @@ public enum OnDeviceModelError: Error, LocalizedError, Sendable, Equatable {
 /// exactly like Gemini's, so Ivy's own dispatcher, SafetyGate and approval cards still decide what runs.
 public struct OnDeviceModelProvider: ModelProvider {
     public let descriptor = ModelProviderDescriptor(providerID: "apple-on-device", modelID: "apple-system-language-model",
-                                                    supportsTools: true, supportsImages: false)
+                                                    supportsTools: true, supportsImages: false, prefersCompactPrompt: true)
 
     public init() {}
 
@@ -85,11 +87,23 @@ public struct OnDeviceModelProvider: ModelProvider {
         #endif
         throw OnDeviceModelError.unavailable(Self.unavailableReason ?? "")
     }
+
+    public func prepare(for request: ModelRequest) {
+        #if canImport(FoundationModels)
+        if #available(macOS 26, *), Self.unavailableReason == nil { OnDeviceSession.prepare(for: request) }
+        #endif
+    }
 }
 
 /// The model keeps no history of its own: each request starts a fresh session, and earlier turns go in as plain text.
 enum OnDevicePrompt {
-    static func render(_ history: [ChatMessage]) -> String {
+    /// `now` opens the request rather than the system prompt, so the system prompt stays the same between requests
+    /// and a preloaded session can be reused.
+    static func render(_ history: [ChatMessage], now: Date = Date()) -> String {
+        "It is now \(IvyBrain.nowLine(now)).\n\n" + conversation(history)
+    }
+
+    private static func conversation(_ history: [ChatMessage]) -> String {
         let lines = history.compactMap { message -> String? in
             if let call = message.functionCall { return "Ivy called \(call.name) with \(json(call.args))." }
             if let result = message.functionResponse {
@@ -130,6 +144,15 @@ enum OnDevicePrompt {
         }
     }
 
+    /// The first sentence, at most 200 characters: the model reads every tool description on every request, and the
+    /// parameter descriptions, kept whole, carry the formats it needs.
+    static func brief(_ description: String) -> String {
+        let text = description.trimmingCharacters(in: .whitespacesAndNewlines)
+        let end = text.range(of: #"[.!?](?=\s+[A-Z])"#, options: .regularExpression)?.upperBound ?? text.endIndex
+        let sentence = String(text[..<end])
+        return sentence.count <= 200 ? sentence : String(sentence.prefix(199)) + "…"
+    }
+
     /// Arguments the model generated, as the dictionary Ivy's tools take.
     static func arguments(fromJSON json: String) -> [String: AnyCodable] {
         (try? JSONDecoder().decode([String: AnyCodable].self, from: Data(json.utf8))) ?? [:]
@@ -139,11 +162,37 @@ enum OnDevicePrompt {
 #if canImport(FoundationModels)
 @available(macOS 26, *)
 enum OnDeviceSession {
+    /// Sessions preloaded with a set-up a request will use. Preloading only speeds up the session that was preloaded
+    /// (measured: 0.4–1.8 s against 1.3–2.6 s; preloading another session gave nothing), so after each answer the
+    /// next session for the same instructions and tools is prepared. ponytail: four slots, cleared when full.
+    private static let prepared = OSAllocatedUnfairLock<[String: LanguageModelSession]>(initialState: [:])
+
+    private static func key(_ request: ModelRequest) -> String {
+        request.systemPrompt + "\u{1}" + (request.tools ?? []).flatMap(\.functionDeclarations).map(\.name).joined(separator: ",")
+    }
+
+    private static func makeSession(for request: ModelRequest) throws -> LanguageModelSession {
+        LanguageModelSession(tools: try (request.tools ?? []).flatMap(\.functionDeclarations).map(ProposedCallTool.init),
+                             instructions: request.systemPrompt)
+    }
+
+    /// Loads a session for this set-up in the background, so the next request that uses it starts at once.
+    static func prepare(for request: ModelRequest) {
+        guard let session = try? makeSession(for: request) else { return }
+        session.prewarm()
+        prepared.withLock { ready in
+            if ready.count >= 4 { ready.removeAll() }
+            ready[key(request)] = session
+        }
+    }
+
     static func respond(to request: ModelRequest) async throws -> ModelTurnResponse {
-        let tools = try (request.tools ?? []).flatMap(\.functionDeclarations).map(ProposedCallTool.init)
+        defer { prepare(for: request) }
         var history = request.history
+        var preloaded = prepared.withLock { $0.removeValue(forKey: key(request)) }
         while true {
-            let session = LanguageModelSession(tools: tools, instructions: request.systemPrompt)
+            let session = try preloaded ?? makeSession(for: request)
+            preloaded = nil
             do {
                 let response = try await session.respond(to: OnDevicePrompt.render(history))
                 return ModelTurnResponse(text: response.content)
@@ -194,7 +243,7 @@ struct ProposedCallTool: Tool {
 
     init(_ declaration: FunctionDeclaration) throws {
         name = declaration.name
-        description = declaration.description
+        description = OnDevicePrompt.brief(declaration.description)
         parameters = try OnDeviceSession.schema(for: declaration)
     }
 

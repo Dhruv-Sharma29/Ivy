@@ -283,7 +283,7 @@ public final class RemindersTool: IvyTool, Sendable {
             properties: [
                 "action": ToolProperty(type: "STRING", description: "One of: list, create, complete."),
                 "title": ToolProperty(type: "STRING", description: "For create and complete: the reminder's title."),
-                "due": ToolProperty(type: "STRING", description: "For create, optional: due date and time in ISO 8601 (e.g. '2026-10-01T18:00:00Z' or '2026-10-01 18:00'). For list, optional: 'today' lists only reminders due by the end of today or overdue."),
+                "due": ToolProperty(type: "STRING", description: "For create, optional: when it's due, in the owner's local time: their own words with a clock time ('tomorrow at 6 pm') or 'YYYY-MM-DD HH:mm'. For list, optional: 'today' lists only reminders due by the end of today or overdue."),
             ],
             required: ["action"]))
     }
@@ -307,7 +307,7 @@ public final class RemindersTool: IvyTool, Sendable {
         case .create:
             try args.allow(["action", "title", "due"])
             let rawDue = try args.optionalString("due", max: 64)
-            return (action, try args.string("title", max: ToolValidation.maxCalendarTitleLength), try rawDue.map(ToolValidation.parseCalendarDate), rawDue)
+            return (action, try args.string("title", max: ToolValidation.maxCalendarTitleLength), try rawDue.map { try ToolValidation.parseCalendarDate($0) }, rawDue)
         }
     }
 

@@ -27,14 +27,17 @@ public struct ModelProviderDescriptor: Sendable, Equatable, Codable {
     public let supportsTools: Bool
     public let supportsImages: Bool
     public let requiresGeminiCredential: Bool
+    /// A small model: chat sends it the compact persona, and the date goes in the request, not the system prompt.
+    public let prefersCompactPrompt: Bool
 
     public init(providerID: String, modelID: String? = nil, supportsTools: Bool = false,
-                supportsImages: Bool = false, requiresGeminiCredential: Bool = false) {
+                supportsImages: Bool = false, requiresGeminiCredential: Bool = false, prefersCompactPrompt: Bool = false) {
         self.providerID = providerID
         self.modelID = modelID
         self.supportsTools = supportsTools
         self.supportsImages = supportsImages
         self.requiresGeminiCredential = requiresGeminiCredential
+        self.prefersCompactPrompt = prefersCompactPrompt
     }
 }
 
@@ -54,9 +57,13 @@ public enum ModelProviderError: Error, LocalizedError, Sendable, Equatable {
 public protocol ModelProvider: Sendable {
     var descriptor: ModelProviderDescriptor { get }
     func generate(_ request: ModelRequest) async throws -> ModelTurnResponse
+    /// Gets ready for requests set up like this one, if the model benefits (an on-device model loads its session).
+    func prepare(for request: ModelRequest)
 }
 
 public extension ModelProvider {
+    func prepare(for request: ModelRequest) {}
+
     /// All production callers use this boundary, including late responses from cancelled transports.
     func response(to request: ModelRequest) async throws -> ModelTurnResponse {
         try Task.checkCancellation()

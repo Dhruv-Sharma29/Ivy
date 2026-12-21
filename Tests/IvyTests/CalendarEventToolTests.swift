@@ -113,6 +113,25 @@ struct CalendarEventToolTests {
         }
     }
 
+    @Test("the owner's words with a clock time are read in local time; vague times and far-off years are refused")
+    func ownersWords() throws {
+        let now = try #require(ISO8601DateFormatter().date(from: "2026-12-21T08:45:00Z"))
+        let calendar = Calendar.current
+        let tomorrow = try ToolValidation.parseCalendarDate("tomorrow at 10", now: now)
+        let parts = calendar.dateComponents([.day, .hour, .minute], from: tomorrow)
+        #expect(calendar.isDate(tomorrow, inSameDayAs: try #require(calendar.date(byAdding: .day, value: 1, to: Date()))),
+                "resolved by the Mac against today, not by the model")
+        #expect(parts.hour == 10 && parts.minute == 0)
+        #expect(throws: ToolError.self) { try ToolValidation.parseCalendarDate("tomorrow at lunch", now: now) }
+        do {
+            _ = try ToolValidation.parseCalendarDate("2226-12-22T10:00:00+05:30", now: now)
+            Issue.record("a date 200 years away was accepted")
+        } catch let ToolError.invalidArgument(message) {
+            #expect(message.contains("2226") && message.contains("tomorrow at 10"))
+        }
+        #expect(try ToolValidation.parseCalendarDate("2046-12-21 09:00", now: now) > now, "20 years is still allowed")
+    }
+
     @Test("Timezone correctness: UTC Z and offset dates resolve to equivalent instant in time")
     func testTimezoneCorrectness() throws {
         let utcDate = try ToolValidation.parseCalendarDate("2026-10-01T12:00:00Z")

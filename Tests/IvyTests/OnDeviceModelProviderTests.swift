@@ -21,9 +21,11 @@ private actor FixedProvider: ModelProvider {
 
 @Suite("On-device model")
 struct OnDeviceModelProviderTests {
-    @Test("a single message goes in as itself; a longer history becomes labelled lines, oldest first")
+    @Test("the request opens with the time; a single message follows as itself, a longer history as labelled lines")
     func prompt() {
-        #expect(OnDevicePrompt.render([ChatMessage(role: .user, text: "  What's 2 + 2?  ")]) == "What's 2 + 2?")
+        let now = Date(timeIntervalSince1970: 1797842700)
+        #expect(OnDevicePrompt.render([ChatMessage(role: .user, text: "  What's 2 + 2?  ")], now: now)
+                == "It is now \(IvyBrain.nowLine(now)).\n\nWhat's 2 + 2?")
         let call = FunctionCall(name: "create_reminder", args: ["title": AnyCodable("Buy milk")])
         let rendered = OnDevicePrompt.render([
             ChatMessage(role: .user, text: "Remind me to buy milk",
@@ -33,13 +35,14 @@ struct OnDeviceModelProviderTests {
                         functionResponse: FunctionResponse(name: "create_reminder", response: ["success": AnyCodable(true)])),
             ChatMessage(role: .model, text: "   "),
             ChatMessage(role: .model, text: "Done."),
-        ])
+        ], now: now)
         let lines = rendered.components(separatedBy: "\n")
-        #expect(lines[0] == "The conversation so far, oldest first:")
-        #expect(lines[1] == "Owner: Remind me to buy milk [1 image(s), not shown to you]")
-        #expect(lines[2] == #"Ivy called create_reminder with {"title":"Buy milk"}."#)
-        #expect(lines[3] == #"Result of create_reminder, already done: {"success":true}"#)
-        #expect(lines[4] == "Ivy: Done.", "an empty reply is left out")
+        #expect(lines[0] == "It is now \(IvyBrain.nowLine(now)).")
+        #expect(lines[2] == "The conversation so far, oldest first:")
+        #expect(lines[3] == "Owner: Remind me to buy milk [1 image(s), not shown to you]")
+        #expect(lines[4] == #"Ivy called create_reminder with {"title":"Buy milk"}."#)
+        #expect(lines[5] == #"Result of create_reminder, already done: {"success":true}"#)
+        #expect(lines[6] == "Ivy: Done.", "an empty reply is left out")
         #expect(rendered.hasSuffix("don't call that tool again for it."))
     }
 
@@ -125,8 +128,31 @@ struct OnDeviceModelProviderTests {
         let kolkata = try #require(TimeZone(identifier: "Asia/Kolkata"))
         let date = Date(timeIntervalSince1970: 1797842700) // 2026-12-21 08:45 UTC
         #expect(IvyBrain.nowLine(date, timeZone: kolkata) == "Monday 21 December 2026, 14:15 UTC+05:30 (Asia/Kolkata)")
-        let brain = IvyBrain(modelProvider: OnDeviceModelProvider(), credentials: FixedCredentialProvider([:]), now: { date })
+        let gemini = FixedProvider(id: "gemini", gemini: true, reply: .success(ModelTurnResponse(text: "")))
+        let brain = IvyBrain(modelProvider: gemini, credentials: FixedCredentialProvider([:]), now: { date })
         #expect(brain.requestContext().systemPrompt.hasSuffix("It is now \(IvyBrain.nowLine(date))."))
+    }
+
+    @Test("on this Mac, chat sends the compact persona with the owner's settings, and no date or screen guidance")
+    @MainActor func compactPrompt() {
+        let brain = IvyBrain(modelProvider: OnDeviceModelProvider(), credentials: FixedCredentialProvider([:]))
+        var profile = PersonalizationProfile()
+        profile.sass = PersonalizationProfile.conciergeSass
+        brain.personalization = profile
+        let prompt = brain.requestContext().systemPrompt
+        #expect(prompt.hasPrefix(IvyPersona.compactSystemPrompt))
+        #expect(prompt.contains("concierge"), "the owner's chosen tone still applies")
+        #expect(!prompt.contains("It is now"), "the date goes in the request, so this prompt can be preloaded")
+        #expect(!prompt.contains("SCREEN GUIDANCE"))
+        #expect(prompt.count < IvyPersona.systemPrompt.count)
+    }
+
+    @Test("tool descriptions shrink to their first sentence, at most 200 characters")
+    func brief() {
+        #expect(OnDevicePrompt.brief("Opens an app. It never quits one. Use exact names.") == "Opens an app.")
+        #expect(OnDevicePrompt.brief("Shows the time e.g. in UTC.") == "Shows the time e.g. in UTC.", "lowercase after a dot is not a new sentence")
+        let long = OnDevicePrompt.brief(String(repeating: "word ", count: 80))
+        #expect(long.count == 200 && long.hasSuffix("…"))
     }
 
     @Test("without Apple's model, requests fail with a reason that names the way out")

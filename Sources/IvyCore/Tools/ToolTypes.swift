@@ -191,7 +191,19 @@ public enum ToolValidation {
     /// Parses a calendar event date string.
     /// Supports standard ISO 8601 formats and common date/time formats without guessing.
     /// Throws ToolError.invalidArgument if the string cannot be parsed into a deterministic Date.
-    public static func parseCalendarDate(_ rawDate: String) throws -> Date {
+    /// Also reads the owner's own words when they name a clock time ("tomorrow at 10", "Friday 3:30 pm"), in the
+    /// Mac's time zone. A date more than 20 years from `now` is refused: small models sometimes slip the year.
+    public static func parseCalendarDate(_ rawDate: String, now: Date = Date()) throws -> Date {
+        let date = try parseCalendarDateUnchecked(rawDate, now: now)
+        let years = abs(Calendar.current.dateComponents([.year], from: now, to: date).year ?? 0)
+        guard years <= 20 else {
+            let year = Calendar.current.component(.year, from: date)
+            throw ToolError.invalidArgument("Date '\(rawDate)' is in \(year), more than 20 years away. Check the year, or pass the owner's own words, like 'tomorrow at 10'.")
+        }
+        return date
+    }
+
+    private static func parseCalendarDateUnchecked(_ rawDate: String, now: Date) throws -> Date {
         let trimmed = rawDate.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             throw ToolError.invalidArgument("Calendar date cannot be empty.")
@@ -243,10 +255,20 @@ public enum ToolValidation {
         dateOnlyFormatter.locale = Locale(identifier: "en_US_POSIX")
         dateOnlyFormatter.dateFormat = "yyyy-MM-dd"
         if dateOnlyFormatter.date(from: trimmed) != nil {
-            throw ToolError.invalidArgument("Date '\(trimmed)' is missing a time component. Ambiguous dates without a specified time are not allowed; please provide both date and time (e.g. '2026-10-01 14:00' or '2026-10-01T14:00:00Z').")
+            throw ToolError.invalidArgument("Date '\(trimmed)' is missing a time component. Ambiguous dates without a specified time are not allowed; please provide both date and time (e.g. '2026-10-01 14:00', local time).")
         }
 
-        throw ToolError.invalidArgument("Cannot parse date '\(trimmed)'. Expected an ISO 8601 or standard date format (e.g. '2026-10-01T15:00:00Z' or '2026-10-01 15:00').")
+        // The owner's words with a clock time, resolved here rather than by the model, which may slip the day, year or
+        // time zone. ponytail: "has a clock time" is a pattern check; vague times ("at lunch") still fail and get asked.
+        if trimmed.range(of: #"\d{1,2}:\d{2}|\b\d{1,2}\s*(am|pm|a\.m\.|p\.m\.)|\bat\s+\d{1,2}\b|\bnoon\b|\bmidnight\b"#,
+                         options: [.regularExpression, .caseInsensitive]) != nil,
+           let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue),
+           let match = detector.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)),
+           let date = match.date {
+            return date
+        }
+
+        throw ToolError.invalidArgument("Cannot parse date '\(trimmed)'. Use a local date and time like '2026-10-01 15:00', or the owner's own words with a clock time, like 'tomorrow at 10'.")
     }
 
     /// Sensitive user and credential paths prohibited from access.

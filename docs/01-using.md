@@ -283,7 +283,7 @@ How each of these resists prompt injection is in the [threat model](06-threat-mo
   Intelligence on) for chat, plans, titles, summaries, briefings and desktop steps: no key, no daily limit, and the
   text stays on your Mac. It is smaller than Gemini, can't read images, and has a shorter memory of the conversation,
   so long conversations drop their oldest turns. Voice always uses Gemini Live. If the model can't run, the page says
-  why.
+  why. Ivy loads it in advance, so most replies start within a second.
 - **General:** Open Ivy at login, the Gemini API key, and Show Introduction.
 
 The page ends with **Open Trust**, a note on what lives in Trust, and Ivy's version and build.

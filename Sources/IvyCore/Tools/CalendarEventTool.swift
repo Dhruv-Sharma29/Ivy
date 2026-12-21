@@ -21,7 +21,7 @@ public final class CalendarEventTool: IvyTool, Sendable {
                 ),
                 "date": ToolProperty(
                     type: "STRING",
-                    description: "The date and start time for the event in ISO 8601 format (e.g., '2026-10-01T14:00:00Z' or '2026-10-01 14:00')."
+                    description: "When it starts, in the owner's local time: their own words with a clock time ('tomorrow at 2 pm') or 'YYYY-MM-DD HH:mm'."
                 )
             ],
             required: ["title", "date"]
