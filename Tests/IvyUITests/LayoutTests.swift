@@ -567,11 +567,12 @@ struct LayoutTests {
         let store = InMemoryPersonalizationStore()
         let model = PersonalizationModel(store: store)
         let panel = PersonalizationPanel(model: model)
-        for value in 0...3 {
+        for value in 0...4 {
             panel.personalityChoices.select(value)
             #expect(PersonalizationModel(store: store).profile.sass == value)
         }
-        #expect(panel.personalityChoices.moveSelection(by: 1) && model.profile.sass == 3)
+        #expect(panel.personalityChoices.moveSelection(by: 1) && model.profile.sass == 4, "the last card stays selected")
+        #expect(panel.personalityChoices.moveSelection(by: -1) && model.profile.sass == 3)
         #expect(panel.personalityChoices.moveSelection(by: -1) && model.profile.sass == 2)
         panel.personalityChoices.select(99)
         #expect(model.profile.sass == 2)

@@ -61,7 +61,7 @@ struct Phase17cOnboardingTests {
         model.sass = 0
         model.next()
         #expect(personalization.profile.sass == 0 && model.step == .keys)
-        #expect(Set((0...3).map(OnboardingModel.sampleLine)).count == 4)
+        #expect(Set((0...4).map(OnboardingModel.sampleLine)).count == 5)
     }
 
     @Test("keys: Continue needs a usable Gemini key; a pasted key goes to the Keychain; Skip moves on without one")

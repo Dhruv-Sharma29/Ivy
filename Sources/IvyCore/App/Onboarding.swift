@@ -136,11 +136,12 @@ public final class OnboardingModel: ObservableObject {
 
     /// One line per sass level so the user hears the difference before choosing.
     public static func sampleLine(sass: Int) -> String {
-        switch min(max(sass, 0), 3) {
+        switch min(max(sass, PersonalizationProfile.sassRange.lowerBound), PersonalizationProfile.sassRange.upperBound) {
         case 0: return "Happy to help! Here's what I found."
         case 1: return "Sure — here you go. That one was easy."
         case 2: return "Fine. Done. Try asking something harder next time."
-        default: return "Done, obviously. I'd say \"you're welcome\", but you weren't going to say thanks."
+        case 3: return "Done, obviously. I'd say \"you're welcome\", but you weren't going to say thanks."
+        default: return "Right away. It's done; shall I set a reminder as well?"
         }
     }
 }

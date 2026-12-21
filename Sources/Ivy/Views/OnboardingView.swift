@@ -83,6 +83,7 @@ struct OnboardingView: View {
                 Text("Light").tag(1)
                 Text("Ivy").tag(2)
                 Text("Roast").tag(3)
+                Text("Concierge").tag(PersonalizationProfile.conciergeSass)
             }
             .pickerStyle(.segmented)
             Text("\u{201C}\(OnboardingModel.sampleLine(sass: model.sass))\u{201D}")

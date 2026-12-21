@@ -4,9 +4,11 @@ import Foundation
 /// confirmation, and nothing sensitive (credentials, IDs, card numbers) may be stored in it.
 public struct PersonalizationProfile: Codable, Equatable, Sendable {
     public static let currentSchemaVersion = 1
-    public static let sassRange = 0...3
+    public static let sassRange = 0...4
     /// Ivy's usual voice.
     public static let defaultSass = 2
+    /// Concierge: courteous and composed, with no sarcasm. Not a sass level, but one of the same exclusive tones.
+    public static let conciergeSass = 4
     public static let maxCustomInstructions = 1_500
     public static let maxAboutValue = 80
     public static let maxPreferenceLength = 120
@@ -43,7 +45,7 @@ public struct PersonalizationProfile: Codable, Equatable, Sendable {
     }
 
     public var schemaVersion = PersonalizationProfile.currentSchemaVersion
-    /// 0 = plain and polite, 2 = default Ivy, 3 = extra roast.
+    /// The tone: 0 = plain and polite, 2 = default Ivy, 3 = extra roast, 4 = Concierge (`conciergeSass`).
     public var sass = PersonalizationProfile.defaultSass
     public var responseLength = ResponseLength.balanced
     public var useEmoji = false

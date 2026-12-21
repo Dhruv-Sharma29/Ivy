@@ -68,14 +68,26 @@ struct Phase13PromptTests {
         }
     }
 
-    @Test("each sass level reads differently; the default adds nothing")
+    @Test("each tone reads differently; the default adds nothing")
     func sassLevels() {
-        let prompts = (0...3).map { level in SystemPromptBuilder.build(profile: profile { $0.sass = level }) }
+        let prompts = (0...4).map { level in SystemPromptBuilder.build(profile: profile { $0.sass = level }) }
         #expect(prompts[2] == IvyPersona.systemPrompt)
-        #expect(Set(prompts).count == 4)
+        #expect(Set(prompts).count == 5)
         #expect(prompts[0].contains("drop the sarcasm"))
         #expect(prompts[3].contains("turn the sarcasm up"))
-        #expect(SystemPromptBuilder.build(profile: profile { $0.sass = 9 }) == prompts[3], "out-of-range sass is clamped")
+        #expect(SystemPromptBuilder.build(profile: profile { $0.sass = 9 }) == prompts[4], "out-of-range sass is clamped")
+    }
+
+    @Test("Concierge: courteous with no sarcasm, never a guessed title, and the safety rules come first, unchanged")
+    func concierge() {
+        let prompt = SystemPromptBuilder.build(profile: profile { $0.sass = PersonalizationProfile.conciergeSass })
+        #expect(prompt.hasPrefix(IvyPersona.systemPrompt))
+        let layer = String(prompt.dropFirst(IvyPersona.systemPrompt.count))
+        #expect(layer.contains("courteous concierge") && layer.contains("Drop the sarcasm"))
+        #expect(layer.contains("never assume a gendered title such as sir or madam"))
+        #expect(layer.contains(SystemPromptBuilder.fenceOpen), "the tone is fenced user data, ranked below the rules")
+        let named = SystemPromptBuilder.build(profile: profile { $0.sass = PersonalizationProfile.conciergeSass; $0.aboutMe = ["name": "Sam"] })
+        #expect(named.contains("What Ivy calls you: Sam"), "the chosen form of address reaches the prompt")
     }
 
     @Test("injection: user text can't escape the fence, and stays below the rules")

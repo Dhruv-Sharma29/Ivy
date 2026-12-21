@@ -106,7 +106,8 @@ struct PersonalizationPanel: View {
         SettingsChoiceCards(title: "Personality", detail: "Choose Ivy’s tone.",
             selection: Binding(get: { model.profile.sass }, set: { model.setSass($0) }),
             options: [(0, "Polite", "Kind and direct"), (1, "Light", "Gentle humor"),
-                      (2, "Ivy", "Playful sarcasm"), (3, "Roast", "Sharper teasing")])
+                      (2, "Ivy", "Playful sarcasm"), (3, "Roast", "Sharper teasing"),
+                      (PersonalizationProfile.conciergeSass, "Concierge", "Courteous and composed")])
     }
 
     var answerLengthChoices: SettingsChoiceCards<PersonalizationProfile.ResponseLength> {
