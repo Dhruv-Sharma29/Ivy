@@ -76,6 +76,7 @@ public final class IvyAppEnvironment {
         proactiveSignals: ProactiveSignals = NoProactiveSignals(),
         proactiveRelay: ProactiveRelay = ProactiveRelay(),
         desktopTaskRelay: DesktopTaskRelay = DesktopTaskRelay(),
+        skillRelay: SkillRelay = SkillRelay(),
         routineStore: RoutineStore = RoutineStore(),
         personalizationStore: PersonalizationStore = InMemoryPersonalizationStore(),
         memoryStore: MemoryStore = InMemoryMemoryStore(),
@@ -267,6 +268,7 @@ public final class IvyAppEnvironment {
 
         personalizationSubscription = personalization.$profile.sink { [weak brain] profile in
             brain?.personalization = profile
+            skillRelay.update(profile.shortcuts)
         }
         workspaceSubscription = workspaces.$context.sink { [weak brain] context in
             brain?.workspaceContext = context
@@ -322,7 +324,8 @@ public final class IvyAppEnvironment {
                              geometry: ScreenGeometryRelay = ScreenGeometryRelay(),
                              presenter: AnnotationPresenting = NoAnnotationPresenter(),
                              mailReader: (any ModelProvider)? = nil,
-                             desktopTasks: DesktopTaskRelay? = nil) -> ToolRegistry {
+                             desktopTasks: DesktopTaskRelay? = nil,
+                             skills: SkillRelay? = nil) -> ToolRegistry {
         ToolRegistry.standardRegistry().registering(contentsOf: [
             RemindersTool(executor: reminders),
             PointAtTool(geometry: geometry, presenter: presenter),
@@ -337,7 +340,9 @@ public final class IvyAppEnvironment {
             LogAnalyzeTool(scope: workspace),
             GitHubTool(scope: workspace, runner: git),
         ] + (mailReader.map { [MailInboxTool(reader: $0)] } ?? [])
-          + (desktopTasks.map { relay in [ControlAppTool(onStartTask: { goal, scope in await relay.start(goal: goal, scope: scope) })] } ?? []))
+          + (desktopTasks.map { relay in [ControlAppTool(onStartTask: { goal, scope in await relay.start(goal: goal, scope: scope) })] } ?? [])
+          // Voice only: chat uses a typed /name, whose tool list the brain enforces.
+          + (byVoice ? (skills.map { [UseSkillTool(skills: $0)] } ?? []) : []))
     }
 
     /// One-way cleanup of a removed feature's secret (the ElevenLabs key, UI v2): its Keychain copy is deleted at
@@ -371,6 +376,7 @@ public final class IvyAppEnvironment {
         }
         let relay = ProactiveRelay()
         let desktopTasks = DesktopTaskRelay()
+        let skills = SkillRelay()
         let memory = MemoryRelay()
         let workspaceScope = WorkspaceScope()
         let geometry = ScreenGeometryRelay()
@@ -385,6 +391,7 @@ public final class IvyAppEnvironment {
             proactiveSignals: SystemProactiveSignals(),
             proactiveRelay: relay,
             desktopTaskRelay: desktopTasks,
+            skillRelay: skills,
             routineStore: RoutineStore(directory: RoutineStore.defaultDirectory),
             personalizationStore: FilePersonalizationStore(),
             memoryStore: FileMemoryStore(),
@@ -409,7 +416,7 @@ public final class IvyAppEnvironment {
                 toolRegistry: toolRegistry(relay: relay, memory: memory, byVoice: true, workspace: workspaceScope,
                                            geometry: geometry, presenter: annotations,
                                            mailReader: GeminiModelProvider(client: URLSessionGeminiClient(), credentials: credentials),
-                                           desktopTasks: desktopTasks)
+                                           desktopTasks: desktopTasks, skills: skills)
             )
         }
         deliverer.onAction = { [weak environment] action, trigger, kind, body in

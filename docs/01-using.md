@@ -76,7 +76,8 @@ The composer takes images and PDFs.
   can have a description and a list of the only tools it may use; that turn declares only those tools and refuses
   any other in code, and risky steps still ask. Export… writes a skill to a `.ivyskill` file. Import Skill… reads a
   file you pick and shows its instructions, tools and anything dropped before you choose Add Skill: someone else
-  wrote it. Skills work in chat and Summon, not yet by voice.
+  wrote it. Skills work in chat and Summon, and by voice ("Ivy, run my standup"): voice sees only skill names
+  and descriptions until it uses one, and a skill's tool list holds for the rest of that voice turn.
 
 Links of the form `ivy://new` and `ivy://conversation/<UUID>` open that conversation in Activity. A link never sends a message or runs a
 tool. Active requests, approvals, tasks and voice sessions block switching conversations.

@@ -195,6 +195,8 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
 
     private var confirmationContinuation: CheckedContinuation<Bool, Never>? = nil
     private var executedToolCallIds: Set<String> = []
+    /// After `use_skill` with a tool list, the only tools allowed until this turn completes.
+    private var skillToolsThisTurn: Set<String>?
     /// Calls the server withdrew (`toolCallCancellation`); cleared with the session.
     private var cancelledToolCallIds: Set<String> = []
     private var toolExecutionTask: Task<Void, Never>? = nil
@@ -1083,7 +1085,18 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
                     }
                 }
 
-                let response = await self.toolDispatcher.dispatch(call, requestMessageID: requestMessageID)
+                let response: FunctionResponse
+                if let allowed = self.skillToolsThisTurn, call.name != UseSkillTool.toolName, !allowed.contains(call.name) {
+                    response = FunctionResponse(name: call.name, response: [
+                        "error": AnyCodable("This skill may use only: \(allowed.sorted().joined(separator: ", ")). Nothing was done."),
+                        "success": AnyCodable(false)], id: call.id)
+                } else {
+                    response = await self.toolDispatcher.dispatch(call, requestMessageID: requestMessageID)
+                }
+                if call.name == UseSkillTool.toolName, response.response["success"]?.boolValue == true,
+                   let skill = self.toolDispatcher.registry.tool(named: call.name) as? UseSkillTool {
+                    self.skillToolsThisTurn = skill.allowedTools(for: call.args)
+                }
                 self.onToolResult?(call, response)
 
                 guard self.currentSessionToken == token else {
@@ -1180,6 +1193,7 @@ public final class GeminiLiveVoiceCoordinator: ObservableObject {
 
         case .turnComplete:
             cancelResponseWatchdog()
+            skillToolsThisTurn = nil
             if isDiscardingInterruptedTurn {
                 // The interrupted turn is finally closed; the next audio belongs to a fresh reply.
                 isDiscardingInterruptedTurn = false

@@ -93,3 +93,67 @@ struct SkillTests {
         #expect(sent.history.contains { $0.functionResponse?.response["error"]?.stringValue?.hasPrefix("This skill may use only: open_app") == true })
     }
 }
+
+/// Skills by voice: names and descriptions only until one is used; its tool list holds for the rest of that turn.
+@Suite("Skills by voice")
+struct VoiceSkillTests {
+    private func relay() -> SkillRelay {
+        let skills = SkillRelay()
+        skills.update([UserShortcut(trigger: "/calc", prompt: "Open Calculator.", summary: "Quick sums", tools: ["open_app"]),
+                       UserShortcut(trigger: "/hello", prompt: "Say hello.")])
+        return skills
+    }
+
+    @Test("the tool shows names and descriptions, returns instructions only when used, and knows each tool list")
+    func tool() async throws {
+        let tool = UseSkillTool(skills: relay())
+        #expect(tool.description.contains("/calc (Quick sums)") && tool.description.contains("/hello"))
+        #expect(!tool.description.contains("Open Calculator."), "instructions stay out of the declaration")
+        let used = try await tool.execute(arguments: ["name": AnyCodable("calc")])
+        #expect(!used.isError && used.output.contains("Open Calculator.") && used.output.contains("only these tools: open_app"))
+        #expect(tool.allowedTools(for: ["name": AnyCodable("/calc")]) == ["open_app"])
+        #expect(tool.allowedTools(for: ["name": AnyCodable("hello")]) == nil)
+        let missing = try await tool.execute(arguments: ["name": AnyCodable("nope")])
+        #expect(missing.isError && missing.output.contains("/calc, /hello"))
+        #expect(throws: ToolError.self) { try tool.validate(arguments: [:]) }
+        #expect(UseSkillTool(skills: SkillRelay()).description.contains("no skills saved"))
+    }
+
+    @Test("voice gets use_skill; chat doesn't, because a typed /name is how chat uses skills")
+    @MainActor func registration() {
+        #expect(IvyAppEnvironment.toolRegistry(relay: ProactiveRelay(), byVoice: true, skills: SkillRelay()).tool(named: "use_skill") != nil)
+        #expect(IvyAppEnvironment.toolRegistry(relay: ProactiveRelay(), byVoice: false, skills: SkillRelay()).tool(named: "use_skill") == nil)
+    }
+
+    @Test("the skill list follows the owner's profile")
+    @MainActor func relayFollowsProfile() throws {
+        let skills = SkillRelay()
+        let env = IvyAppEnvironment(settingsStore: InMemorySettingsStore(), credentials: FixedCredentialProvider([:]),
+                                    conversationStore: InMemoryConversationStore(), skillRelay: skills) { _, _ in
+            GeminiLiveVoiceCoordinator(session: MockGeminiLiveSession(), audioCapture: MockAudioCapture(),
+                                       audioPlayer: MockLiveAudioPlayer(), wakeWordDetector: MockWakeWordDetector())
+        }
+        try env.personalization.addShortcut(trigger: "/standup", prompt: "Summarise today.")
+        #expect(skills.all.map(\.trigger) == ["/standup"])
+    }
+
+    @Test("after a skill with a tool list, other tools are refused until the turn ends")
+    @MainActor func voiceEnforcesToolList() async throws {
+        let session = MockGeminiLiveSession()
+        let coordinator = GeminiLiveVoiceCoordinator(session: session, audioCapture: MockAudioCapture(),
+                                                     audioPlayer: MockLiveAudioPlayer(autoDrain: true), wakeWordDetector: MockWakeWordDetector(),
+                                                     toolDispatcher: ToolDispatcher(registry: ToolRegistry(tools: [UseSkillTool(skills: relay())])))
+        await coordinator.startSession()
+        func errors() -> [String] { session.sentToolResponses.map { $0.response["error"]?.stringValue ?? "ok" } }
+        session.simulateEvent(.toolCall(FunctionCall(name: "use_skill", args: ["name": AnyCodable("calc")], id: "1")))
+        session.simulateEvent(.toolCall(FunctionCall(name: "run_shell", args: ["command": AnyCodable("ls")], id: "2")))
+        #expect(await waitUntil { session.sentToolResponses.count == 2 })
+        #expect(errors()[0] == "ok")
+        #expect(errors()[1] == "This skill may use only: open_app. Nothing was done.")
+        session.simulateEvent(.turnComplete)
+        session.simulateEvent(.toolCall(FunctionCall(name: "run_shell", args: ["command": AnyCodable("ls")], id: "3")))
+        #expect(await waitUntil { session.sentToolResponses.count == 3 })
+        #expect(errors()[2].contains("not recognized"), "the limit ended with the turn; the call reached the dispatcher")
+        await coordinator.stopSession()
+    }
+}
